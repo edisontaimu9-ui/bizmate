@@ -1,4 +1,4 @@
-import { selectMany, insertOne, updateOne } from "./db.js";
+import { selectOne, selectMany, insertOne, updateOne } from "./db.js";
 import { findOrCreateCustomer, findOrCreateActiveConversation } from "./conversationHelpers.js";
 import { buildBusinessContext, buildSystemPrompt } from "./assistantContext.js";
 import { generateAssistantReply } from "./assistantReply.js";
@@ -14,20 +14,45 @@ const MAX_HISTORY_MESSAGES = 12;
 // otherwise generates + persists an assistant reply, auto-switching to
 // "human" if the assistant couldn't answer confidently.
 //
+// Idempotent on whatsappMessageId: Meta retries deliveries, so a message id
+// we've already stored for this business is skipped (no second reply).
+//
 // Does NOT send anything over WhatsApp — callers decide what to do with
 // the resulting assistantMessage (the webhook sends it; simulate doesn't,
 // since there's no real WhatsApp number on the other end during testing).
 export async function processInboundMessage(env, businessId, { whatsappNumber, customerName, text, whatsappMessageId }) {
+  if (whatsappMessageId) {
+    const seen = await selectOne(env, "messages", {
+      business_id: businessId,
+      whatsapp_message_id: whatsappMessageId,
+    });
+    if (seen) return duplicateResult(seen);
+  }
+
   const customer = await findOrCreateCustomer(env, businessId, whatsappNumber, customerName || null);
   const conversation = await findOrCreateActiveConversation(env, businessId, customer.id);
 
-  const customerMessage = await insertOne(env, "messages", {
-    business_id: businessId,
-    conversation_id: conversation.id,
-    sender: "customer",
-    text,
-    whatsapp_message_id: whatsappMessageId || null,
-  });
+  let customerMessage;
+  try {
+    customerMessage = await insertOne(env, "messages", {
+      business_id: businessId,
+      conversation_id: conversation.id,
+      sender: "customer",
+      text,
+      whatsapp_message_id: whatsappMessageId || null,
+    });
+  } catch (err) {
+    // Two retries racing: the unique index rejects the loser. If the id now
+    // exists, treat as duplicate; otherwise it's a real error.
+    if (whatsappMessageId) {
+      const seen = await selectOne(env, "messages", {
+        business_id: businessId,
+        whatsapp_message_id: whatsappMessageId,
+      });
+      if (seen) return duplicateResult(seen);
+    }
+    throw err;
+  }
 
   await updateOne(env, "customers", { id: customer.id }, {
     last_message_at: new Date().toISOString(),
@@ -76,4 +101,8 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
     customerMessage,
     assistantMessage,
   };
+}
+
+function duplicateResult(existingMessage) {
+  return { conversation: null, customerMessage: existingMessage, assistantMessage: null, duplicate: true };
 }

@@ -153,3 +153,9 @@ alter table conversations enable row level security;
 alter table messages enable row level security;
 alter table whatsapp_accounts enable row level security;
 alter table webhook_events enable row level security;
+
+-- Webhook idempotency: Meta retries deliveries, so one WhatsApp message id
+-- may be stored only once per business.
+create unique index if not exists messages_business_wamid_uniq
+  on messages (business_id, whatsapp_message_id)
+  where whatsapp_message_id is not null;
