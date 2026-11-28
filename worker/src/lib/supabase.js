@@ -34,9 +34,21 @@ function param(v) {
 }
 
 function parsePgArray(s) {
-  const inner = s.slice(1, -1);
-  if (!inner) return [];
-  return inner.split(",").map((x) => x.replace(/^"|"$/g, "").replace(/\\(.)/g, "$1"));
+  const out = [];
+  let cur = "", inQ = false, wasQ = false;
+  const push = () => { out.push(!wasQ && cur === "NULL" ? null : cur); cur = ""; wasQ = false; };
+  for (let i = 1; i < s.length - 1; i++) {
+    const c = s[i];
+    if (inQ) {
+      if (c === "\\") cur += s[++i];
+      else if (c === '"') inQ = false;
+      else cur += c;
+    } else if (c === '"') { inQ = true; wasQ = true; }
+    else if (c === ",") push();
+    else cur += c;
+  }
+  if (s.length > 2) push();
+  return out;
 }
 
 async function query(env, text, params = []) {
@@ -67,8 +79,14 @@ async function query(env, text, params = []) {
   });
 }
 
-function where(filters, start = 1) {
-  const keys = Object.keys(filters);
+function where(filters, start = 1, requireFilter = false) {
+  const keys = Object.keys(filters || {});
+  if (requireFilter && !keys.length) throw new Error("Refusing to run without a filter");
+  for (const k of keys) {
+    if (filters[k] === undefined || filters[k] === null) {
+      throw new Error(`Filter "${k}" is null/undefined`);
+    }
+  }
   return {
     sql: keys.length ? ` WHERE ${keys.map((k, i) => `${ident(k)} = $${start + i}`).join(" AND ")}` : "",
     values: keys.map((k) => filters[k]),
@@ -88,14 +106,16 @@ function orderBy(order) {
 }
 
 export async function selectOne(env, table, filters) {
-  const w = where(filters);
+  const w = where(filters, 1, true);
   const rows = await query(env, `SELECT * FROM ${ident(table)}${w.sql} LIMIT 1`, w.values);
   return rows[0] || null;
 }
 
 export async function selectMany(env, table, filters = {}, { order, limit } = {}) {
   const w = where(filters);
-  const lim = limit ? ` LIMIT ${Math.floor(Number(limit))}` : "";
+  const n = limit ? Math.floor(Number(limit)) : 0;
+  if (limit && !(n > 0)) throw new Error(`Invalid limit: ${limit}`);
+  const lim = n ? ` LIMIT ${n}` : "";
   return query(env, `SELECT * FROM ${ident(table)}${w.sql}${orderBy(order)}${lim}`, w.values);
 }
 
@@ -112,7 +132,7 @@ export async function updateOne(env, table, filters, data) {
   const keys = Object.keys(data);
   if (!keys.length) return selectOne(env, table, filters);
   const set = keys.map((k, i) => `${ident(k)} = $${i + 1}`).join(", ");
-  const w = where(filters, keys.length + 1);
+  const w = where(filters, keys.length + 1, true);
   const rows = await query(
     env,
     `UPDATE ${ident(table)} SET ${set}${w.sql} RETURNING *`,
@@ -122,6 +142,6 @@ export async function updateOne(env, table, filters, data) {
 }
 
 export async function deleteOne(env, table, filters) {
-  const w = where(filters);
+  const w = where(filters, 1, true);
   await query(env, `DELETE FROM ${ident(table)}${w.sql}`, w.values);
 }
