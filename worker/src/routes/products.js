@@ -62,17 +62,17 @@ export async function deleteProduct(request, env, params) {
   const existing = await selectOne(env, "products", { id: params.id, business_id: businessId });
   if (!existing) throw new HttpError("Product not found", 404);
 
-  await deleteOne(env, "products", { id: params.id });
+  await deleteOne(env, "products", { id: params.id, business_id: businessId });
 
   // Best-effort cleanup of the photo. image_url is client-writable, so only
   // delete if it points inside THIS business's folder (tenant isolation).
-  const path = pathFromPublicUrl(env, existing.image_url);
-  if (path && path.startsWith(`products/${businessId}/`)) {
-    try {
+  try {
+    const path = pathFromPublicUrl(env, existing.image_url);
+    if (path && path.startsWith(`products/${businessId}/`)) {
       await deleteObject(env, path);
-    } catch (err) {
-      console.error("photo cleanup failed", err);
     }
+  } catch (err) {
+    console.error("photo cleanup failed", err);
   }
 
   return json({ deleted: true });
