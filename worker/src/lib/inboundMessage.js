@@ -4,6 +4,7 @@ import { buildBusinessContext, buildSystemPrompt } from "./assistantContext.js";
 import { generateAssistantReply } from "./assistantReply.js";
 
 const MAX_HISTORY_MESSAGES = 12;
+const STALE_MS = 90_000; // an in-flight first attempt gets this long before a retry may take over
 
 // Core inbound-message pipeline, shared by the real WhatsApp webhook
 // (Phase 5) and the owner-facing "simulate incoming message" dev tool
@@ -15,52 +16,60 @@ const MAX_HISTORY_MESSAGES = 12;
 // "human" if the assistant couldn't answer confidently.
 //
 // Idempotent on whatsappMessageId: Meta retries deliveries, so a message id
-// we've already stored for this business is skipped (no second reply).
+// we've already stored for this business is skipped (no second reply) — unless
+// the stored message is stale (> STALE_MS), unanswered, and the conversation
+// isn't in human handoff, in which case the retry resumes and replies.
 //
 // Does NOT send anything over WhatsApp — callers decide what to do with
 // the resulting assistantMessage (the webhook sends it; simulate doesn't,
 // since there's no real WhatsApp number on the other end during testing).
 export async function processInboundMessage(env, businessId, { whatsappNumber, customerName, text, whatsappMessageId }) {
+  let customerMessage = null;
+  let conversation = null;
+  let resumed = false;
+
   if (whatsappMessageId) {
-    const seen = await selectOne(env, "messages", {
-      business_id: businessId,
-      whatsapp_message_id: whatsappMessageId,
-    });
-    if (seen) return duplicateResult(seen);
-  }
-
-  const customer = await findOrCreateCustomer(env, businessId, whatsappNumber, customerName || null);
-  const conversation = await findOrCreateActiveConversation(env, businessId, customer.id);
-
-  let customerMessage;
-  try {
-    customerMessage = await insertOne(env, "messages", {
-      business_id: businessId,
-      conversation_id: conversation.id,
-      sender: "customer",
-      text,
-      whatsapp_message_id: whatsappMessageId || null,
-    });
-  } catch (err) {
-    // Two retries racing: the unique index rejects the loser. If the id now
-    // exists, treat as duplicate; otherwise it's a real error.
-    if (whatsappMessageId) {
-      const seen = await selectOne(env, "messages", {
-        business_id: businessId,
-        whatsapp_message_id: whatsappMessageId,
-      });
-      if (seen) return duplicateResult(seen);
+    const seen = await findSeen(env, businessId, whatsappMessageId);
+    if (seen) {
+      // Already stored. Only continue if it was never answered (earlier
+      // attempt failed after the insert); otherwise it's a plain duplicate.
+      const resume = await resumableDuplicate(env, businessId, seen);
+      if (!resume) return duplicateResult(seen);
+      ({ conversation, customerMessage } = resume);
+      resumed = true;
     }
-    throw err;
   }
 
-  await updateOne(env, "customers", { id: customer.id }, {
-    last_message_at: new Date().toISOString(),
-  });
-  await updateOne(env, "conversations", { id: conversation.id }, {
-    last_message_preview: text.slice(0, 200),
-    last_message_at: new Date().toISOString(),
-  });
+  if (!resumed) {
+    const customer = await findOrCreateCustomer(env, businessId, whatsappNumber, customerName || null);
+    conversation = await findOrCreateActiveConversation(env, businessId, customer.id);
+
+    try {
+      customerMessage = await insertOne(env, "messages", {
+        business_id: businessId,
+        conversation_id: conversation.id,
+        sender: "customer",
+        text,
+        whatsapp_message_id: whatsappMessageId || null,
+      });
+    } catch (err) {
+      // Two deliveries racing: the unique index rejects the loser, and the
+      // winner is handling it. If the id now exists, it's a duplicate.
+      if (whatsappMessageId) {
+        const seen = await findSeen(env, businessId, whatsappMessageId);
+        if (seen) return duplicateResult(seen);
+      }
+      throw err;
+    }
+
+    await updateOne(env, "customers", { id: customer.id }, {
+      last_message_at: new Date().toISOString(),
+    });
+    await updateOne(env, "conversations", { id: conversation.id }, {
+      last_message_preview: text.slice(0, 200),
+      last_message_at: new Date().toISOString(),
+    });
+  }
 
   if (conversation.status === "human") {
     return { conversation, customerMessage, assistantMessage: null };
@@ -105,4 +114,35 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
 
 function duplicateResult(existingMessage) {
   return { conversation: null, customerMessage: existingMessage, assistantMessage: null, duplicate: true };
+}
+
+function findSeen(env, businessId, whatsappMessageId) {
+  return selectOne(env, "messages", {
+    business_id: businessId,
+    whatsapp_message_id: whatsappMessageId,
+  });
+}
+
+// A stored customer message that never got an assistant reply (earlier
+// attempt failed after the insert). Returns { conversation, customerMessage }
+// to resume, or null when this is a plain duplicate.
+async function resumableDuplicate(env, businessId, seen) {
+  const seenAt = new Date(seen.created_at).getTime();
+  if (!(Date.now() - seenAt > STALE_MS)) return null; // fresh, or unparseable → treat as in-flight
+  const conversation = await selectOne(env, "conversations", {
+    id: seen.conversation_id,
+    business_id: businessId,
+  });
+  if (!conversation || conversation.status === "human") return null;
+  const msgs = await selectMany(
+    env,
+    "messages",
+    { conversation_id: seen.conversation_id },
+    { order: "created_at.asc" }
+  );
+  const answered = msgs.some(
+    (m) => m.sender === "assistant" && new Date(m.created_at).getTime() > seenAt
+  );
+  if (answered) return null;
+  return { conversation, customerMessage: seen };
 }
