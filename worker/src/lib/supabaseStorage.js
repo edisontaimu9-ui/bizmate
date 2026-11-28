@@ -1,49 +1,105 @@
-// Supabase Storage over REST — the browser uploads file bytes directly to
-// Supabase using a signed URL the Worker generates; the Worker itself never
-// handles raw file data. Verified against Supabase's actual Storage REST
-// API: POST .../object/upload/sign/{bucket}/{path} returns { url }, which
-// the client then PUTs the file to.
-//
-// The Worker always signs with the service_role key, and — critically —
-// always builds `path` itself from the caller's server-resolved businessId
-// (see routes/uploads.js). The client supplies a filename, never a path.
+// Neon Object Storage (S3-compatible). The browser PUTs file bytes directly
+// to a SigV4 presigned URL the Worker generates; the Worker never handles
+// raw file data. Path-style addressing: ${S3_ENDPOINT}/bizmate/<path>.
+// Plain Web Crypto, no SDK. Paths are built server-side (routes/uploads.js).
 const BUCKET = "bizmate";
+const EXPIRES_SECONDS = 300;
+const enc = new TextEncoder();
 
-function authHeaders(env) {
-  return {
-    apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-    Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-    "Content-Type": "application/json",
+function need(env) {
+  for (const k of ["S3_ENDPOINT", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"]) {
+    if (!env[k]) throw new Error(`Storage misconfigured: ${k} not set`);
+  }
+}
+
+const hex = (buf) =>
+  [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+async function sha256Hex(str) {
+  return hex(await crypto.subtle.digest("SHA-256", enc.encode(str)));
+}
+
+async function hmac(key, data) {
+  const k = await crypto.subtle.importKey(
+    "raw",
+    key,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  return crypto.subtle.sign("HMAC", k, enc.encode(data));
+}
+
+// RFC 3986 encode (what SigV4 requires)
+const uriEncode = (s) =>
+  encodeURIComponent(s).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+
+const encodePath = (p) => p.split("/").map(uriEncode).join("/");
+
+function base(env) {
+  return env.S3_ENDPOINT.replace(/\/+$/, "");
+}
+
+async function presign(env, method, path) {
+  need(env);
+  const host = new URL(base(env)).host;
+  const canonicalUri = `/${BUCKET}/${encodePath(path)}`;
+
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, ""); // YYYYMMDDTHHMMSSZ
+  const date = amzDate.slice(0, 8);
+  const scope = `${date}/${env.S3_REGION}/s3/aws4_request`;
+
+  const params = {
+    "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
+    "X-Amz-Credential": `${env.S3_ACCESS_KEY_ID}/${scope}`,
+    "X-Amz-Date": amzDate,
+    "X-Amz-Expires": String(EXPIRES_SECONDS),
+    "X-Amz-SignedHeaders": "host",
   };
+  const query = Object.keys(params)
+    .sort()
+    .map((k) => `${uriEncode(k)}=${uriEncode(params[k])}`)
+    .join("&");
+
+  const canonicalRequest = [
+    method,
+    canonicalUri,
+    query,
+    `host:${host}\n`,
+    "host",
+    "UNSIGNED-PAYLOAD",
+  ].join("\n");
+
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    scope,
+    await sha256Hex(canonicalRequest),
+  ].join("\n");
+
+  let key = await hmac(enc.encode("AWS4" + env.S3_SECRET_ACCESS_KEY), date);
+  key = await hmac(key, env.S3_REGION);
+  key = await hmac(key, "s3");
+  key = await hmac(key, "aws4_request");
+  const signature = hex(await hmac(key, stringToSign));
+
+  return `${base(env)}${canonicalUri}?${query}&X-Amz-Signature=${signature}`;
 }
 
 export async function createSignedUploadUrl(env, path) {
-  const res = await fetch(
-    `${env.SUPABASE_URL}/storage/v1/object/upload/sign/${BUCKET}/${path}`,
-    {
-      method: "POST",
-      headers: { ...authHeaders(env), "x-upsert": "true" },
-      body: JSON.stringify({}),
-    }
-  );
-  if (!res.ok) throw new Error(`Storage sign failed: ${res.status} ${await res.text()}`);
-  const data = await res.json();
-  // data.url is relative, e.g. "/object/upload/sign/bizmate/products/.../file.jpg?token=..."
-  return `${env.SUPABASE_URL}/storage/v1${data.url}`;
+  return presign(env, "PUT", path);
 }
 
-// Bucket is public, so this needs no signing — anyone with the URL can view
-// the file, which is what you want for product photos and business
-// documents shown to customers.
+// Bucket is public_read, so no signing needed.
 export function buildPublicUrl(env, path) {
-  return `${env.SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}`;
+  need(env);
+  return `${base(env)}/${BUCKET}/${encodePath(path)}`;
 }
 
 export async function deleteObject(env, path) {
-  const res = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`, {
-    method: "DELETE",
-    headers: authHeaders(env),
-  });
+  const url = await presign(env, "DELETE", path);
+  const res = await fetch(url, { method: "DELETE" });
   if (!res.ok && res.status !== 404) {
     throw new Error(`Storage delete failed: ${res.status} ${await res.text()}`);
   }
