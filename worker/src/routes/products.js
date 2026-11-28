@@ -1,13 +1,22 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectMany, selectOne, insertOne, updateOne, deleteOne } from "../lib/db.js";
-import { deleteObject, pathFromPublicUrl } from "../lib/storage.js";
+import { deleteObject, pathFromPublicUrl, isOwnedFileUrl } from "../lib/storage.js";
 import { json, HttpError } from "../lib/http.js";
 
 const WRITABLE_FIELDS = [
   "type", "name", "description", "price", "currency",
   "category", "availability", "enabled", "image_url",
 ];
+
+// image_url must be empty or a photo uploaded through BizMate into THIS
+// business's own folder — never an arbitrary external URL.
+function assertOwnImageUrl(env, businessId, url) {
+  if (url == null || url === "") return;
+  if (typeof url !== "string" || !isOwnedFileUrl(env, url, "products", businessId)) {
+    throw new HttpError("image_url must be a photo uploaded through BizMate", 422);
+  }
+}
 
 // GET /api/products
 export async function listProducts(request, env) {
@@ -30,6 +39,8 @@ export async function createProduct(request, env) {
     if (key !== "name" && key in body) data[key] = body[key];
   }
 
+  if ("image_url" in data) assertOwnImageUrl(env, businessId, data.image_url);
+
   const product = await insertOne(env, "products", data);
   return json(product, 201);
 }
@@ -50,7 +61,9 @@ export async function updateProduct(request, env, params) {
     if (key in body) updates[key] = body[key];
   }
 
-  const updated = await updateOne(env, "products", { id: params.id }, updates);
+  if ("image_url" in updates) assertOwnImageUrl(env, businessId, updates.image_url);
+
+  const updated = await updateOne(env, "products", { id: params.id, business_id: businessId }, updates);
   return json(updated);
 }
 

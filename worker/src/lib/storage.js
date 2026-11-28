@@ -128,3 +128,11 @@ export function pathFromPublicUrl(env, url) {
     return null;
   }
 }
+
+// True only if `url` is a file in OUR bucket inside <folder>/<businessId>/.
+// Used to stop clients storing arbitrary external URLs (or another
+// business's files) in image_url / file_url fields.
+export function isOwnedFileUrl(env, url, folder, businessId) {
+  const path = pathFromPublicUrl(env, url);
+  return !!path && path.startsWith(`${folder}/${businessId}/`);
+}
