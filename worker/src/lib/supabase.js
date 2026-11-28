@@ -1,76 +1,127 @@
-// Minimal Supabase REST (PostgREST) client. Uses the service_role key,
-// which bypasses Row Level Security — the Worker is the real trust
-// boundary here (see db/schema.sql for why). Never send SUPABASE_SERVICE_ROLE_KEY
-// to the frontend; the frontend never talks to Supabase directly.
+// Neon (Postgres over HTTP) client. Same filename and function names as the
+// old Supabase client so no route has to change. Uses plain fetch — no driver,
+// no bundler. Needs the DATABASE_URL secret (Neon connection string).
+// TODO later: rename this file to db.js and update the imports.
 
-function authHeaders(env) {
+const IDENT = /^[a-z_][a-z0-9_]*$/i;
+
+function ident(name) {
+  if (!IDENT.test(name)) throw new Error(`Invalid identifier: ${name}`);
+  return `"${name}"`;
+}
+
+function endpoint(env) {
+  if (!env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
+  const m = env.DATABASE_URL.match(/@([^/?@]+)/);
+  if (!m) throw new Error("DATABASE_URL is malformed");
+  return `https://${m[1]}/sql`;
+}
+
+function pgArray(arr) {
+  const items = arr.map((v) =>
+    v === null ? "NULL" : `"${String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`
+  );
+  return `{${items.join(",")}}`;
+}
+
+// Neon's HTTP API takes strings/null as params; Postgres casts them to the column type.
+function param(v) {
+  if (v === undefined || v === null) return null;
+  if (Array.isArray(v)) return pgArray(v); // text[] columns (e.g. payment_methods)
+  if (v instanceof Date) return v.toISOString();
+  if (typeof v === "object") return JSON.stringify(v); // jsonb columns
+  return String(v);
+}
+
+function parsePgArray(s) {
+  const inner = s.slice(1, -1);
+  if (!inner) return [];
+  return inner.split(",").map((x) => x.replace(/^"|"$/g, "").replace(/\\(.)/g, "$1"));
+}
+
+async function query(env, text, params = []) {
+  const res = await fetch(endpoint(env), {
+    method: "POST",
+    headers: {
+      "Neon-Connection-String": env.DATABASE_URL,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ query: text, params: params.map(param) }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(`Database query failed: ${res.status} ${body.message || JSON.stringify(body)}`);
+  }
+  // Match what the old PostgREST client returned: numbers as numbers, jsonb as objects, text[] as arrays.
+  const fix = {};
+  for (const f of body.fields || []) {
+    if (f.dataTypeID === 1700 || f.dataTypeID === 20) fix[f.name] = Number; // numeric, int8
+    else if (f.dataTypeID === 3802 || f.dataTypeID === 114) fix[f.name] = JSON.parse; // jsonb, json
+    else if (f.dataTypeID === 1009) fix[f.name] = parsePgArray; // text[]
+  }
+  return (body.rows || []).map((row) => {
+    for (const [col, fn] of Object.entries(fix)) {
+      if (typeof row[col] === "string") row[col] = fn(row[col]);
+    }
+    return row;
+  });
+}
+
+function where(filters, start = 1) {
+  const keys = Object.keys(filters);
   return {
-    apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-    Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-    "Content-Type": "application/json",
+    sql: keys.length ? ` WHERE ${keys.map((k, i) => `${ident(k)} = $${start + i}`).join(" AND ")}` : "",
+    values: keys.map((k) => filters[k]),
   };
 }
 
-function tableUrl(env, table) {
-  return `${env.SUPABASE_URL}/rest/v1/${table}`;
-}
-
-function filterParams(filters) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(filters)) {
-    params.set(key, `eq.${value}`);
-  }
-  return params;
+// Accepts the old PostgREST style: "created_at.desc" or "a.asc,b.desc".
+function orderBy(order) {
+  if (!order) return "";
+  const parts = order.split(",").map((p) => {
+    const [col, dir = "asc"] = p.trim().split(".");
+    const d = dir.toLowerCase();
+    if (d !== "asc" && d !== "desc") throw new Error(`Invalid order: ${order}`);
+    return `${ident(col)} ${d.toUpperCase()}`;
+  });
+  return ` ORDER BY ${parts.join(", ")}`;
 }
 
 export async function selectOne(env, table, filters) {
-  const params = filterParams(filters);
-  params.set("limit", "1");
-  const res = await fetch(`${tableUrl(env, table)}?${params}`, { headers: authHeaders(env) });
-  if (!res.ok) throw new Error(`Supabase select failed: ${res.status} ${await res.text()}`);
-  const rows = await res.json();
+  const w = where(filters);
+  const rows = await query(env, `SELECT * FROM ${ident(table)}${w.sql} LIMIT 1`, w.values);
   return rows[0] || null;
 }
 
 export async function selectMany(env, table, filters = {}, { order, limit } = {}) {
-  const params = filterParams(filters);
-  if (order) params.set("order", order);
-  if (limit) params.set("limit", String(limit));
-  const res = await fetch(`${tableUrl(env, table)}?${params}`, { headers: authHeaders(env) });
-  if (!res.ok) throw new Error(`Supabase select failed: ${res.status} ${await res.text()}`);
-  return res.json();
+  const w = where(filters);
+  const lim = limit ? ` LIMIT ${Math.floor(Number(limit))}` : "";
+  return query(env, `SELECT * FROM ${ident(table)}${w.sql}${orderBy(order)}${lim}`, w.values);
 }
 
 export async function insertOne(env, table, data) {
-  const res = await fetch(tableUrl(env, table), {
-    method: "POST",
-    headers: { ...authHeaders(env), Prefer: "return=representation" },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error(`Supabase insert failed: ${res.status} ${await res.text()}`);
-  const rows = await res.json();
+  const keys = Object.keys(data);
+  const sql = keys.length
+    ? `INSERT INTO ${ident(table)} (${keys.map(ident).join(", ")}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING *`
+    : `INSERT INTO ${ident(table)} DEFAULT VALUES RETURNING *`;
+  const rows = await query(env, sql, keys.map((k) => data[k]));
   return rows[0];
 }
 
 export async function updateOne(env, table, filters, data) {
-  const params = filterParams(filters);
-  const res = await fetch(`${tableUrl(env, table)}?${params}`, {
-    method: "PATCH",
-    headers: { ...authHeaders(env), Prefer: "return=representation" },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error(`Supabase update failed: ${res.status} ${await res.text()}`);
-  const rows = await res.json();
+  const keys = Object.keys(data);
+  if (!keys.length) return selectOne(env, table, filters);
+  const set = keys.map((k, i) => `${ident(k)} = $${i + 1}`).join(", ");
+  const w = where(filters, keys.length + 1);
+  const rows = await query(
+    env,
+    `UPDATE ${ident(table)} SET ${set}${w.sql} RETURNING *`,
+    [...keys.map((k) => data[k]), ...w.values]
+  );
   return rows[0];
 }
 
 export async function deleteOne(env, table, filters) {
-  const params = filterParams(filters);
-  const res = await fetch(`${tableUrl(env, table)}?${params}`, {
-    method: "DELETE",
-    headers: authHeaders(env),
-  });
-  if (!res.ok && res.status !== 404) {
-    throw new Error(`Supabase delete failed: ${res.status} ${await res.text()}`);
-  }
+  const w = where(filters);
+  await query(env, `DELETE FROM ${ident(table)}${w.sql}`, w.values);
 }
