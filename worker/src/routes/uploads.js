@@ -22,7 +22,8 @@ function safeFileName(name) {
 // public URL to save on the product/knowledge_item record afterward.
 // The path is always <purpose>s/<business_id>/<uuid>-<filename> — the
 // client never controls where in the bucket a file lands, only its name
-// and bytes.
+// and bytes. The Content-Type is part of the signature, so the PUT must
+// use exactly the validated contentType.
 export async function signUpload(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
@@ -38,7 +39,7 @@ export async function signUpload(request, env) {
   }
 
   const path = `${purpose}s/${businessId}/${crypto.randomUUID()}-${safeFileName(fileName)}`;
-  const uploadUrl = await createSignedUploadUrl(env, path);
+  const uploadUrl = await createSignedUploadUrl(env, path, contentType);
 
   return json({
     uploadUrl,

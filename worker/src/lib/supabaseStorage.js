@@ -37,11 +37,21 @@ const uriEncode = (s) =>
 const encodePath = (p) => p.split("/").map(uriEncode).join("/");
 
 function base(env) {
+  if (!/^https:\/\//i.test(env.S3_ENDPOINT)) throw new Error("S3_ENDPOINT must be https");
   return env.S3_ENDPOINT.replace(/\/+$/, "");
 }
 
-async function presign(env, method, path) {
+function cleanPath(p) {
+  const clean = String(p).replace(/^\/+/, "");
+  if (clean.split("/").some((s) => s === "" || s === "." || s === "..")) {
+    throw new Error("Invalid object path");
+  }
+  return clean;
+}
+
+async function presign(env, method, rawPath, contentType) {
   need(env);
+  const path = cleanPath(rawPath);
   const host = new URL(base(env)).host;
   const canonicalUri = `/${BUCKET}/${encodePath(path)}`;
 
@@ -55,7 +65,7 @@ async function presign(env, method, path) {
     "X-Amz-Credential": `${env.S3_ACCESS_KEY_ID}/${scope}`,
     "X-Amz-Date": amzDate,
     "X-Amz-Expires": String(EXPIRES_SECONDS),
-    "X-Amz-SignedHeaders": "host",
+    "X-Amz-SignedHeaders": contentType ? "content-type;host" : "host",
   };
   const query = Object.keys(params)
     .sort()
@@ -66,8 +76,8 @@ async function presign(env, method, path) {
     method,
     canonicalUri,
     query,
-    `host:${host}\n`,
-    "host",
+    (contentType ? `content-type:${contentType}\n` : "") + `host:${host}\n`,
+    contentType ? "content-type;host" : "host",
     "UNSIGNED-PAYLOAD",
   ].join("\n");
 
@@ -87,14 +97,15 @@ async function presign(env, method, path) {
   return `${base(env)}${canonicalUri}?${query}&X-Amz-Signature=${signature}`;
 }
 
-export async function createSignedUploadUrl(env, path) {
-  return presign(env, "PUT", path);
+// contentType is signed: the browser must PUT with exactly this Content-Type.
+export async function createSignedUploadUrl(env, path, contentType) {
+  return presign(env, "PUT", path, contentType);
 }
 
 // Bucket is public_read, so no signing needed.
 export function buildPublicUrl(env, path) {
   need(env);
-  return `${base(env)}/${BUCKET}/${encodePath(path)}`;
+  return `${base(env)}/${BUCKET}/${encodePath(cleanPath(path))}`;
 }
 
 export async function deleteObject(env, path) {
