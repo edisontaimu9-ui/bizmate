@@ -109,6 +109,7 @@ export default {
       }
       // Log full detail server-side only — never return internals to the client.
       console.error(err);
+      if (env.DEBUG_ERRORS === "1") return errorResponse("DEBUG: " + String(err && err.message), 500);
       return errorResponse("Internal server error", 500);
     }
   },
