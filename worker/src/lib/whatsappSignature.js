@@ -25,17 +25,16 @@ function timingSafeEqual(a, b) {
 
 // rawBody must be the exact, unparsed request body text — signatures are
 // computed over the raw bytes, not the re-serialized JSON.
+// FAILS CLOSED: if WHATSAPP_APP_SECRET is not configured, every request is
+// rejected. An unauthenticated webhook would let anyone forge customer
+// messages for any connected business.
 export async function verifyWhatsAppSignature(rawBody, signatureHeader, appSecret) {
   if (!appSecret) {
-    // Not configured yet — allow through so the webhook still works during
-    // initial setup, but this should be treated as a setup TODO, not a
-    // permanent state. See agent.md / README for the WHATSAPP_APP_SECRET
-    // setup step.
-    console.error("WhatsApp webhook: WHATSAPP_APP_SECRET not set — signature verification skipped");
-    return true;
+    console.error("WhatsApp webhook: WHATSAPP_APP_SECRET not set — rejecting request");
+    return false;
   }
   if (!signatureHeader) return false;
 
   const expected = "sha256=" + (await hmacSha256Hex(appSecret, rawBody));
-  return timingSafeEqual(expected, signatureHeader);
+  return timingSafeEqual(expected, signatureHeader.trim().toLowerCase());
 }

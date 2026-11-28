@@ -13,7 +13,8 @@ export async function verifyWebhook(request, env) {
   const token = url.searchParams.get("hub.verify_token");
   const challenge = url.searchParams.get("hub.challenge");
 
-  if (mode === "subscribe" && token === env.WHATSAPP_WEBHOOK_VERIFY_TOKEN) {
+  // Reject if the verify token isn't configured (empty/undefined must never match).
+  if (mode === "subscribe" && env.WHATSAPP_WEBHOOK_VERIFY_TOKEN && token === env.WHATSAPP_WEBHOOK_VERIFY_TOKEN) {
     return new Response(challenge, { status: 200 });
   }
   return new Response("Forbidden", { status: 403 });
