@@ -2,7 +2,7 @@
 // constrains the assistant to it. This is the core anti-hallucination
 // mechanism: the model is told explicitly it may only answer from this
 // block, and to say so — and offer a human — when the answer isn't there.
-import { selectOne, selectMany } from "./supabase.js";
+import { selectOne, selectMany } from "./db.js";
 
 export async function buildBusinessContext(env, businessId) {
   const [business, settings, products, knowledge] = await Promise.all([

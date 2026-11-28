@@ -1,4 +1,4 @@
-import { selectOne, selectMany, insertOne } from "./supabase.js";
+import { selectOne, selectMany, insertOne } from "./db.js";
 
 export async function findOrCreateCustomer(env, businessId, whatsappNumber, name) {
   const existing = await selectOne(env, "customers", {

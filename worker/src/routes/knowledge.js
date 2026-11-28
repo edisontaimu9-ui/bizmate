@@ -1,6 +1,6 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
-import { selectMany, selectOne, insertOne, updateOne, deleteOne } from "../lib/supabase.js";
+import { selectMany, selectOne, insertOne, updateOne, deleteOne } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 
 const WRITABLE_FIELDS = ["type", "question", "answer", "content", "enabled", "file_url"];

@@ -1,6 +1,6 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
-import { selectOne, selectMany, insertOne, updateOne } from "../lib/supabase.js";
+import { selectOne, selectMany, insertOne, updateOne } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 
 // GET /api/conversations
@@ -16,7 +16,7 @@ export async function listConversations(request, env) {
   );
 
   // Small dataset at MVP scale — fetch each customer individually rather
-  // than adding join support to the Supabase REST wrapper.
+  // than adding join support to the db wrapper.
   const withCustomers = await Promise.all(
     conversations.map(async (c) => ({
       ...c,

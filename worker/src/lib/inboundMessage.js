@@ -1,4 +1,4 @@
-import { selectMany, insertOne, updateOne } from "./supabase.js";
+import { selectMany, insertOne, updateOne } from "./db.js";
 import { findOrCreateCustomer, findOrCreateActiveConversation } from "./conversationHelpers.js";
 import { buildBusinessContext, buildSystemPrompt } from "./assistantContext.js";
 import { generateAssistantReply } from "./assistantReply.js";

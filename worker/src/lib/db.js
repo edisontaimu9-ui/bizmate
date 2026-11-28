@@ -1,5 +1,5 @@
 // Neon (Postgres over HTTP) client. Same filename and function names as the
-// old Supabase client so no route has to change. Uses plain fetch — no driver,
+// old REST client so no route has to change. Uses plain fetch — no driver,
 // no bundler. Needs the DATABASE_URL secret (Neon connection string).
 // TODO later: rename this file to db.js and update the imports.
 

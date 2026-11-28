@@ -1,4 +1,4 @@
-import { selectOne } from "../lib/supabase.js";
+import { selectOne } from "../lib/db.js";
 import { processInboundMessage } from "../lib/inboundMessage.js";
 import { sendWhatsAppMessage } from "../lib/whatsapp.js";
 import { verifyWhatsAppSignature } from "../lib/whatsappSignature.js";

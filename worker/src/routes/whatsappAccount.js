@@ -1,6 +1,6 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
-import { selectOne, insertOne, updateOne } from "../lib/supabase.js";
+import { selectOne, insertOne, updateOne } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 
 // GET /api/whatsapp

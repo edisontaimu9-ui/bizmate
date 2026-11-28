@@ -1,6 +1,6 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
-import { createSignedUploadUrl, buildPublicUrl } from "../lib/supabaseStorage.js";
+import { createSignedUploadUrl, buildPublicUrl } from "../lib/storage.js";
 import { json, HttpError } from "../lib/http.js";
 
 const ALLOWED_CONTENT_TYPES = new Set([

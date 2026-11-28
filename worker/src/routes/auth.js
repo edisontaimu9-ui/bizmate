@@ -3,7 +3,7 @@
 // happens on OUR side once the frontend has a verified user: creating/
 // reading the `users` row in Postgres.
 import { requireAuth } from "../middleware/requireAuth.js";
-import { selectOne, insertOne } from "../lib/supabase.js";
+import { selectOne, insertOne } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 
 // POST /api/auth/profile  { displayName }

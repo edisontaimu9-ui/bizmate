@@ -1,4 +1,4 @@
-import { selectMany } from "../lib/supabase.js";
+import { selectMany } from "../lib/db.js";
 import { HttpError } from "../lib/http.js";
 
 // Core of BizMate's tenant isolation: business_id is NEVER taken from the
