@@ -14,13 +14,13 @@ Read **db/schema.sql** for the full data model.
 ## Status: Phase 5 complete
 
 - Project scaffolding (Worker + static frontend, no bundler)
-- Postgres schema on Supabase (`db/schema.sql`)
+- Postgres schema on Neon (`db/schema.sql`)
 - Firebase Auth (email/password + Google) — Auth only, no Firestore, no
   Firebase Storage
 - Business creation with proper tenant isolation
 - Products/services CRUD with photo upload
 - Knowledge (FAQs + instructions) CRUD with optional file attachment
-- File uploads via Supabase Storage signed URLs
+- File uploads via Neon Object Storage (S3) presigned URLs
 - Assistant engine: answers only from the business's own enabled products
   and knowledge, refuses to invent details
 - Test Chat dashboard page
@@ -67,30 +67,30 @@ readiness). See `agent.md` for details.
    - Project Settings → General → add a Web app → copy the config into
      `public/js/firebase-config.js`.
 
-2. **Supabase project** (supabase.com):
-   - Create a project.
-   - SQL Editor → paste and run `db/schema.sql`.
-   - Project Settings → API → copy the **Project URL** and the
-     **service_role key** (not the anon key — the Worker needs service_role
-     to bypass RLS as the trusted server; see the note at the bottom of
-     `db/schema.sql`).
-   - **Storage** → Create a new bucket named exactly `bizmate` → mark it
-     **Public**. That's it — no policies needed, since the Worker always
-     signs uploads with the service_role key (which bypasses RLS/policies
-     entirely), and a public bucket serves reads with no auth required.
+2. **Neon project** (neon.com):
+   - Create a project (pick a region near your users) and run
+     `db/schema.sql` in the SQL editor.
+   - Copy the connection string; it becomes the Worker secret `DATABASE_URL`.
+   - **Object Storage** → create a bucket named exactly `bizmate` with
+     public read, create an access key, and set the bucket CORS rule
+     (PutBucketCors: allow `PUT` from your frontend origin, allow headers
+     `*`, expose `ETag`) so the browser can upload directly.
 
 3. **Configure the Worker**:
    ```
    cd worker
    npm install
-   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+   npx wrangler secret put DATABASE_URL
+   npx wrangler secret put S3_ENDPOINT
+   npx wrangler secret put S3_REGION
+   npx wrangler secret put S3_ACCESS_KEY_ID
+   npx wrangler secret put S3_SECRET_ACCESS_KEY
    npx wrangler secret put LLM_API_KEY
    ```
    Get an `LLM_API_KEY` from console.groq.com (free tier available) — or
    any OpenAI-compatible provider, in which case also set `LLM_BASE_URL`
    and `LLM_MODEL` in `wrangler.toml`.
-   Edit `wrangler.toml` and set `FIREBASE_PROJECT_ID` and `SUPABASE_URL` to
-   your real values.
+   Edit `wrangler.toml` and set `FIREBASE_PROJECT_ID` to your real value.
    For WhatsApp (see the dedicated section below for the full flow):
    ```
    npx wrangler secret put WHATSAPP_ACCESS_TOKEN
