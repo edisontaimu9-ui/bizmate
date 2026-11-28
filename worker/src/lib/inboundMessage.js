@@ -2,6 +2,7 @@ import { selectOne, selectMany, insertOne, updateOne } from "./db.js";
 import { findOrCreateCustomer, findOrCreateActiveConversation } from "./conversationHelpers.js";
 import { buildBusinessContext, buildSystemPrompt } from "./assistantContext.js";
 import { generateAssistantReply } from "./assistantReply.js";
+import { withinLimit } from "./rateLimit.js";
 
 const MAX_HISTORY_MESSAGES = 12;
 const STALE_MS = 90_000; // an in-flight first attempt gets this long before a retry may take over
@@ -73,6 +74,17 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
 
   if (conversation.status === "human") {
     return { conversation, customerMessage, assistantMessage: null };
+  }
+
+  // Abuse guard on LLM spend: one customer number can't flood a business,
+  // and one business can't exceed a per-minute LLM budget. The customer
+  // message is already stored; we just stay silent instead of replying.
+  const allowed =
+    (await withinLimit(env, "RL_CUSTOMER", `${businessId}:${whatsappNumber}`)) &&
+    (await withinLimit(env, "RL_LLM", businessId));
+  if (!allowed) {
+    console.error(`rate limited: business ${businessId}`);
+    return { conversation, customerMessage, assistantMessage: null, rateLimited: true };
   }
 
   const context = await buildBusinessContext(env, businessId);
