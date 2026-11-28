@@ -159,3 +159,9 @@ alter table webhook_events enable row level security;
 create unique index if not exists messages_business_wamid_uniq
   on messages (business_id, whatsapp_message_id)
   where whatsapp_message_id is not null;
+
+-- A Meta phone_number_id may belong to only one business; the webhook routes
+-- inbound messages by it, so duplicates would misroute customer messages.
+create unique index if not exists whatsapp_accounts_phone_number_id_uniq
+  on whatsapp_accounts (phone_number_id)
+  where phone_number_id is not null;
