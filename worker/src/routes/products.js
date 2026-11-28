@@ -1,6 +1,7 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectMany, selectOne, insertOne, updateOne, deleteOne } from "../lib/supabase.js";
+import { deleteObject, pathFromPublicUrl } from "../lib/supabaseStorage.js";
 import { json, HttpError } from "../lib/http.js";
 
 const WRITABLE_FIELDS = [
@@ -62,5 +63,17 @@ export async function deleteProduct(request, env, params) {
   if (!existing) throw new HttpError("Product not found", 404);
 
   await deleteOne(env, "products", { id: params.id });
+
+  // Best-effort cleanup of the photo. image_url is client-writable, so only
+  // delete if it points inside THIS business's folder (tenant isolation).
+  const path = pathFromPublicUrl(env, existing.image_url);
+  if (path && path.startsWith(`products/${businessId}/`)) {
+    try {
+      await deleteObject(env, path);
+    } catch (err) {
+      console.error("photo cleanup failed", err);
+    }
+  }
+
   return json({ deleted: true });
 }

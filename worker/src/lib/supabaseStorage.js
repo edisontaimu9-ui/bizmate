@@ -115,3 +115,16 @@ export async function deleteObject(env, path) {
     throw new Error(`Storage delete failed: ${res.status} ${await res.text()}`);
   }
 }
+
+// Reverse of buildPublicUrl: returns the object path, or null if the URL
+// does not point at our bucket.
+export function pathFromPublicUrl(env, url) {
+  if (typeof url !== "string") return null;
+  const prefix = `${base(env)}/${BUCKET}/`;
+  if (!url.startsWith(prefix)) return null;
+  try {
+    return cleanPath(decodeURIComponent(url.slice(prefix.length).split("?")[0]));
+  } catch {
+    return null;
+  }
+}
