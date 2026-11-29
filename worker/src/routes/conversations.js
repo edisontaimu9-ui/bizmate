@@ -1,6 +1,7 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectOne, selectMany, insertOne, updateOne } from "../lib/db.js";
+import { sendWhatsAppMessage } from "../lib/whatsapp.js";
 import { json, HttpError } from "../lib/http.js";
 
 const MAX_OWNER_MESSAGE_CHARS = 4096; // WhatsApp's own text limit
@@ -80,6 +81,26 @@ export async function sendOwnerMessage(request, env, params) {
   if (text.length > MAX_OWNER_MESSAGE_CHARS) {
     throw new HttpError(`text is too long (max ${MAX_OWNER_MESSAGE_CHARS} characters)`, 422);
   }
+
+  // Deliver over WhatsApp first; only store the reply if Meta accepts it, so
+  // the dashboard never shows a message as sent when it wasn't. Skipped when
+  // this business has no connected WhatsApp account (nothing to send through).
+  const [customer, account] = await Promise.all([
+    selectOne(env, "customers", { id: conversation.customer_id, business_id: businessId }),
+    selectOne(env, "whatsapp_accounts", { business_id: businessId }),
+  ]);
+  if (customer && account?.status === "connected") {
+    try {
+      await sendWhatsAppMessage(env, { to: customer.whatsapp_number, text });
+    } catch (err) {
+      console.error("owner message send failed", err);
+      throw new HttpError(
+        "Could not send via WhatsApp. Free-form replies only work within 24 hours of the customer's last message.",
+        502
+      );
+    }
+  }
+
   const message = await insertOne(env, "messages", {
     business_id: businessId,
     conversation_id: params.id,
@@ -92,6 +113,5 @@ export async function sendOwnerMessage(request, env, params) {
     last_message_at: new Date().toISOString(),
   });
 
-  // Phase 5 TODO: actually send this out over the WhatsApp Cloud API.
   return json(message, 201);
 }
