@@ -2,6 +2,7 @@ import { selectOne } from "../lib/db.js";
 import { processInboundMessage } from "../lib/inboundMessage.js";
 import { sendWhatsAppMessage } from "../lib/whatsapp.js";
 import { verifyWhatsAppSignature } from "../lib/whatsappSignature.js";
+import { isOwnerNumber, handleOwnerMessage, forwardToOwner } from "../lib/ownerRelay.js";
 
 // GET /webhooks/whatsapp — Meta's verification handshake, called once when
 // you configure the webhook in Meta's dashboard. Public endpoint, no bearer
@@ -80,6 +81,15 @@ async function processPayload(env, payload) {
 
 async function handleInboundMessage(env, account, message, contacts) {
   const businessId = account.business_id;
+
+  // Messages from the owner's own WhatsApp number are replies to forwarded
+  // customer messages, not customer chats. No-op unless OWNER_WHATSAPP_NUMBER
+  // is set.
+  if (isOwnerNumber(env, message.from)) {
+    await handleOwnerMessage(env, account, message);
+    return;
+  }
+
   // MVP limitation: only text messages are understood for now. Images,
   // voice notes, etc. are silently ignored rather than breaking the
   // pipeline — a future phase could handle these explicitly.
@@ -108,5 +118,16 @@ async function handleInboundMessage(env, account, message, contacts) {
     } catch (err) {
       console.error("Failed to send WhatsApp reply:", err instanceof Error ? err.message : String(err));
     }
+  }
+
+  // Human handoff: pass the customer's message on to the owner's WhatsApp.
+  // Duplicates come back with no conversation, so they are not forwarded twice.
+  if (result.conversation?.status === "human" && !result.duplicate) {
+    await forwardToOwner(env, account, {
+      conversation: result.conversation,
+      whatsappNumber,
+      customerName: contactName,
+      text,
+    });
   }
 }
