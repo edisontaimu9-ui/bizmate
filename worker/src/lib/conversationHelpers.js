@@ -1,35 +1,50 @@
 import { selectOne, selectMany, insertOne } from "./db.js";
 
+// Both helpers are race-safe: if two deliveries for the same new customer
+// arrive together, the unique constraint/index rejects the loser's insert,
+// and the loser re-selects the winner's row instead of failing.
+
 export async function findOrCreateCustomer(env, businessId, whatsappNumber, name) {
-  const existing = await selectOne(env, "customers", {
-    business_id: businessId,
-    whatsapp_number: whatsappNumber,
-  });
+  const filters = { business_id: businessId, whatsapp_number: whatsappNumber };
+  const existing = await selectOne(env, "customers", filters);
   if (existing) return existing;
 
-  return insertOne(env, "customers", {
-    business_id: businessId,
-    whatsapp_number: whatsappNumber,
-    name: name || null,
-  });
+  try {
+    return await insertOne(env, "customers", { ...filters, name: name || null });
+  } catch (err) {
+    const raced = await selectOne(env, "customers", filters);
+    if (raced) return raced;
+    throw err;
+  }
 }
 
-// Reuses the customer's most recent conversation unless it's closed, in
-// which case a fresh one starts. Keeps a customer from accumulating a new
-// conversation row per message while still letting "closed" mean closed.
-export async function findOrCreateActiveConversation(env, businessId, customerId) {
+async function latestConversation(env, businessId, customerId) {
   const recent = await selectMany(
     env,
     "conversations",
     { business_id: businessId, customer_id: customerId },
     { order: "created_at.desc", limit: 1 }
   );
-  const latest = recent[0];
+  return recent[0] || null;
+}
+
+// Reuses the customer's most recent conversation unless it's closed, in
+// which case a fresh one starts. Keeps a customer from accumulating a new
+// conversation row per message while still letting "closed" mean closed.
+// A partial unique index allows only one non-closed conversation per customer.
+export async function findOrCreateActiveConversation(env, businessId, customerId) {
+  const latest = await latestConversation(env, businessId, customerId);
   if (latest && latest.status !== "closed") return latest;
 
-  return insertOne(env, "conversations", {
-    business_id: businessId,
-    customer_id: customerId,
-    status: "assistant",
-  });
+  try {
+    return await insertOne(env, "conversations", {
+      business_id: businessId,
+      customer_id: customerId,
+      status: "assistant",
+    });
+  } catch (err) {
+    const raced = await latestConversation(env, businessId, customerId);
+    if (raced && raced.status !== "closed") return raced;
+    throw err;
+  }
 }

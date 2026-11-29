@@ -165,3 +165,9 @@ create unique index if not exists messages_business_wamid_uniq
 create unique index if not exists whatsapp_accounts_phone_number_id_uniq
   on whatsapp_accounts (phone_number_id)
   where phone_number_id is not null;
+
+-- One open (non-closed) conversation per customer; concurrent first messages
+-- can otherwise create duplicates and split a customer's chat.
+create unique index if not exists conversations_one_open_per_customer
+  on conversations (customer_id)
+  where status <> 'closed';
