@@ -85,7 +85,7 @@ async function handleInboundMessage(env, account, message, contacts) {
   // Messages from the owner's own WhatsApp number are replies to forwarded
   // customer messages, not customer chats. No-op unless OWNER_WHATSAPP_NUMBER
   // is set.
-  if (isOwnerNumber(env, message.from)) {
+  if (await isOwnerNumber(env, businessId, message.from)) {
     await handleOwnerMessage(env, account, message);
     return;
   }

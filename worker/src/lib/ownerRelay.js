@@ -9,16 +9,17 @@ import { sendWhatsAppMessage, isAllowedPhoneNumberId } from "./whatsapp.js";
 //  - The owner swipe-replies to a forwarded message; the reply is sent to
 //    that customer and stored as an "owner" message.
 //
-// The owner's number is the OWNER_WHATSAPP_NUMBER secret (country code,
-// digits only, e.g. 265881234567). If it is not set, everything here is a
-// no-op and the app behaves exactly as before.
+// The owner's number is stored per business in
+// businesses.owner_whatsapp_number (country code, digits only, e.g.
+// 265881234567). If a business has none, the OWNER_WHATSAPP_NUMBER secret is
+// used as a fallback. If neither is set, everything here is a no-op and the
+// app behaves exactly as before.
 //
 // 24-hour rule: Meta only allows free-form messages to the owner within 24
 // hours of the owner's last message to the business number. If the free-form
 // forward fails, we fall back to the approved utility template
 // (customer_message_alert, English, two variables: who, message). The owner
-// can still swipe-reply to the template message. Until that template is
-// approved the fallback fails and is only logged.
+// can still swipe-reply to the template message.
 
 const MAX_FORWARD_TEXT_CHARS = 3500;
 const MAX_NAME_CHARS = 60;
@@ -33,14 +34,28 @@ function digits(value) {
   return String(value || "").replace(/\D/g, "");
 }
 
-export function isOwnerNumber(env, from) {
-  const owner = digits(env.OWNER_WHATSAPP_NUMBER);
+// Owner number for one business: its own column first, then the global
+// secret. Returns digits only, or "" if none is configured.
+async function getOwnerNumber(env, businessId) {
+  let own = "";
+  try {
+    const business = await selectOne(env, "businesses", { id: businessId });
+    own = digits(business?.owner_whatsapp_number);
+  } catch (err) {
+    console.error("Owner relay: owner lookup failed:", err instanceof Error ? err.message : String(err));
+    return ""; // on a lookup error do not guess another owner
+  }
+  return own || digits(env.OWNER_WHATSAPP_NUMBER);
+}
+
+export async function isOwnerNumber(env, businessId, from) {
+  const owner = await getOwnerNumber(env, businessId);
   return owner.length > 0 && digits(from) === owner;
 }
 
-async function sendToOwner(env, account, text) {
+async function sendToOwner(env, account, ownerNumber, text) {
   const data = await sendWhatsAppMessage(env, {
-    to: digits(env.OWNER_WHATSAPP_NUMBER),
+    to: ownerNumber,
     text,
     phoneNumberId: account.phone_number_id,
   });
@@ -52,7 +67,7 @@ function templateParam(value, max) {
   return String(value || "").replace(/\s+/g, " ").trim().slice(0, max) || "-";
 }
 
-async function sendTemplateToOwner(env, account, who, text) {
+async function sendTemplateToOwner(env, account, ownerNumber, who, text) {
   const from = String(account.phone_number_id || "").trim();
   if (!/^\d{5,32}$/.test(from) || !isAllowedPhoneNumberId(env, from)) {
     throw new Error("WhatsApp phone number id is not approved");
@@ -65,7 +80,7 @@ async function sendTemplateToOwner(env, account, who, text) {
     },
     body: JSON.stringify({
       messaging_product: "whatsapp",
-      to: digits(env.OWNER_WHATSAPP_NUMBER),
+      to: ownerNumber,
       type: "template",
       template: {
         name: env.OWNER_ALERT_TEMPLATE || ALERT_TEMPLATE_DEFAULT,
@@ -89,9 +104,9 @@ async function sendTemplateToOwner(env, account, who, text) {
   return data?.messages?.[0]?.id || null;
 }
 
-async function hintOwner(env, account, text) {
+async function hintOwner(env, account, ownerNumber, text) {
   try {
-    await sendToOwner(env, account, text);
+    await sendToOwner(env, account, ownerNumber, text);
   } catch (err) {
     console.error("Owner relay hint failed:", err instanceof Error ? err.message : String(err));
   }
@@ -101,8 +116,9 @@ async function hintOwner(env, account, text) {
 // forwarded message, so the owner's swipe-reply can be mapped back to the
 // conversation. Never throws: a failed forward must not break the webhook.
 export async function forwardToOwner(env, account, { conversation, whatsappNumber, customerName, text }) {
-  if (!digits(env.OWNER_WHATSAPP_NUMBER)) return;
   try {
+    const ownerNumber = await getOwnerNumber(env, account.business_id);
+    if (!ownerNumber) return;
     const name = customerName
       ? String(customerName).replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, MAX_NAME_CHARS)
       : "";
@@ -110,13 +126,13 @@ export async function forwardToOwner(env, account, { conversation, whatsappNumbe
     const body = `${who}:\n${text.slice(0, MAX_FORWARD_TEXT_CHARS)}\n\nSwipe-reply to this message to answer.`;
     let wamid;
     try {
-      wamid = await sendToOwner(env, account, body);
+      wamid = await sendToOwner(env, account, ownerNumber, body);
     } catch (err) {
       console.error(
         "Owner relay free-form forward failed, trying template:",
         err instanceof Error ? err.message : String(err)
       );
-      wamid = await sendTemplateToOwner(env, account, who, text);
+      wamid = await sendTemplateToOwner(env, account, ownerNumber, who, text);
     }
     if (wamid) {
       await insertOne(env, "owner_relay_messages", {
@@ -141,10 +157,11 @@ export async function handleOwnerMessage(env, account, message) {
 }
 
 async function relayOwnerReply(env, account, message) {
+  const ownerNumber = digits(message.from);
   const text = message.type === "text" ? message.text?.body?.trim() : "";
   if (!text) {
     if (message.type !== "text") {
-      await hintOwner(env, account, "Only text replies are supported for now.");
+      await hintOwner(env, account, ownerNumber, "Only text replies are supported for now.");
     }
     return;
   }
@@ -152,7 +169,7 @@ async function relayOwnerReply(env, account, message) {
   const businessId = account.business_id;
   const quotedId = message.context?.id;
   if (!quotedId) {
-    await hintOwner(env, account, "To answer a customer, swipe-reply to the message I forwarded from them.");
+    await hintOwner(env, account, ownerNumber, "To answer a customer, swipe-reply to the message I forwarded from them.");
     return;
   }
 
@@ -168,13 +185,13 @@ async function relayOwnerReply(env, account, message) {
     business_id: String(businessId),
   });
   if (!relay) {
-    await hintOwner(env, account, "I could not tell which customer that was for. Swipe-reply to a message I forwarded from a customer.");
+    await hintOwner(env, account, ownerNumber, "I could not tell which customer that was for. Swipe-reply to a message I forwarded from a customer.");
     return;
   }
 
   const forwardedAt = new Date(relay.created_at).getTime();
   if (Number.isFinite(forwardedAt) && Date.now() - forwardedAt > RELAY_MAX_AGE_MS) {
-    await hintOwner(env, account, "That message is too old to reply to. Reply to a newer forwarded message.");
+    await hintOwner(env, account, ownerNumber, "That message is too old to reply to. Reply to a newer forwarded message.");
     return;
   }
 
@@ -184,7 +201,7 @@ async function relayOwnerReply(env, account, message) {
   });
   if (!conversation) return;
   if (conversation.status !== "human") {
-    await hintOwner(env, account, "That chat is not in human mode. Tap Take over in the dashboard, then reply again.");
+    await hintOwner(env, account, ownerNumber, "That chat is not in human mode. Tap Take over in the dashboard, then reply again.");
     return;
   }
 
@@ -202,7 +219,7 @@ async function relayOwnerReply(env, account, message) {
     });
   } catch (err) {
     console.error("Owner relay send to customer failed:", err instanceof Error ? err.message : String(err));
-    await hintOwner(env, account, "Could not send. Free-form replies only work within 24 hours of the customer's last message.");
+    await hintOwner(env, account, ownerNumber, "Could not send. Free-form replies only work within 24 hours of the customer's last message.");
     return;
   }
 
