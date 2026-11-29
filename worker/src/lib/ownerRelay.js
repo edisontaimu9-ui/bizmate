@@ -1,5 +1,5 @@
 import { selectOne, insertOne, updateOne } from "./db.js";
-import { sendWhatsAppMessage } from "./whatsapp.js";
+import { sendWhatsAppMessage, isAllowedPhoneNumberId } from "./whatsapp.js";
 
 // Owner relay: lets the owner answer human-handoff chats from their own
 // WhatsApp instead of the dashboard.
@@ -13,13 +13,18 @@ import { sendWhatsAppMessage } from "./whatsapp.js";
 // digits only, e.g. 265881234567). If it is not set, everything here is a
 // no-op and the app behaves exactly as before.
 //
-// Limit: Meta only allows free-form messages to the owner within 24 hours of
-// the owner's last message to the business number. If the owner has been
-// silent longer, the forward fails and is logged; sending any message to the
-// business number reopens the window.
+// 24-hour rule: Meta only allows free-form messages to the owner within 24
+// hours of the owner's last message to the business number. If the free-form
+// forward fails, we fall back to the approved utility template
+// (customer_message_alert, English, two variables: who, message). The owner
+// can still swipe-reply to the template message. Until that template is
+// approved the fallback fails and is only logged.
 
 const MAX_FORWARD_TEXT_CHARS = 3500;
 const MAX_NAME_CHARS = 60;
+const ALERT_TEMPLATE_DEFAULT = "customer_message_alert";
+const ALERT_TEMPLATE_LANGUAGE = "en";
+const MAX_TEMPLATE_PARAM_CHARS = 500;
 // A forwarded message older than this is not a valid swipe-reply target.
 // WhatsApp's own customer window is 24 hours, so replies would fail anyway.
 const RELAY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -42,6 +47,48 @@ async function sendToOwner(env, account, text) {
   return data?.messages?.[0]?.id || null;
 }
 
+// Template parameters may not contain newlines, tabs or runs of 4+ spaces.
+function templateParam(value, max) {
+  return String(value || "").replace(/\s+/g, " ").trim().slice(0, max) || "-";
+}
+
+async function sendTemplateToOwner(env, account, who, text) {
+  const from = String(account.phone_number_id || "").trim();
+  if (!/^\d{5,32}$/.test(from) || !isAllowedPhoneNumberId(env, from)) {
+    throw new Error("WhatsApp phone number id is not approved");
+  }
+  const res = await fetch(`https://graph.facebook.com/v21.0/${from}/messages`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      to: digits(env.OWNER_WHATSAPP_NUMBER),
+      type: "template",
+      template: {
+        name: env.OWNER_ALERT_TEMPLATE || ALERT_TEMPLATE_DEFAULT,
+        language: { code: ALERT_TEMPLATE_LANGUAGE },
+        components: [
+          {
+            type: "body",
+            parameters: [
+              { type: "text", text: templateParam(who, 100) },
+              { type: "text", text: templateParam(text, MAX_TEMPLATE_PARAM_CHARS) },
+            ],
+          },
+        ],
+      },
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`WhatsApp template send failed: ${res.status} ${await res.text()}`);
+  }
+  const data = await res.json();
+  return data?.messages?.[0]?.id || null;
+}
+
 async function hintOwner(env, account, text) {
   try {
     await sendToOwner(env, account, text);
@@ -61,7 +108,16 @@ export async function forwardToOwner(env, account, { conversation, whatsappNumbe
       : "";
     const who = name ? `${name} (+${whatsappNumber})` : `+${whatsappNumber}`;
     const body = `${who}:\n${text.slice(0, MAX_FORWARD_TEXT_CHARS)}\n\nSwipe-reply to this message to answer.`;
-    const wamid = await sendToOwner(env, account, body);
+    let wamid;
+    try {
+      wamid = await sendToOwner(env, account, body);
+    } catch (err) {
+      console.error(
+        "Owner relay free-form forward failed, trying template:",
+        err instanceof Error ? err.message : String(err)
+      );
+      wamid = await sendTemplateToOwner(env, account, who, text);
+    }
     if (wamid) {
       await insertOne(env, "owner_relay_messages", {
         wamid,
