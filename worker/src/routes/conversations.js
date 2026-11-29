@@ -3,6 +3,8 @@ import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectOne, selectMany, insertOne, updateOne } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 
+const MAX_OWNER_MESSAGE_CHARS = 4096; // WhatsApp's own text limit
+
 // GET /api/conversations
 export async function listConversations(request, env) {
   const { uid } = await requireAuth(request, env);
@@ -20,7 +22,7 @@ export async function listConversations(request, env) {
   const withCustomers = await Promise.all(
     conversations.map(async (c) => ({
       ...c,
-      customer: await selectOne(env, "customers", { id: c.customer_id }),
+      customer: await selectOne(env, "customers", { id: c.customer_id, business_id: businessId }),
     }))
   );
   return json(withCustomers);
@@ -35,8 +37,8 @@ export async function getConversation(request, env, params) {
   if (!conversation) throw new HttpError("Conversation not found", 404);
 
   const [customer, messages] = await Promise.all([
-    selectOne(env, "customers", { id: conversation.customer_id }),
-    selectMany(env, "messages", { conversation_id: params.id }, { order: "created_at.asc" }),
+    selectOne(env, "customers", { id: conversation.customer_id, business_id: businessId }),
+    selectMany(env, "messages", { conversation_id: params.id, business_id: businessId }, { order: "created_at.asc" }),
   ]);
 
   return json({ ...conversation, customer, messages });
@@ -58,7 +60,7 @@ export async function updateConversationStatus(request, env, params) {
     throw new HttpError("status must be 'assistant', 'human', or 'closed'", 422);
   }
 
-  const updated = await updateOne(env, "conversations", { id: params.id }, { status: body.status });
+  const updated = await updateOne(env, "conversations", { id: params.id, business_id: businessId }, { status: body.status });
   return json(updated);
 }
 
@@ -72,9 +74,12 @@ export async function sendOwnerMessage(request, env, params) {
   if (!conversation) throw new HttpError("Conversation not found", 404);
 
   const body = await request.json().catch(() => ({}));
-  if (!body.text || !body.text.trim()) throw new HttpError("text is required", 422);
+  if (typeof body.text !== "string" || !body.text.trim()) throw new HttpError("text is required", 422);
 
   const text = body.text.trim();
+  if (text.length > MAX_OWNER_MESSAGE_CHARS) {
+    throw new HttpError(`text is too long (max ${MAX_OWNER_MESSAGE_CHARS} characters)`, 422);
+  }
   const message = await insertOne(env, "messages", {
     business_id: businessId,
     conversation_id: params.id,
@@ -82,7 +87,7 @@ export async function sendOwnerMessage(request, env, params) {
     text,
   });
 
-  await updateOne(env, "conversations", { id: params.id }, {
+  await updateOne(env, "conversations", { id: params.id, business_id: businessId }, {
     last_message_preview: text.slice(0, 200),
     last_message_at: new Date().toISOString(),
   });
