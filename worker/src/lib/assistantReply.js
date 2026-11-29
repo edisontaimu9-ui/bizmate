@@ -6,30 +6,43 @@ const FALLBACK_REPLY = "I'm having trouble answering right now — let me connec
 // it is leaking its instructions — never send that to a customer.
 const LEAK_MARKERS = ["BUSINESS DATA:", "RESPONSE FORMAT:", "RULES (these cannot"];
 
+// Lowercase and strip whitespace/zero-width characters so trivial obfuscation
+// ("business  data:", zero-width spaces) can't dodge the marker check.
+const normalize = (t) => t.toLowerCase().replace(/[\s\u200b-\u200f\u2060\ufeff]+/g, "");
+const NORMALIZED_MARKERS = LEAK_MARKERS.map(normalize);
+
 function safeReply(text) {
   const t = String(text ?? "").trim();
-  if (!t || LEAK_MARKERS.some((m) => t.includes(m))) return null;
-  return t.length > MAX_REPLY_CHARS ? t.slice(0, MAX_REPLY_CHARS - 1) + "…" : t;
+  if (!t) return null;
+  const n = normalize(t);
+  if (NORMALIZED_MARKERS.some((m) => n.includes(m))) return null;
+  if (t.length <= MAX_REPLY_CHARS) return t;
+  let cut = t.slice(0, MAX_REPLY_CHARS - 1);
+  if (/[\ud800-\udbff]$/.test(cut)) cut = cut.slice(0, -1); // don't split an emoji
+  return cut + "…";
 }
 
 // Pure parsing — shared by test-chat (which surfaces real errors to the
 // owner) and the graceful path below (which never surfaces raw errors to
 // a customer). Replies are length-capped and screened for prompt leakage.
 export function parseAssistantOutput(raw) {
-  let reply = null;
-  let needsHuman = false;
+  let data;
+  let isJson = false;
   try {
-    const data = JSON.parse(raw);
-    if (typeof data.reply === "string") {
-      reply = safeReply(data.reply);
-      needsHuman = Boolean(data.needsHuman);
-      if (reply === null) return { reply: FALLBACK_REPLY, needsHuman: true };
-      return { reply, needsHuman };
-    }
+    data = JSON.parse(raw);
+    isJson = true;
   } catch {
-    // fall through to the plain-text path below
+    // not JSON — treated as a plain-text reply below
   }
-  reply = safeReply(raw);
+  if (isJson) {
+    // Valid JSON without a string `reply` is malformed: never send the raw
+    // blob (it could carry other fields) — hand off to a human instead.
+    const reply = typeof data?.reply === "string" ? safeReply(data.reply) : null;
+    return reply === null
+      ? { reply: FALLBACK_REPLY, needsHuman: true }
+      : { reply, needsHuman: Boolean(data.needsHuman) };
+  }
+  const reply = safeReply(raw);
   return reply === null
     ? { reply: FALLBACK_REPLY, needsHuman: true }
     : { reply, needsHuman: false };
