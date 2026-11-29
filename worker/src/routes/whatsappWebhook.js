@@ -72,13 +72,14 @@ async function processPayload(env, payload) {
       }
 
       for (const message of messages) {
-        await handleInboundMessage(env, account.business_id, message, value.contacts);
+        await handleInboundMessage(env, account, message, value.contacts);
       }
     }
   }
 }
 
-async function handleInboundMessage(env, businessId, message, contacts) {
+async function handleInboundMessage(env, account, message, contacts) {
+  const businessId = account.business_id;
   // MVP limitation: only text messages are understood for now. Images,
   // voice notes, etc. are silently ignored rather than breaking the
   // pipeline — a future phase could handle these explicitly.
@@ -99,7 +100,11 @@ async function handleInboundMessage(env, businessId, message, contacts) {
 
   if (result.assistantMessage) {
     try {
-      await sendWhatsAppMessage(env, { to: whatsappNumber, text: result.assistantMessage.text });
+      await sendWhatsAppMessage(env, {
+        to: whatsappNumber,
+        text: result.assistantMessage.text,
+        phoneNumberId: account.phone_number_id,
+      });
     } catch (err) {
       console.error("Failed to send WhatsApp reply:", err);
     }

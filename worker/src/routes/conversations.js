@@ -106,7 +106,11 @@ export async function sendOwnerMessage(request, env, params) {
   let sent = false;
   if (customer && account?.status === "connected") {
     try {
-      await sendWhatsAppMessage(env, { to: customer.whatsapp_number, text });
+      await sendWhatsAppMessage(env, {
+        to: customer.whatsapp_number,
+        text,
+        phoneNumberId: account.phone_number_id,
+      });
       sent = true;
     } catch (err) {
       console.error("owner message send failed", err);

@@ -1,6 +1,7 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectOne, insertOne, updateOne } from "../lib/db.js";
+import { isAllowedPhoneNumberId } from "../lib/whatsapp.js";
 import { json, HttpError } from "../lib/http.js";
 
 // GET /api/whatsapp
@@ -31,6 +32,12 @@ export async function updateWhatsAppAccount(request, env) {
   const wabaId = body.wabaId == null || body.wabaId === "" ? null : String(body.wabaId).trim();
   if (wabaId !== null && !/^\d{5,32}$/.test(wabaId)) {
     throw new HttpError("wabaId must be numeric", 422);
+  }
+
+  // The shared token can send from every number in the Meta account, so only
+  // pre-approved IDs may be linked (see isAllowedPhoneNumberId).
+  if (!isAllowedPhoneNumberId(env, phoneNumberId)) {
+    throw new HttpError("This phone number isn't enabled for BizMate yet. Contact support to have it approved.", 403);
   }
 
   const taken = await selectOne(env, "whatsapp_accounts", { phone_number_id: phoneNumberId });
