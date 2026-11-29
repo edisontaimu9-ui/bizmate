@@ -106,7 +106,7 @@ async function handleInboundMessage(env, account, message, contacts) {
         phoneNumberId: account.phone_number_id,
       });
     } catch (err) {
-      console.error("Failed to send WhatsApp reply:", err);
+      console.error("Failed to send WhatsApp reply:", err instanceof Error ? err.message : String(err));
     }
   }
 }
