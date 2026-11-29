@@ -5,6 +5,7 @@ import { sendWhatsAppMessage } from "../lib/whatsapp.js";
 import { json, HttpError } from "../lib/http.js";
 
 const MAX_OWNER_MESSAGE_CHARS = 4096; // WhatsApp's own text limit
+const DUPLICATE_WINDOW_MS = 5000; // identical owner text within this window = double-tap/retry
 
 // GET /api/conversations
 export async function listConversations(request, env) {
@@ -82,6 +83,19 @@ export async function sendOwnerMessage(request, env, params) {
     throw new HttpError(`text is too long (max ${MAX_OWNER_MESSAGE_CHARS} characters)`, 422);
   }
 
+  // Double-tap / retry guard: an identical owner message in the last few
+  // seconds is returned as-is instead of being sent again.
+  const recent = await selectMany(
+    env,
+    "messages",
+    { conversation_id: params.id, business_id: businessId, sender: "owner" },
+    { order: "created_at.desc", limit: 1 }
+  );
+  const last = recent[0];
+  if (last && last.text === text && Date.now() - new Date(last.created_at).getTime() < DUPLICATE_WINDOW_MS) {
+    return json(last, 200);
+  }
+
   // Deliver over WhatsApp first; only store the reply if Meta accepts it, so
   // the dashboard never shows a message as sent when it wasn't. Skipped when
   // this business has no connected WhatsApp account (nothing to send through).
@@ -89,9 +103,11 @@ export async function sendOwnerMessage(request, env, params) {
     selectOne(env, "customers", { id: conversation.customer_id, business_id: businessId }),
     selectOne(env, "whatsapp_accounts", { business_id: businessId }),
   ]);
+  let sent = false;
   if (customer && account?.status === "connected") {
     try {
       await sendWhatsAppMessage(env, { to: customer.whatsapp_number, text });
+      sent = true;
     } catch (err) {
       console.error("owner message send failed", err);
       throw new HttpError(
@@ -101,17 +117,32 @@ export async function sendOwnerMessage(request, env, params) {
     }
   }
 
-  const message = await insertOne(env, "messages", {
-    business_id: businessId,
-    conversation_id: params.id,
-    sender: "owner",
-    text,
-  });
+  let message;
+  try {
+    message = await insertOne(env, "messages", {
+      business_id: businessId,
+      conversation_id: params.id,
+      sender: "owner",
+      text,
+    });
+  } catch (err) {
+    if (sent) {
+      // Delivered but not recorded: tell the owner NOT to resend.
+      console.error("owner message sent but not saved", { businessId, conversationId: params.id }, err);
+      throw new HttpError("Sent to WhatsApp, but saving it failed. Do not send it again.", 502);
+    }
+    throw err;
+  }
 
-  await updateOne(env, "conversations", { id: params.id, business_id: businessId }, {
-    last_message_preview: text.slice(0, 200),
-    last_message_at: new Date().toISOString(),
-  });
+  try {
+    await updateOne(env, "conversations", { id: params.id, business_id: businessId }, {
+      last_message_preview: text.slice(0, 200),
+      last_message_at: new Date().toISOString(),
+    });
+  } catch (err) {
+    // The message itself is stored; a stale preview isn't worth failing the request.
+    console.error("conversation preview update failed", err);
+  }
 
   return json(message, 201);
 }
