@@ -37,3 +37,8 @@ simple = { limit = 30, period = 60 }
 #   npx wrangler secret put WHATSAPP_WEBHOOK_VERIFY_TOKEN   (a value YOU choose — must match what you enter in Meta's dashboard)
 #   npx wrangler secret put WHATSAPP_APP_SECRET             (from Meta app dashboard > App settings > Basic — verifies inbound webhook requests are really from Meta)
 # Do NOT put secret values in this file.
+
+# Keep Workers Logs on (matches the dashboard setting)
+[observability]
+enabled = true
+head_sampling_rate = 1
