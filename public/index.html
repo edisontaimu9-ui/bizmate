@@ -5,12 +5,46 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BizMate — Your business assistant</title>
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/landing.css" />
+  <noscript><style>.loader { display: none !important; }</style></noscript>
 </head>
-<body>
-  <div class="auth-shell">
+<body class="landing">
+  <div class="loader visible" id="loader" role="status" aria-live="polite">
+    <div class="spinner"></div>
+    <div id="loader-text">Checking your session…</div>
+  </div>
+  <script>
+    // Safety net: never leave the loader up if the app script fails to load.
+    setTimeout(function () {
+      var l = document.getElementById("loader");
+      if (l) l.classList.remove("visible");
+    }, 10000);
+  </script>
+
+  <main class="landing-shell">
+    <section class="hero">
+      <div class="hero-logo">
+        <svg width="48" height="48" viewBox="0 0 44 44" aria-hidden="true">
+          <rect width="44" height="44" rx="12" fill="#fff" fill-opacity="0.16" />
+          <rect x="9" y="10" width="26" height="18" rx="6" fill="#fff" />
+          <path d="M15 28l-3 6 9-6z" fill="#fff" />
+        </svg>
+      </div>
+      <h1>BizMate</h1>
+      <p class="hero-lead">Your business. Your knowledge. Your assistant.</p>
+      <ul class="hero-points">
+        <li><span class="tick"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span>Answers your customers on WhatsApp, day and night, using your own products and FAQs.</span></li>
+        <li><span class="tick"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span>Take over any chat when you want, and reply straight from your own WhatsApp.</span></li>
+        <li><span class="tick"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span>Set up in minutes from your phone. No technical skills needed.</span></li>
+      </ul>
+    </section>
+
     <div class="card">
-      <div class="brand">BizMate</div>
-      <div class="tagline">Your business. Your knowledge. Your assistant.</div>
+      <div class="card-title" id="card-title">Welcome back</div>
+      <div class="tagline" id="card-sub">Sign in to manage your assistant.</div>
 
       <form id="auth-form">
         <div id="name-field" style="display:none">
@@ -45,7 +79,12 @@
         <a href="#" id="switch-link">Sign up</a>
       </div>
     </div>
-  </div>
+
+    <div class="landing-footer">
+      <a href="pages/privacy.html">Privacy</a>
+      <a href="pages/data-deletion.html">Data deletion</a>
+    </div>
+  </main>
 
   <script type="module" src="js/auth.js"></script>
 </body>

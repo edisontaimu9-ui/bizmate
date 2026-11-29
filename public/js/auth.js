@@ -26,6 +26,34 @@ const errorText = document.getElementById("error-text");
 const switchLink = document.getElementById("switch-link");
 const switchCopy = document.getElementById("switch-copy");
 const googleBtn = document.getElementById("google-btn");
+const cardTitle = document.getElementById("card-title");
+const cardSub = document.getElementById("card-sub");
+const loaderEl = document.getElementById("loader");
+const loaderText = document.getElementById("loader-text");
+
+// Full-screen loader: shown while the saved session is checked, and from a
+// successful sign-in until the redirect happens.
+function showLoader(msg) {
+  loaderText.textContent = msg || "Loading…";
+  loaderEl.classList.add("visible");
+}
+function hideLoader() {
+  loaderEl.classList.remove("visible");
+}
+// Spinner inside a button while its request runs.
+function setLoading(btn, on) {
+  btn.classList.toggle("loading", on);
+  btn.disabled = on;
+}
+function resetButtons() {
+  setLoading(submitBtn, false);
+  setLoading(googleBtn, false);
+}
+
+// The page starts with the loader up (see index.html). If Firebase never
+// answers, do not leave it up forever.
+let firstAuthEvent = true;
+const bootTimer = setTimeout(hideLoader, 8000);
 
 switchLink.addEventListener("click", (e) => {
   e.preventDefault();
@@ -34,6 +62,8 @@ switchLink.addEventListener("click", (e) => {
   submitBtn.textContent = isSignup ? "Create account" : "Sign in";
   switchCopy.textContent = isSignup ? "Already have an account?" : "Don't have an account?";
   switchLink.textContent = isSignup ? "Sign in" : "Sign up";
+  cardTitle.textContent = isSignup ? "Create your account" : "Welcome back";
+  cardSub.textContent = isSignup ? "Set up your business assistant." : "Sign in to manage your assistant.";
   nameField.style.display = isSignup ? "block" : "none";
   hideError();
 });
@@ -41,37 +71,60 @@ switchLink.addEventListener("click", (e) => {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   hideError();
-  submitBtn.disabled = true;
+  setLoading(submitBtn, true);
+  googleBtn.disabled = true;
 
   try {
     if (mode === "signup") {
       await createUserWithEmailAndPassword(auth, emailEl.value, passwordEl.value);
+      showLoader("Creating your account…");
     } else {
       await signInWithEmailAndPassword(auth, emailEl.value, passwordEl.value);
+      showLoader("Signing you in…");
     }
     // onAuthStateChanged below ensures the profile row exists and redirects.
   } catch (err) {
     showError(friendlyError(err));
-    submitBtn.disabled = false;
+    resetButtons();
+    hideLoader();
   }
 });
 
 googleBtn.addEventListener("click", async () => {
   hideError();
-  googleBtn.disabled = true;
+  setLoading(googleBtn, true);
+  submitBtn.disabled = true;
 
   try {
     await signInWithPopup(auth, googleProvider);
+    showLoader("Signing you in…");
     // onAuthStateChanged below ensures the profile row exists and redirects.
   } catch (err) {
     const msg = friendlyError(err);
     if (msg) showError(msg);
-    googleBtn.disabled = false;
+    resetButtons();
+    hideLoader();
   }
 });
 
 onAuthStateChanged(auth, async (user) => {
-  if (!user) return;
+  if (firstAuthEvent) {
+    firstAuthEvent = false;
+    clearTimeout(bootTimer);
+  }
+  if (!user) {
+    hideLoader();
+    resetButtons();
+    return;
+  }
+  showLoader("Signing you in…");
+
+  // If the backend does not answer, do not trap the person behind the loader.
+  const watchdog = setTimeout(() => {
+    hideLoader();
+    resetButtons();
+    showError("This is taking too long. Check your connection and try again.");
+  }, 15000);
 
   // Ensure our own `users` row exists before anything else — runs on EVERY
   // sign-in (not just signup), so an account that ended up authenticated
@@ -85,9 +138,10 @@ onAuthStateChanged(auth, async (user) => {
       body: { displayName: displayNameEl.value || user.displayName || "" },
     });
   } catch (err) {
+    clearTimeout(watchdog);
     showError(`Couldn't set up your account: ${err.message}`);
-    submitBtn.disabled = false;
-    googleBtn.disabled = false;
+    resetButtons();
+    hideLoader();
     return;
   }
 
@@ -95,8 +149,10 @@ onAuthStateChanged(auth, async (user) => {
     // Does this account already have a business? If yes, go to the dashboard.
     // If not, send them to business setup. A 404 from /api/business means "no business yet".
     await apiFetch("/api/business");
+    clearTimeout(watchdog);
     window.location.href = "pages/dashboard.html";
   } catch {
+    clearTimeout(watchdog);
     window.location.href = "pages/setup.html";
   }
 });
