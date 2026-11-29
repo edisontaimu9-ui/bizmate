@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="../css/style.css" />
   <style>
     .me-head { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
-    .me-avatar { width: 56px; height: 56px; border-radius: 50%; background: #e3ebe9; color: #2f4a45;
+    .me-avatar { width: 56px; height: 56px; border-radius: 50%; background: #7e57c2; color: #fff;
       display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 600;
       overflow: hidden; flex-shrink: 0; }
     .me-avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -17,7 +17,21 @@
       border-top: 1px solid #e6ecea; font-size: 14px; }
     .me-row span:first-child { color: #6b7573; flex-shrink: 0; }
     .me-row span:last-child { text-align: right; word-break: break-word; }
+    .me-card-head { display: flex; justify-content: space-between; align-items: center; }
+    .me-card-head h3 { margin: 0; }
+    .me-small { width: auto; padding: 6px 14px; font-size: 13px; background: transparent;
+      color: #107a6d; border: 1px solid #107a6d; border-radius: 8px; cursor: pointer; }
+    .me-actions { display: flex; gap: 10px; margin-top: 12px; }
+    .me-actions button { width: auto; }
+    .me-field { margin-top: 12px; }
+    .me-field label { display: block; font-size: 13px; color: #6b7573; margin-bottom: 4px; }
+    .me-field input, .me-field textarea { width: 100%; box-sizing: border-box; padding: 10px;
+      border: 1px solid #d5dedb; border-radius: 8px; font: inherit; }
+    .me-msg { font-size: 13px; margin-top: 10px; min-height: 16px; }
+    .me-msg.err { color: #b3261e; }
+    .me-msg.ok { color: #107a6d; }
     .me-out { margin-top: 12px; }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
@@ -37,23 +51,86 @@
       <div class="page-title">Me</div>
       <div class="page-subtitle">Your account details.</div>
 
+      <!-- Account card -->
       <div class="form-card">
-        <div class="me-head">
-          <div class="me-avatar" id="me-avatar">?</div>
-          <div>
-            <div class="me-name" id="me-name">Loading…</div>
-            <div class="me-email" id="me-email"></div>
+        <div class="me-card-head">
+          <h3>Account</h3>
+          <button type="button" class="me-small" id="acc-edit-btn">Edit</button>
+        </div>
+
+        <div id="acc-view">
+          <div class="me-head" style="margin-top:12px">
+            <div class="me-avatar" id="me-avatar">?</div>
+            <div>
+              <div class="me-name" id="me-name">Loading…</div>
+              <div class="me-email" id="me-email"></div>
+            </div>
+          </div>
+          <div class="me-row"><span>Sign-in method</span><span id="me-provider">-</span></div>
+          <div class="me-row"><span>Email verified</span><span id="me-verified">-</span></div>
+          <div class="me-row"><span>Account created</span><span id="me-created">-</span></div>
+          <div class="me-row"><span>Last sign-in</span><span id="me-last">-</span></div>
+        </div>
+
+        <div id="acc-form" hidden>
+          <div class="me-head" style="margin-top:12px">
+            <div class="me-avatar" id="edit-avatar">?</div>
+            <div class="me-actions" style="margin-top:0">
+              <button type="button" class="me-small" id="pick-photo-btn">Change photo</button>
+              <button type="button" class="me-small" id="remove-photo-btn">Remove</button>
+            </div>
+          </div>
+          <input type="file" id="photo-input" accept="image/jpeg,image/png,image/webp" hidden />
+          <div class="me-field">
+            <label for="edit-name">Display name</label>
+            <input id="edit-name" type="text" maxlength="60" autocomplete="name" />
+          </div>
+          <div class="me-field">
+            <label>Email (from your sign-in, cannot be changed here)</label>
+            <input id="edit-email" type="text" disabled />
+          </div>
+          <div class="me-msg" id="acc-msg"></div>
+          <div class="me-actions">
+            <button type="button" id="acc-save-btn">Save</button>
+            <button type="button" class="me-small" id="acc-cancel-btn">Cancel</button>
           </div>
         </div>
-        <div class="me-row"><span>Sign-in method</span><span id="me-provider">-</span></div>
-        <div class="me-row"><span>Email verified</span><span id="me-verified">-</span></div>
-        <div class="me-row"><span>Account created</span><span id="me-created">-</span></div>
-        <div class="me-row"><span>Last sign-in</span><span id="me-last">-</span></div>
       </div>
 
+      <!-- Business card -->
       <div class="form-card">
-        <h3>My business</h3>
-        <div id="me-biz-rows"><div class="me-row"><span>Loading…</span><span></span></div></div>
+        <div class="me-card-head">
+          <h3>My business</h3>
+          <button type="button" class="me-small" id="biz-edit-btn" hidden>Edit</button>
+        </div>
+
+        <div id="biz-view">
+          <div id="me-biz-rows"><div class="me-row"><span>Loading…</span><span></span></div></div>
+        </div>
+
+        <div id="biz-form" hidden>
+          <div class="me-field">
+            <label for="b-name">Business name</label>
+            <input id="b-name" type="text" maxlength="100" />
+          </div>
+          <div class="me-field">
+            <label for="b-desc">Description</label>
+            <textarea id="b-desc" rows="3" maxlength="500"></textarea>
+          </div>
+          <div class="me-field">
+            <label for="b-loc">Location</label>
+            <input id="b-loc" type="text" maxlength="100" />
+          </div>
+          <div class="me-field">
+            <label for="b-phone">Phone</label>
+            <input id="b-phone" type="text" maxlength="30" inputmode="tel" />
+          </div>
+          <div class="me-msg" id="biz-msg"></div>
+          <div class="me-actions">
+            <button type="button" id="biz-save-btn">Save</button>
+            <button type="button" class="me-small" id="biz-cancel-btn">Cancel</button>
+          </div>
+        </div>
       </div>
 
       <button type="button" class="me-out" id="signout-btn">Sign out</button>
@@ -63,25 +140,165 @@
   <script type="module">
     import { firebaseConfig } from "../js/firebase-config.js";
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { getAuth, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import { apiFetch } from "../js/api.js";
+    import { uploadFile } from "../js/upload.js";
 
     initializeApp(firebaseConfig);
     const auth = getAuth();
+    const $ = (id) => document.getElementById(id);
 
-    const PROVIDERS = {
-      "google.com": "Google",
-      "password": "Email and password",
-      "phone": "Phone",
-    };
+    const PROVIDERS = { "google.com": "Google", "password": "Email and password", "phone": "Phone" };
+    const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
-    function setText(id, value) {
-      document.getElementById(id).textContent = value || "-";
+    let currentUser = null;
+    let business = null;
+    let pendingPhoto = null;   // resized File chosen in the edit form
+    let removePhoto = false;
+    let previewUrl = null;     // object URL for the avatar preview
+
+    function clearPreview() {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
     }
+    function setBusy(ids, busy) {
+      for (const id of ids) $(id).disabled = busy;
+    }
+    const ACC_BUTTONS = ["acc-save-btn", "acc-cancel-btn", "pick-photo-btn", "remove-photo-btn"];
+    const BIZ_BUTTONS = ["biz-save-btn", "biz-cancel-btn"];
+
+    function setText(id, value) { $(id).textContent = value || "-"; }
     function fmtDate(value) {
       const d = value ? new Date(value) : null;
       return d && !isNaN(d) ? d.toLocaleString() : "-";
     }
+    function setMsg(id, text, kind) {
+      const el = $(id);
+      el.textContent = text || "";
+      el.className = "me-msg" + (kind ? " " + kind : "");
+    }
+    function displayNameOf(user) {
+      return user.displayName || (user.email ? user.email.split("@")[0] : "Account");
+    }
+    function paintAvatar(el, url, name) {
+      el.textContent = "";
+      if (url) {
+        const img = document.createElement("img");
+        img.alt = "";
+        img.referrerPolicy = "no-referrer";
+        img.src = url;
+        el.appendChild(img);
+      } else {
+        el.textContent = (name || "?").charAt(0).toUpperCase();
+      }
+    }
+
+    // ---------- Account ----------
+    function renderAccount() {
+      const user = currentUser;
+      const name = displayNameOf(user);
+      setText("me-name", name);
+      setText("me-email", user.email || "");
+      paintAvatar($("me-avatar"), user.photoURL, name);
+      setText("me-provider", (user.providerData || []).map((p) => PROVIDERS[p.providerId] || p.providerId).join(", "));
+      setText("me-verified", user.emailVerified ? "Yes" : "No");
+      setText("me-created", fmtDate(user.metadata && user.metadata.creationTime));
+      setText("me-last", fmtDate(user.metadata && user.metadata.lastSignInTime));
+    }
+
+    // Center-crop to a square and shrink, so avatars stay small.
+    function resizeImage(file, size) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const s = Math.min(img.width, img.height);
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          canvas.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+          canvas.toBlob(
+            (blob) => (blob ? resolve(new File([blob], "avatar.jpg", { type: "image/jpeg" })) : reject(new Error("Could not process the image"))),
+            "image/jpeg",
+            0.85
+          );
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error("That file is not a valid image"));
+        };
+        img.src = url;
+      });
+    }
+
+    function openAccountEdit() {
+      clearPreview();
+      pendingPhoto = null;
+      removePhoto = false;
+      $("edit-name").value = currentUser.displayName || "";
+      $("edit-email").value = currentUser.email || "";
+      paintAvatar($("edit-avatar"), currentUser.photoURL, displayNameOf(currentUser));
+      setMsg("acc-msg", "");
+      $("acc-view").hidden = true;
+      $("acc-form").hidden = false;
+      $("acc-edit-btn").hidden = true;
+    }
+    function closeAccountEdit() {
+      clearPreview();
+      $("acc-view").hidden = false;
+      $("acc-form").hidden = true;
+      $("acc-edit-btn").hidden = false;
+    }
+
+    $("acc-edit-btn").addEventListener("click", openAccountEdit);
+    $("acc-cancel-btn").addEventListener("click", closeAccountEdit);
+    $("pick-photo-btn").addEventListener("click", () => $("photo-input").click());
+    $("remove-photo-btn").addEventListener("click", () => {
+      clearPreview();
+      pendingPhoto = null;
+      removePhoto = true;
+      paintAvatar($("edit-avatar"), null, $("edit-name").value.trim() || displayNameOf(currentUser));
+      setMsg("acc-msg", "");
+    });
+    $("photo-input").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      if (file.size > MAX_PHOTO_BYTES) return setMsg("acc-msg", "Photo is too large (max 10 MB).", "err");
+      try {
+        pendingPhoto = await resizeImage(file, 256);
+        removePhoto = false;
+        clearPreview();
+        previewUrl = URL.createObjectURL(pendingPhoto);
+        paintAvatar($("edit-avatar"), previewUrl, "");
+        setMsg("acc-msg", "");
+      } catch (err) {
+        pendingPhoto = null;
+        setMsg("acc-msg", err.message, "err");
+      }
+    });
+
+    $("acc-save-btn").addEventListener("click", async () => {
+      const name = $("edit-name").value.trim();
+      if (!name) return setMsg("acc-msg", "Display name is required.", "err");
+      setBusy(ACC_BUTTONS, true);
+      setMsg("acc-msg", "Saving…");
+      try {
+        let photoURL = currentUser.photoURL;
+        if (removePhoto) photoURL = null;
+        if (pendingPhoto) photoURL = await uploadFile(pendingPhoto, "avatar");
+        await updateProfile(currentUser, { displayName: name, photoURL });
+        renderAccount();
+        closeAccountEdit();
+      } catch (err) {
+        setMsg("acc-msg", err.message || "Could not save. Try again.", "err");
+      } finally {
+        setBusy(ACC_BUTTONS, false);
+      }
+    });
+
+    // ---------- Business ----------
     function addRow(container, label, value) {
       const row = document.createElement("div");
       row.className = "me-row";
@@ -92,8 +309,58 @@
       row.append(a, b);
       container.appendChild(row);
     }
+    function renderBusiness() {
+      const rows = $("me-biz-rows");
+      rows.textContent = "";
+      addRow(rows, "Name", business.name || "-");
+      addRow(rows, "Description", business.description || "-");
+      addRow(rows, "Location", business.location || "-");
+      addRow(rows, "Phone", business.phone || "-");
+    }
+    function openBizEdit() {
+      $("b-name").value = business.name || "";
+      $("b-desc").value = business.description || "";
+      $("b-loc").value = business.location || "";
+      $("b-phone").value = business.phone || "";
+      setMsg("biz-msg", "");
+      $("biz-view").hidden = true;
+      $("biz-form").hidden = false;
+      $("biz-edit-btn").hidden = true;
+    }
+    function closeBizEdit() {
+      $("biz-view").hidden = false;
+      $("biz-form").hidden = true;
+      $("biz-edit-btn").hidden = false;
+    }
+    $("biz-edit-btn").addEventListener("click", openBizEdit);
+    $("biz-cancel-btn").addEventListener("click", closeBizEdit);
+    $("biz-save-btn").addEventListener("click", async () => {
+      const name = $("b-name").value.trim();
+      if (!name) return setMsg("biz-msg", "Business name is required.", "err");
+      setBusy(BIZ_BUTTONS, true);
+      setMsg("biz-msg", "Saving…");
+      try {
+        const updated = await apiFetch("/api/business", {
+          method: "PATCH",
+          body: {
+            name,
+            description: $("b-desc").value.trim(),
+            location: $("b-loc").value.trim(),
+            phone: $("b-phone").value.trim(),
+          },
+        });
+        business = { ...business, ...updated };
+        renderBusiness();
+        closeBizEdit();
+      } catch (err) {
+        setMsg("biz-msg", err.message || "Could not save. Try again.", "err");
+      } finally {
+        setBusy(BIZ_BUTTONS, false);
+      }
+    });
 
-    document.getElementById("signout-btn").addEventListener("click", async () => {
+    // ---------- Sign out + startup ----------
+    $("signout-btn").addEventListener("click", async () => {
       try {
         await signOut(auth);
       } finally {
@@ -103,40 +370,14 @@
 
     onAuthStateChanged(auth, async (user) => {
       if (!user) return (window.location.href = "../index.html");
-
-      const name = user.displayName || (user.email ? user.email.split("@")[0] : "Account");
-      setText("me-name", name);
-      setText("me-email", user.email || "");
-
-      const avatar = document.getElementById("me-avatar");
-      if (user.photoURL) {
-        const img = document.createElement("img");
-        img.alt = "";
-        img.referrerPolicy = "no-referrer";
-        img.src = user.photoURL;
-        avatar.textContent = "";
-        avatar.appendChild(img);
-      } else {
-        avatar.textContent = name.charAt(0).toUpperCase();
-      }
-
-      const providers = (user.providerData || [])
-        .map((p) => PROVIDERS[p.providerId] || p.providerId)
-        .join(", ");
-      setText("me-provider", providers);
-      setText("me-verified", user.emailVerified ? "Yes" : "No");
-      setText("me-created", fmtDate(user.metadata && user.metadata.creationTime));
-      setText("me-last", fmtDate(user.metadata && user.metadata.lastSignInTime));
-
-      const rows = document.getElementById("me-biz-rows");
+      currentUser = user;
+      renderAccount();
       try {
-        const b = await apiFetch("/api/business");
-        rows.textContent = "";
-        addRow(rows, "Name", b.name || "-");
-        if (b.description) addRow(rows, "Description", b.description);
-        if (b.location) addRow(rows, "Location", b.location);
-        if (b.phone) addRow(rows, "Phone", b.phone);
+        business = await apiFetch("/api/business");
+        renderBusiness();
+        $("biz-edit-btn").hidden = false;
       } catch (err) {
+        const rows = $("me-biz-rows");
         rows.textContent = "";
         addRow(rows, "Business", "Could not load");
       }
