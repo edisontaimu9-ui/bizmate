@@ -77,7 +77,7 @@ function matchRoute(method, pathname) {
   return null;
 }
 
-export default {
+const handler = {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") {
       // A 204 response must not have a body — the Workers runtime throws if
@@ -111,5 +111,35 @@ export default {
       console.error(err);
       return errorResponse("Internal server error", 500);
     }
+  },
+};
+
+// CORS: only origins listed in ALLOWED_ORIGINS (comma-separated, set in
+// wrangler.toml [vars]) get CORS headers; everything else is blocked by the
+// browser. Server-to-server callers (Meta's webhook) send no Origin and are
+// unaffected.
+function allowedOrigin(request, env) {
+  const origin = request.headers.get("Origin");
+  if (!origin) return null;
+  const allowed = String(env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return allowed.includes(origin) ? origin : null;
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const res = await handler.fetch(request, env, ctx);
+    const headers = new Headers(res.headers);
+    for (const h of ["Access-Control-Allow-Origin", "Access-Control-Allow-Headers", "Access-Control-Allow-Methods", "Access-Control-Max-Age"]) {
+      headers.delete(h);
+    }
+    const origin = allowedOrigin(request, env);
+    if (origin) {
+      headers.set("Access-Control-Allow-Origin", origin);
+      headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+      headers.set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
+      headers.set("Access-Control-Max-Age", "86400");
+    }
+    headers.append("Vary", "Origin");
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
   },
 };
