@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Me — BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <style>
+    .me-head { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+    .me-avatar { width: 56px; height: 56px; border-radius: 50%; background: #e3ebe9; color: #2f4a45;
+      display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 600;
+      overflow: hidden; flex-shrink: 0; }
+    .me-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .me-name { font-size: 18px; font-weight: 600; word-break: break-word; }
+    .me-email { color: #6b7573; font-size: 14px; word-break: break-all; }
+    .me-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0;
+      border-top: 1px solid #e6ecea; font-size: 14px; }
+    .me-row span:first-child { color: #6b7573; flex-shrink: 0; }
+    .me-row span:last-child { text-align: right; word-break: break-word; }
+    .me-out { margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html">Conversations</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="me.html" class="active">Me</a>
+    </nav>
+
+    <div class="content">
+      <div class="page-title">Me</div>
+      <div class="page-subtitle">Your account details.</div>
+
+      <div class="form-card">
+        <div class="me-head">
+          <div class="me-avatar" id="me-avatar">?</div>
+          <div>
+            <div class="me-name" id="me-name">Loading…</div>
+            <div class="me-email" id="me-email"></div>
+          </div>
+        </div>
+        <div class="me-row"><span>Sign-in method</span><span id="me-provider">-</span></div>
+        <div class="me-row"><span>Email verified</span><span id="me-verified">-</span></div>
+        <div class="me-row"><span>Account created</span><span id="me-created">-</span></div>
+        <div class="me-row"><span>Last sign-in</span><span id="me-last">-</span></div>
+      </div>
+
+      <div class="form-card">
+        <h3>My business</h3>
+        <div id="me-biz-rows"><div class="me-row"><span>Loading…</span><span></span></div></div>
+      </div>
+
+      <button type="button" class="me-out" id="signout-btn">Sign out</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { firebaseConfig } from "../js/firebase-config.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { apiFetch } from "../js/api.js";
+
+    initializeApp(firebaseConfig);
+    const auth = getAuth();
+
+    const PROVIDERS = {
+      "google.com": "Google",
+      "password": "Email and password",
+      "phone": "Phone",
+    };
+
+    function setText(id, value) {
+      document.getElementById(id).textContent = value || "-";
+    }
+    function fmtDate(value) {
+      const d = value ? new Date(value) : null;
+      return d && !isNaN(d) ? d.toLocaleString() : "-";
+    }
+    function addRow(container, label, value) {
+      const row = document.createElement("div");
+      row.className = "me-row";
+      const a = document.createElement("span");
+      a.textContent = label;
+      const b = document.createElement("span");
+      b.textContent = value;
+      row.append(a, b);
+      container.appendChild(row);
+    }
+
+    document.getElementById("signout-btn").addEventListener("click", async () => {
+      try {
+        await signOut(auth);
+      } finally {
+        window.location.href = "../index.html";
+      }
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) return (window.location.href = "../index.html");
+
+      const name = user.displayName || (user.email ? user.email.split("@")[0] : "Account");
+      setText("me-name", name);
+      setText("me-email", user.email || "");
+
+      const avatar = document.getElementById("me-avatar");
+      if (user.photoURL) {
+        const img = document.createElement("img");
+        img.alt = "";
+        img.referrerPolicy = "no-referrer";
+        img.src = user.photoURL;
+        avatar.textContent = "";
+        avatar.appendChild(img);
+      } else {
+        avatar.textContent = name.charAt(0).toUpperCase();
+      }
+
+      const providers = (user.providerData || [])
+        .map((p) => PROVIDERS[p.providerId] || p.providerId)
+        .join(", ");
+      setText("me-provider", providers);
+      setText("me-verified", user.emailVerified ? "Yes" : "No");
+      setText("me-created", fmtDate(user.metadata && user.metadata.creationTime));
+      setText("me-last", fmtDate(user.metadata && user.metadata.lastSignInTime));
+
+      const rows = document.getElementById("me-biz-rows");
+      try {
+        const b = await apiFetch("/api/business");
+        rows.textContent = "";
+        addRow(rows, "Name", b.name || "-");
+        if (b.description) addRow(rows, "Description", b.description);
+        if (b.location) addRow(rows, "Location", b.location);
+        if (b.phone) addRow(rows, "Phone", b.phone);
+      } catch (err) {
+        rows.textContent = "";
+        addRow(rows, "Business", "Could not load");
+      }
+    });
+  </script>
+</body>
+</html>
