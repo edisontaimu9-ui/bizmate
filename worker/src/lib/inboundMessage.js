@@ -5,6 +5,7 @@ import { generateAssistantReply } from "./assistantReply.js";
 import { withinLimit } from "./rateLimit.js";
 
 const MAX_HISTORY_MESSAGES = 12;
+const MAX_LLM_MESSAGE_CHARS = 1500; // per history entry sent to the LLM (stored text is untouched)
 const STALE_MS = 90_000; // an in-flight first attempt gets this long before a retry may take over
 
 // Core inbound-message pipeline, shared by the real WhatsApp webhook
@@ -98,7 +99,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
   );
   const chatMessages = history.slice(-MAX_HISTORY_MESSAGES).map((m) => ({
     role: m.sender === "customer" ? "user" : "assistant",
-    content: m.text,
+    content: String(m.text ?? "").slice(0, MAX_LLM_MESSAGE_CHARS),
   }));
 
   const result = await generateAssistantReply(env, { systemPrompt, messages: chatMessages });
