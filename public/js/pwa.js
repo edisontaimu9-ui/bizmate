@@ -44,7 +44,7 @@
 
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
-    deferred = e;
+    deferred = e; window.__pwaDeferred = e;
     if (recentlyDismissed) return;
     const bar = build("Add it to your home screen for quick access.", "Install");
     if (!bar) return;

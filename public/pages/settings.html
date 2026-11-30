@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings — BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <style>
+    .set-card h3 { margin: 0 0 4px; }
+    .set-hint { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+    .theme-row { display: flex; gap: 10px; }
+    .theme-opt { flex: 1; margin: 0; width: auto; padding: 12px 6px; background: #fff; color: var(--text);
+      border: 2px solid var(--border); border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; }
+    .theme-opt.on { border-color: var(--teal); color: var(--teal-dark); }
+    .tool-row { display: flex; align-items: center; gap: 12px; }
+    .tool-row .tool-text { flex: 1; min-width: 0; }
+    .tool-row .tool-title { font-weight: 700; font-size: 15px; }
+    .tool-row .tool-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .tool-btn { flex: none; width: auto; margin: 0; padding: 10px 16px; font-size: 14px; }
+    .set-msg { font-size: 13px; color: var(--muted); margin-top: 10px; min-height: 16px; }
+    .set-link { display: block; margin-top: 4px; font-size: 14px; font-weight: 600; color: var(--teal-dark); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html">Conversations</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="me.html">Me</a>
+      <a href="settings.html" class="active">Settings</a>
+    </nav>
+
+    <div class="content">
+      <div class="page-title">Settings</div>
+      <div class="page-subtitle">How the app looks and behaves on this phone.</div>
+
+      <div class="form-card set-card">
+        <h3>Appearance</h3>
+        <p class="set-hint">System follows your phone's setting.</p>
+        <div class="theme-row">
+          <button type="button" class="theme-opt" data-mode="system">System</button>
+          <button type="button" class="theme-opt" data-mode="light">Light</button>
+          <button type="button" class="theme-opt" data-mode="dark">Dark</button>
+        </div>
+      </div>
+
+      <div class="form-card set-card">
+        <div class="tool-row" style="background:transparent;border:0;padding:0">
+          <div class="tool-text">
+            <div class="tool-title">Install app</div>
+            <div class="tool-sub" id="install-sub">Add BizMate to your home screen.</div>
+          </div>
+          <button type="button" class="tool-btn" id="install-btn">Install</button>
+        </div>
+      </div>
+
+      <div class="form-card set-card">
+        <div class="tool-row" style="background:transparent;border:0;padding:0">
+          <div class="tool-text">
+            <div class="tool-title">Refresh app</div>
+            <div class="tool-sub">Fixes pages that look broken or out of date.</div>
+          </div>
+          <button type="button" class="tool-btn secondary-btn" id="refresh-btn">Refresh</button>
+        </div>
+        <div class="set-msg" id="refresh-msg"></div>
+      </div>
+
+      <div class="form-card set-card">
+        <h3>Account</h3>
+        <p class="set-hint">Your profile, business details and sign out.</p>
+        <a class="set-link" href="me.html">Open Me page</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+
+      // Appearance
+      var opts = document.querySelectorAll(".theme-opt");
+      function paint() {
+        var cur = window.bizmateTheme ? window.bizmateTheme.get() : "system";
+        opts.forEach(function (b) { b.classList.toggle("on", b.dataset.mode === cur); });
+      }
+      opts.forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (window.bizmateTheme) window.bizmateTheme.set(b.dataset.mode);
+          paint();
+        });
+      });
+      paint();
+
+      // Install
+      var standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      if (standalone) {
+        $("install-sub").textContent = "BizMate is installed on this phone.";
+        $("install-btn").hidden = true;
+      }
+      $("install-btn").addEventListener("click", async function () {
+        var d = window.__pwaDeferred;
+        if (d) {
+          d.prompt();
+          try { await d.userChoice; } catch (e) {}
+          window.__pwaDeferred = null;
+          return;
+        }
+        var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+        $("install-sub").textContent = isIos
+          ? "Tap Share, then Add to Home Screen."
+          : "Open Chrome's menu (three dots), then tap Install app or Add to Home screen.";
+      });
+
+      // Refresh: remove the service worker and cached files, then reload.
+      $("refresh-btn").addEventListener("click", async function () {
+        $("refresh-msg").textContent = "Refreshing…";
+        try {
+          if ("serviceWorker" in navigator) {
+            var regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(function (r) { return r.unregister(); }));
+          }
+          if (window.caches) {
+            var keys = await caches.keys();
+            await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+          }
+        } catch (e) {}
+        location.reload();
+      });
+    })();
+  </script>
+  <script src="../js/nav.js"></script>
+</body>
+</html>
