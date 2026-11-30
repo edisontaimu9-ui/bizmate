@@ -25,7 +25,8 @@ async function loadStatus() {
       statusLine.innerHTML = `<span class="status-badge human">not connected</span>`;
     }
   } catch (err) {
-    statusLine.textContent = "Could not load connection status.";
+    console.error(err); statusLine.title = String(err.message || err);
+    statusLine.textContent = "Could not load connection status: " + (err.message || err);
   }
 }
 
