@@ -1,6 +1,5 @@
--- BizMate schema (Supabase / Postgres)
--- Run this in the Supabase SQL editor, or via `supabase db push` if you use
--- the Supabase CLI locally.
+-- BizMate schema (Postgres on Neon)
+-- Run this in the Neon SQL editor, or with: python ~/sql.py "<SQL>"
 
 create extension if not exists pgcrypto; -- for gen_random_uuid()
 
@@ -21,6 +20,7 @@ create table businesses (
   location text not null default '',
   phone text not null default '',
   owner_uid text not null references users(id),
+  owner_whatsapp_number text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -129,6 +129,13 @@ create table webhook_events (
   source text not null default 'whatsapp',
   raw_payload jsonb not null,
   processed boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table owner_relay_messages (
+  wamid text primary key,
+  business_id text,
+  conversation_id text,
   created_at timestamptz not null default now()
 );
 
