@@ -3,6 +3,7 @@ import { processInboundMessage } from "../lib/inboundMessage.js";
 import { sendWhatsAppMessage } from "../lib/whatsapp.js";
 import { verifyWhatsAppSignature } from "../lib/whatsappSignature.js";
 import { isOwnerNumber, handleOwnerMessage, forwardToOwner } from "../lib/ownerRelay.js";
+import { handleInboundMedia } from "../lib/inboundMedia.js";
 
 // GET /webhooks/whatsapp — Meta's verification handshake, called once when
 // you configure the webhook in Meta's dashboard. Public endpoint, no bearer
@@ -93,6 +94,10 @@ async function handleInboundMessage(env, account, message, contacts) {
   // MVP limitation: only text messages are understood for now. Images,
   // voice notes, etc. are silently ignored rather than breaking the
   // pipeline — a future phase could handle these explicitly.
+  if (message.type === "image" || message.type === "audio") {
+    await handleInboundMedia(env, account, message, contacts);
+    return;
+  }
   if (message.type !== "text") return;
 
   const text = message.text?.body?.trim();
