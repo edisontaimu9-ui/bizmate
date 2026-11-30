@@ -1,7 +1,8 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectOne, selectMany, insertOne, updateOne } from "../lib/db.js";
-import { sendWhatsAppMessage } from "../lib/whatsapp.js";
+import { sendWhatsAppMessage, sendWhatsAppMedia } from "../lib/whatsapp.js";
+import { isOwnedFileUrl } from "../lib/storage.js";
 import { json, HttpError } from "../lib/http.js";
 
 const MAX_OWNER_MESSAGE_CHARS = 4096; // WhatsApp's own text limit
@@ -76,6 +77,9 @@ export async function sendOwnerMessage(request, env, params) {
   if (!conversation) throw new HttpError("Conversation not found", 404);
 
   const body = await request.json().catch(() => ({}));
+  if (body.mediaUrl) {
+    return sendOwnerImage(env, { businessId, conversation, params, body });
+  }
   if (typeof body.text !== "string" || !body.text.trim()) throw new HttpError("text is required", 422);
 
   const text = body.text.trim();
@@ -148,5 +152,79 @@ export async function sendOwnerMessage(request, env, params) {
     console.error("conversation preview update failed", err);
   }
 
+  return json(message, 201);
+}
+
+// Owner sends an image from the dashboard. The browser has already uploaded
+// it to chats/<businessId>/ in storage; we validate it, send it to the
+// customer by link, and store it as an owner message.
+async function sendOwnerImage(env, { businessId, conversation, params, body }) {
+  if (typeof body.mediaUrl !== "string") throw new HttpError("Invalid file", 422);
+  const url = body.mediaUrl;
+  if (!isOwnedFileUrl(env, url, "chats", businessId)) throw new HttpError("Invalid file", 422);
+  const caption = typeof body.text === "string" ? body.text.trim().slice(0, 1000) : "";
+
+  const head = await fetch(url, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(5000) }).catch(() => null);
+  if (!head || !head.ok) throw new HttpError("Uploaded file not found", 422);
+  const mime = (head.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) {
+    throw new HttpError("Only JPEG, PNG or WebP images are supported", 422);
+  }
+  const len = Number(head.headers.get("content-length"));
+  if (!Number.isFinite(len) || len <= 0) throw new HttpError("Could not verify file size", 422);
+  if (len > 5 * 1024 * 1024) throw new HttpError("Image is too large (max 5 MB)", 422);
+
+  const [customer, account] = await Promise.all([
+    selectOne(env, "customers", { id: conversation.customer_id, business_id: businessId }),
+    selectOne(env, "whatsapp_accounts", { business_id: businessId }),
+  ]);
+  let sent = false;
+  if (customer && account?.status === "connected") {
+    try {
+      await sendWhatsAppMedia(env, {
+        to: customer.whatsapp_number,
+        kind: "image",
+        url,
+        caption,
+        phoneNumberId: account.phone_number_id,
+      });
+      sent = true;
+    } catch (err) {
+      console.error("owner image send failed", err);
+      throw new HttpError(
+        "Could not send via WhatsApp. Free-form replies only work within 24 hours of the customer's last message.",
+        502
+      );
+    }
+  }
+
+  const text = caption || "[Image]";
+  let message;
+  try {
+    message = await insertOne(env, "messages", {
+      business_id: businessId,
+      conversation_id: params.id,
+      sender: "owner",
+      text,
+      media_type: "image",
+      media_url: url,
+      media_mime: mime,
+    });
+  } catch (err) {
+    if (sent) {
+      console.error("owner image sent but not saved", err);
+      throw new HttpError("Sent to WhatsApp, but saving it failed. Do not send it again.", 502);
+    }
+    throw err;
+  }
+
+  try {
+    await updateOne(env, "conversations", { id: params.id, business_id: businessId }, {
+      last_message_preview: text.slice(0, 200),
+      last_message_at: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error("conversation preview update failed", err);
+  }
   return json(message, 201);
 }

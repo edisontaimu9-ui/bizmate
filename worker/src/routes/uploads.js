@@ -31,13 +31,13 @@ export async function signUpload(request, env) {
   const body = await request.json().catch(() => ({}));
   const { fileName, contentType, purpose } = body;
 
-  if (!["product", "knowledge", "avatar"].includes(purpose)) {
+  if (!["product", "knowledge", "avatar", "chat"].includes(purpose)) {
     throw new HttpError("purpose must be 'product', 'knowledge' or 'avatar'", 422);
   }
   if (!contentType || !ALLOWED_CONTENT_TYPES.has(contentType)) {
     throw new HttpError("Unsupported file type. Allowed: JPEG, PNG, WebP, PDF.", 422);
   }
-  if (purpose === "avatar" && !contentType.startsWith("image/")) {
+  if ((purpose === "avatar" || purpose === "chat") && !contentType.startsWith("image/")) {
     throw new HttpError("Profile pictures must be JPEG, PNG or WebP images.", 422);
   }
 

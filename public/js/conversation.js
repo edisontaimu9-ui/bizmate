@@ -127,6 +127,50 @@ replyForm.addEventListener("submit", async (e) => {
   }
 });
 
+const attachBtn = document.getElementById("attach-btn");
+const attachInput = document.getElementById("attach-input");
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+attachBtn.addEventListener("click", () => attachInput.click());
+attachInput.addEventListener("change", async () => {
+  const file = attachInput.files[0];
+  attachInput.value = "";
+  if (!file) return;
+  hideError();
+  if (!IMAGE_TYPES.includes(file.type)) {
+    showError("Only JPEG, PNG or WebP images can be sent.");
+    return;
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    showError("Image is too large (max 5 MB).");
+    return;
+  }
+  attachBtn.disabled = true;
+  try {
+    const signed = await apiFetch("/api/uploads/sign", {
+      method: "POST",
+      body: { fileName: file.name, contentType: file.type, purpose: "chat" },
+    });
+    const put = await fetch(signed.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": file.type },
+      body: file,
+    });
+    if (!put.ok) throw new Error("Image upload failed");
+    await apiFetch(`/api/conversations/${conversationId}/messages`, {
+      method: "POST",
+      body: { text: replyInput.value.trim(), mediaUrl: signed.publicUrl },
+    });
+    replyInput.value = "";
+    loadConversation();
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    attachBtn.disabled = false;
+  }
+});
+
 function showError(msg) {
   errorText.textContent = msg;
   errorText.classList.add("visible");
