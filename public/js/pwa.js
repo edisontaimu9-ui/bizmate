@@ -61,6 +61,28 @@
     if (b) b.remove();
   });
 
+  // Android: in-app browsers (Claude, Telegram, WhatsApp...) and Chrome custom tabs
+  // never fire beforeinstallprompt. If it has not fired shortly after load,
+  // offer to open the page in real Chrome, where the install prompt works.
+  const isAndroid = /android/i.test(navigator.userAgent);
+  if (isAndroid && !recentlyDismissed) {
+    window.addEventListener("load", () => {
+      setTimeout(() => {
+        if (deferred || document.getElementById("pwa-banner")) return;
+        const bar = build("Open in Chrome to install the app.", "Open Chrome");
+        if (!bar) return;
+        bar.querySelector("#pwa-install").onclick = () => {
+          const u = new URL(location.href);
+          const intent =
+            "intent://" + u.host + u.pathname + u.search +
+            "#Intent;scheme=https;package=com.android.chrome;" +
+            "S.browser_fallback_url=" + encodeURIComponent(location.href) + ";end";
+          location.href = intent;
+        };
+      }, 3000);
+    });
+  }
+
   // iOS Safari has no install event: show manual instructions.
   if (isIos && !recentlyDismissed) {
     window.addEventListener("load", () => {
