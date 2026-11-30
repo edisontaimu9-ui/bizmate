@@ -1,0 +1,70 @@
+// PWA: register service worker and show an install prompt.
+(function () {
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    });
+  }
+
+  const standalone =
+    window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  if (standalone) return;
+
+  let dismissedAt = 0;
+  try { dismissedAt = Number(localStorage.getItem("pwa-dismissed") || 0); } catch (e) {}
+  const recentlyDismissed = Date.now() - dismissedAt < 7 * 24 * 3600 * 1000;
+
+  let deferred = null;
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+  function build(text, actionLabel) {
+    if (document.getElementById("pwa-banner")) return null;
+    const bar = document.createElement("div");
+    bar.id = "pwa-banner";
+    bar.setAttribute("role", "dialog");
+    bar.style.cssText =
+      "position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#fff;color:#12312e;" +
+      "border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.28);padding:14px 16px;display:flex;" +
+      "align-items:center;gap:12px;font-family:inherit;font-size:14px";
+    bar.innerHTML =
+      '<img src="/icons/icon-192.png" alt="" width="40" height="40" style="border-radius:10px;flex:none">' +
+      '<div style="flex:1;min-width:0"><strong style="display:block;font-size:15px">Install BizMate</strong>' +
+      '<span style="opacity:.75">' + text + "</span></div>" +
+      (actionLabel
+        ? '<button id="pwa-install" style="background:#0f7a6e;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:600;font-size:14px">' + actionLabel + "</button>"
+        : "") +
+      '<button id="pwa-close" aria-label="Dismiss" style="background:none;border:0;font-size:22px;line-height:1;color:#6b7573;padding:4px 6px">&times;</button>';
+    document.body.appendChild(bar);
+    bar.querySelector("#pwa-close").onclick = () => {
+      try { localStorage.setItem("pwa-dismissed", String(Date.now())); } catch (e) {}
+      bar.remove();
+    };
+    return bar;
+  }
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferred = e;
+    if (recentlyDismissed) return;
+    const bar = build("Add it to your home screen for quick access.", "Install");
+    if (!bar) return;
+    bar.querySelector("#pwa-install").onclick = async () => {
+      bar.remove();
+      deferred.prompt();
+      await deferred.userChoice.catch(() => {});
+      deferred = null;
+    };
+  });
+
+  window.addEventListener("appinstalled", () => {
+    const b = document.getElementById("pwa-banner");
+    if (b) b.remove();
+  });
+
+  // iOS Safari has no install event: show manual instructions.
+  if (isIos && !recentlyDismissed) {
+    window.addEventListener("load", () => {
+      setTimeout(() => build("Tap Share, then Add to Home Screen.", ""), 2500);
+    });
+  }
+})();
