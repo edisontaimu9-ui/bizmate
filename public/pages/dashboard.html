@@ -10,6 +10,22 @@
   <meta name="theme-color" content="#0f7a6e">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <script src="/js/pwa.js" defer></script>
+  <style>
+    .progress{height:8px;background:#e1e5e3;border-radius:99px;overflow:hidden;margin:10px 0 4px}
+    .progress>div{height:100%;width:0;background:var(--teal);transition:width .4s}
+    .progress-text{font-size:13px;color:var(--muted);margin-bottom:18px}
+    .step{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:12px;text-decoration:none;color:inherit}
+    .step:hover{border-color:var(--teal)}
+    .step-num{flex:none;width:36px;height:36px;border-radius:50%;background:#eef6f4;color:var(--teal-dark);font-weight:700;display:flex;align-items:center;justify-content:center}
+    .step.done .step-num{background:var(--teal);color:#fff}
+    .step-body{flex:1;min-width:0}
+    .step-title{font-weight:700;font-size:15px}
+    .step-desc{font-size:13px;color:var(--muted);margin-top:2px}
+    .step-go{flex:none;color:var(--teal-dark);font-weight:600;font-size:14px}
+    .step.done .step-go{color:var(--muted)}
+    .quick{display:flex;gap:10px;margin-top:20px}
+    .quick a{flex:1;text-align:center;background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px 8px;font-size:14px;font-weight:600;color:var(--teal-dark);text-decoration:none}
+  </style>
 </head>
 <body>
   <div class="shell">
@@ -26,16 +42,41 @@
 
     <div class="content">
       <div class="page-title" id="business-name">Loading…</div>
-      <div class="page-subtitle">Your business assistant is ready.</div>
+      <div class="page-subtitle" id="subtitle">Let's get your assistant ready for customers.</div>
 
-      <div class="form-card">
-        <h3>Next steps</h3>
-        <p style="color:#6b7573; font-size:14px; margin: 8px 0 0;">
-          Add your <a href="products.html">products or services</a> and your
-          <a href="knowledge.html">knowledge</a> (FAQs and instructions) —
-          that's what your assistant uses to answer customers. Then <a href="whatsapp.html">connect WhatsApp</a>
-          and watch <a href="conversations.html">conversations</a> come in.
-        </p>
+      <div class="progress"><div id="bar"></div></div>
+      <div class="progress-text" id="progress-text">Checking your setup…</div>
+
+      <a class="step" id="s-products" href="products.html">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <div class="step-title">Add what you sell</div>
+          <div class="step-desc" id="d-products">Products or services with prices.</div>
+        </div>
+        <div class="step-go" id="g-products">Add</div>
+      </a>
+
+      <a class="step" id="s-knowledge" href="knowledge.html">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <div class="step-title">Teach your assistant</div>
+          <div class="step-desc" id="d-knowledge">FAQs like opening hours, delivery and payment.</div>
+        </div>
+        <div class="step-go" id="g-knowledge">Add</div>
+      </a>
+
+      <a class="step" id="s-whatsapp" href="whatsapp.html">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <div class="step-title">Connect WhatsApp</div>
+          <div class="step-desc" id="d-whatsapp">So customers can chat with your assistant.</div>
+        </div>
+        <div class="step-go" id="g-whatsapp">Connect</div>
+      </a>
+
+      <div class="quick">
+        <a href="test-chat.html">Try a test chat</a>
+        <a href="conversations.html">See conversations</a>
       </div>
     </div>
   </div>
@@ -46,15 +87,52 @@
     import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import { apiFetch } from "../js/api.js";
 
+    const $ = (id) => document.getElementById(id);
+    const list = (r) => Array.isArray(r) ? r : (r && (r.items || r.products || r.knowledge || r.entries || r.data)) || [];
+
+    function mark(key, done, doneText, count) {
+      const el = $("s-" + key);
+      if (done) {
+        el.classList.add("done");
+        el.querySelector(".step-num").textContent = "✓";
+        $("g-" + key).textContent = "Edit";
+        if (doneText) $("d-" + key).textContent = doneText;
+      }
+      return done ? 1 : 0;
+    }
+
     initializeApp(firebaseConfig);
     onAuthStateChanged(getAuth(), async (user) => {
       if (!user) return (window.location.href = "../index.html");
       try {
         const business = await apiFetch("/api/business");
-        document.getElementById("business-name").textContent = business.name;
+        $("business-name").textContent = business.name;
       } catch (err) {
-        document.getElementById("business-name").textContent = "Could not load business";
+        $("business-name").textContent = "Could not load business";
+        return;
       }
+
+      const [p, k, w] = await Promise.all([
+        apiFetch("/api/products").catch(() => null),
+        apiFetch("/api/knowledge").catch(() => null),
+        apiFetch("/api/whatsapp").catch(() => null),
+      ]);
+
+      const np = list(p).length, nk = list(k).length;
+      const wa = !!(w && (w.phone_number_id || w.phoneNumberId || w.connected || w.status === "connected" || w.waba_id || (w.account && (w.account.phone_number_id || w.account.connected))));
+
+      let done = 0;
+      done += mark("products", np > 0, np + (np === 1 ? " item added" : " items added"));
+      done += mark("knowledge", nk > 0, nk + (nk === 1 ? " entry added" : " entries added"));
+      done += mark("whatsapp", wa, "WhatsApp is connected");
+
+      $("bar").style.width = Math.round((done / 3) * 100) + "%";
+      $("progress-text").textContent = done === 3
+        ? "All set. Your assistant is live."
+        : done + " of 3 steps done";
+      $("subtitle").textContent = done === 3
+        ? "Your assistant is answering customers."
+        : "Finish these steps to get your assistant working.";
     });
   </script>
   <script src="../js/nav.js"></script>
