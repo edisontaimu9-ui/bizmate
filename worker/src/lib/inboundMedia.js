@@ -2,7 +2,7 @@ import { selectOne, insertOne, updateOne } from "./db.js";
 import { findOrCreateCustomer, findOrCreateActiveConversation } from "./conversationHelpers.js";
 import { createSignedUploadUrl, buildPublicUrl } from "./storage.js";
 import { sendWhatsAppMessage } from "./whatsapp.js";
-import { forwardToOwner } from "./ownerRelay.js";
+import { forwardToOwner, forwardMediaToOwner } from "./ownerRelay.js";
 import { withinLimit } from "./rateLimit.js";
 
 // Inbound images and voice notes (v1). The bot cannot understand media, so
@@ -153,4 +153,7 @@ export async function handleInboundMedia(env, account, message, contacts) {
     customerName: contactName,
     text: note,
   });
+  if (media) {
+    await forwardMediaToOwner(env, account, { conversation, kind, url: media.url, caption });
+  }
 }
