@@ -1,5 +1,5 @@
 import { json, errorResponse, HttpError } from "./lib/http.js";
-import { createProfile, getProfile } from "./routes/auth.js";
+import { createProfile, getProfile, updateProfileName } from "./routes/auth.js";
 import { createBusiness, getBusiness, updateBusiness, updateBusinessSettings } from "./routes/business.js";
 import { listProducts, createProduct, updateProduct, deleteProduct } from "./routes/products.js";
 import { listKnowledge, createKnowledge, updateKnowledge, deleteKnowledge } from "./routes/knowledge.js";
@@ -19,6 +19,7 @@ import { verifyWebhook, receiveWebhook } from "./routes/whatsappWebhook.js";
 const routes = [
   ["POST", "/api/auth/profile", createProfile],
   ["GET", "/api/auth/profile", getProfile],
+  ["PATCH", "/api/auth/profile", updateProfileName],
 
   ["POST", "/api/business", createBusiness],
   ["GET", "/api/business", getBusiness],

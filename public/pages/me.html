@@ -301,6 +301,7 @@
         if (removePhoto) photoURL = null;
         if (pendingPhoto) photoURL = await uploadFile(pendingPhoto, "avatar");
         await updateProfile(currentUser, { displayName: name, photoURL });
+        await apiFetch("/api/auth/profile", { method: "PATCH", body: { displayName: name } });
         renderAccount();
         closeAccountEdit();
       } catch (err) {
