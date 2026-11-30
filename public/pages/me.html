@@ -133,6 +133,10 @@
             <label for="b-phone">Phone</label>
             <input id="b-phone" type="text" maxlength="30" inputmode="tel" />
           </div>
+          <div class="me-field">
+            <label for="b-owner-wa">Owner WhatsApp number</label>
+            <input id="b-owner-wa" type="text" maxlength="30" inputmode="tel" placeholder="265881234567" />
+          </div>
           <div class="me-msg" id="biz-msg"></div>
           <div class="me-actions">
             <button type="button" id="biz-save-btn">Save</button>
@@ -324,12 +328,14 @@
       addRow(rows, "Description", business.description || "-");
       addRow(rows, "Location", business.location || "-");
       addRow(rows, "Phone", business.phone || "-");
+      addRow(rows, "Owner WhatsApp", business.owner_whatsapp_number || "-");
     }
     function openBizEdit() {
       $("b-name").value = business.name || "";
       $("b-desc").value = business.description || "";
       $("b-loc").value = business.location || "";
       $("b-phone").value = business.phone || "";
+      $("b-owner-wa").value = business.owner_whatsapp_number || "";
       setMsg("biz-msg", "");
       $("biz-view").hidden = true;
       $("biz-form").hidden = false;
@@ -355,6 +361,7 @@
             description: $("b-desc").value.trim(),
             location: $("b-loc").value.trim(),
             phone: $("b-phone").value.trim(),
+            owner_whatsapp_number: $("b-owner-wa").value.trim(),
           },
         });
         business = { ...business, ...updated };

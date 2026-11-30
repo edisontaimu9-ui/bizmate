@@ -60,10 +60,18 @@ export async function updateBusiness(request, env) {
   const businessId = await requireBusiness(env, uid);
 
   const body = await request.json().catch(() => ({}));
-  const allowed = ["name", "description", "location", "phone"];
+  const allowed = ["name", "description", "location", "phone", "owner_whatsapp_number"];
   const updates = { updated_at: new Date().toISOString() };
   for (const key of allowed) {
     if (key in body) updates[key] = body[key];
+  }
+
+  if ("owner_whatsapp_number" in updates) {
+    const d = String(updates.owner_whatsapp_number || "").replace(/\D/g, "");
+    if (d && (d.startsWith("0") || d.length < 10 || d.length > 15)) {
+      throw new HttpError("Owner WhatsApp number: use country code, e.g. 265881234567", 422);
+    }
+    updates.owner_whatsapp_number = d;
   }
 
   const updated = await updateOne(env, "businesses", { id: businessId }, updates);
