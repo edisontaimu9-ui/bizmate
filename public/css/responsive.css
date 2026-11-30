@@ -47,3 +47,5 @@
   .chat-shell { height: 70vh; height: 70dvh; }
   .msg-bubble { max-width: 88%; }
 }
+
+textarea{font-family:inherit}
