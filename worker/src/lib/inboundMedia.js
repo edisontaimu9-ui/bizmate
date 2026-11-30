@@ -27,7 +27,7 @@ const TYPES = {
 const errMsg = (err) => (err instanceof Error ? err.message : String(err));
 
 // Download from WhatsApp, upload to Neon Object Storage. Throws on any problem.
-async function downloadAndStore(env, businessId, mediaId, kind) {
+export async function downloadAndStore(env, businessId, mediaId, kind) {
   const auth = { Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}` };
 
   const metaRes = await fetch(`${GRAPH}/${encodeURIComponent(mediaId)}`, { headers: auth });

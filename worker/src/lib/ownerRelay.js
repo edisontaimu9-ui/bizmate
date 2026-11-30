@@ -1,5 +1,6 @@
 import { selectOne, insertOne, updateOne } from "./db.js";
-import { sendWhatsAppMessage, isAllowedPhoneNumberId } from "./whatsapp.js";
+import { sendWhatsAppMessage, sendWhatsAppMedia, isAllowedPhoneNumberId } from "./whatsapp.js";
+import { downloadAndStore } from "./inboundMedia.js";
 
 // Owner relay: lets the owner answer human-handoff chats from their own
 // WhatsApp instead of the dashboard.
@@ -158,8 +159,9 @@ export async function handleOwnerMessage(env, account, message) {
 
 async function relayOwnerReply(env, account, message) {
   const ownerNumber = digits(message.from);
+  const mediaKind = message.type === "image" ? "image" : message.type === "audio" ? "audio" : null;
   const text = message.type === "text" ? message.text?.body?.trim() : "";
-  if (!text) {
+  if (!text && !mediaKind) {
     if (message.type !== "text") {
       await hintOwner(env, account, ownerNumber, "Only text replies are supported for now.");
     }
@@ -210,6 +212,11 @@ async function relayOwnerReply(env, account, message) {
     business_id: businessId,
   });
   if (!customer) return;
+
+  if (mediaKind) {
+    await relayOwnerMedia(env, account, { message, kind: mediaKind, ownerNumber, businessId, conversation, customer });
+    return;
+  }
 
   try {
     await sendWhatsAppMessage(env, {
@@ -282,5 +289,53 @@ export async function forwardMediaToOwner(env, account, { conversation, kind, ur
     }
   } catch (err) {
     console.error("Owner relay media forward failed:", err instanceof Error ? err.message : String(err));
+  }
+}
+
+// Owner swipe-replied with an image or voice note: store it, send it to the
+// customer by link, and record it as an owner message.
+async function relayOwnerMedia(env, account, { message, kind, ownerNumber, businessId, conversation, customer }) {
+  const caption = kind === "image" ? String(message.image?.caption || "").trim() : "";
+  let media;
+  try {
+    media = await downloadAndStore(env, businessId, message[message.type]?.id, kind);
+  } catch (err) {
+    console.error("Owner media download failed:", err instanceof Error ? err.message : String(err));
+    await hintOwner(env, account, ownerNumber, "Could not read that file. Images up to 5 MB and voice notes up to 10 MB are supported.");
+    return;
+  }
+
+  try {
+    await sendWhatsAppMedia(env, {
+      to: customer.whatsapp_number,
+      kind,
+      url: media.url,
+      caption,
+      phoneNumberId: account.phone_number_id,
+    });
+  } catch (err) {
+    console.error("Owner media send to customer failed:", err instanceof Error ? err.message : String(err));
+    await hintOwner(env, account, ownerNumber, "Could not send. Free-form replies only work within 24 hours of the customer's last message.");
+    return;
+  }
+
+  const text = caption || (kind === "image" ? "[Image]" : "[Voice note]");
+  try {
+    await insertOne(env, "messages", {
+      business_id: businessId,
+      conversation_id: conversation.id,
+      sender: "owner",
+      text,
+      whatsapp_message_id: message.id,
+      media_type: kind,
+      media_url: media.url,
+      media_mime: media.mime,
+    });
+    await updateOne(env, "conversations", { id: conversation.id, business_id: businessId }, {
+      last_message_preview: text.slice(0, 200),
+      last_message_at: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error("Owner media: sent but not saved:", err instanceof Error ? err.message : String(err));
   }
 }

@@ -50,3 +50,23 @@ export async function sendWhatsAppMessage(env, { to, text, phoneNumberId }) {
   }
   return res.json();
 }
+
+// Send an image or audio file to a customer by public link.
+export async function sendWhatsAppMedia(env, { to, kind, url, caption, phoneNumberId }) {
+  const from = typeof phoneNumberId === "string" ? phoneNumberId.trim() : "";
+  if (!/^\d{5,32}$/.test(from)) throw new Error("WhatsApp phone number id is required to send");
+  if (!isAllowedPhoneNumberId(env, from)) throw new Error("WhatsApp phone number id is not approved");
+  if (kind !== "image" && kind !== "audio") throw new Error("Unsupported media kind");
+  const media = { link: url };
+  if (kind === "image" && caption) media.caption = String(caption).slice(0, 1000);
+  const res = await fetch(`https://graph.facebook.com/v21.0/${from}/messages`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ messaging_product: "whatsapp", to, type: kind, [kind]: media }),
+  });
+  if (!res.ok) throw new Error(`WhatsApp media send failed: ${res.status} ${await res.text()}`);
+  return res.json();
+}
