@@ -97,7 +97,16 @@ function renderMessages(messages) {
     const senderClass = m.sender === "customer" ? "customer" : m.sender === "owner" ? "owner" : "assistant";
     row.className = `msg ${senderClass}`;
     const label = m.sender === "customer" ? "Customer" : m.sender === "owner" ? "You" : "Assistant";
-    row.innerHTML = `<div class="msg-bubble"><span class="msg-label">${label}</span>${escapeHtml(m.text)}</div>`;
+    let media = "";
+    const safeUrl = typeof m.media_url === "string" && m.media_url.startsWith("https://") ? escapeHtml(m.media_url) : "";
+    if (safeUrl && m.media_type === "image") {
+      media = `<a href="${safeUrl}" target="_blank" rel="noopener"><img src="${safeUrl}" alt="Image" loading="lazy" style="display:block;max-width:100%;max-height:320px;border-radius:8px;margin-top:6px"></a>`;
+    } else if (safeUrl && m.media_type === "audio") {
+      media = `<audio controls preload="none" src="${safeUrl}" style="display:block;max-width:100%;margin-top:6px"></audio>`;
+    }
+    const isPlaceholder = m.media_type && /^\[(Image|Voice note)\]$/.test(m.text || "");
+    const textHtml = isPlaceholder ? "" : escapeHtml(m.text);
+    row.innerHTML = `<div class="msg-bubble"><span class="msg-label">${label}</span>${textHtml}${media}</div>`;
     messagesEl.appendChild(row);
   }
   messagesEl.scrollTop = messagesEl.scrollHeight;
