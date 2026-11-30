@@ -55,3 +55,7 @@ html[data-theme="dark"] .needs-human-tag { color: #f2c14e; }
 html[data-theme="dark"] a { color: var(--teal-dark); }
 html[data-theme="dark"] .step { color: var(--text); }
 html[data-theme="dark"] .quick a { color: var(--teal-dark); }
+
+/* Assistant bubbles get a soft teal tint so they differ from customer bubbles */
+.msg.assistant .msg-bubble:not(.needs-human) { background: #e3f1ee; }
+html[data-theme="dark"] .msg.assistant .msg-bubble:not(.needs-human) { background: #1d3a35; }
