@@ -26,7 +26,7 @@ async function loadStatus() {
     }
   } catch (err) {
     console.error(err); statusLine.title = String(err.message || err);
-    statusLine.textContent = "Could not load connection status: " + (err.message || err);
+    statusLine.textContent = /No business found/.test(String(err.message)) ? "Create your business first on the My Business page." : "Could not load connection status: " + (err.message || err);
   }
 }
 
