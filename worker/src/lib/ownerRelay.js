@@ -245,3 +245,42 @@ async function relayOwnerReply(env, account, message) {
     console.error("Owner relay: preview update failed:", err instanceof Error ? err.message : String(err));
   }
 }
+
+// Forward an inbound image or voice note to the owner's WhatsApp by link.
+// The wamid is stored too, so swipe-replying to the media also works.
+// Never throws.
+export async function forwardMediaToOwner(env, account, { conversation, kind, url, caption }) {
+  try {
+    const ownerNumber = await getOwnerNumber(env, account.business_id);
+    if (!ownerNumber) return;
+    const from = String(account.phone_number_id || "").trim();
+    if (!/^\d{5,32}$/.test(from) || !isAllowedPhoneNumberId(env, from)) return;
+    const media = { link: url };
+    if (kind === "image" && caption) media.caption = String(caption).slice(0, 1000);
+    const res = await fetch(`https://graph.facebook.com/v21.0/${from}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to: ownerNumber,
+        type: kind,
+        [kind]: media,
+      }),
+    });
+    if (!res.ok) throw new Error(`WhatsApp media forward failed: ${res.status} ${await res.text()}`);
+    const data = await res.json();
+    const wamid = data?.messages?.[0]?.id || null;
+    if (wamid) {
+      await insertOne(env, "owner_relay_messages", {
+        wamid,
+        business_id: String(account.business_id),
+        conversation_id: String(conversation.id),
+      });
+    }
+  } catch (err) {
+    console.error("Owner relay media forward failed:", err instanceof Error ? err.message : String(err));
+  }
+}
