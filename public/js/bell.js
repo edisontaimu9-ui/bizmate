@@ -67,6 +67,21 @@ import { apiFetch } from "./api.js";
   let failed = false;
   let tries = 0;
 
+  // A chat is "read" once it is opened. It shows in the bell again when a newer message arrives.
+  const SEEN_KEY = "bizmate-seen";
+  const openId = /conversation\.html$/.test(location.pathname)
+    ? new URLSearchParams(location.search).get("id")
+    : null;
+  let human = [];
+  function readSeen() {
+    try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function writeSeen(map) {
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(map)); } catch (e) {}
+  }
+  function stamp(c) { return c.last_message_at || "-"; }
+  let seen = readSeen();
+
   function render() {
     const n = waiting.length;
     badge.hidden = n === 0;
@@ -106,6 +121,10 @@ import { apiFetch } from "./api.js";
       const a = document.createElement("a");
       a.className = "bell-row";
       a.href = "conversation.html?id=" + encodeURIComponent(c.id);
+      a.addEventListener("click", () => {
+        seen[c.id] = stamp(c);
+        writeSeen(seen);
+      });
       const name = document.createElement("div");
       name.className = "bell-name";
       name.textContent = (c.customer && (c.customer.name || c.customer.whatsapp_number)) || "Unknown customer";
@@ -124,7 +143,16 @@ import { apiFetch } from "./api.js";
     loading = true;
     try {
       const list = await apiFetch("/api/conversations");
-      waiting = (Array.isArray(list) ? list : []).filter((c) => c.status === "human");
+      human = (Array.isArray(list) ? list : []).filter((c) => c.status === "human");
+      seen = readSeen();
+      const keep = {};
+      for (const c of human) {
+        if (String(c.id) === openId) seen[c.id] = stamp(c);
+        if (seen[c.id] !== undefined) keep[c.id] = seen[c.id];
+      }
+      writeSeen(keep);
+      seen = keep;
+      waiting = human.filter((c) => seen[c.id] !== stamp(c));
       failed = false;
       loadedAt = Date.now();
       tries = 0;
