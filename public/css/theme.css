@@ -38,7 +38,7 @@ html[data-theme="dark"] .step.done .step-num { background: var(--teal); color: #
 html[data-theme="dark"] .badge.off,
 html[data-theme="dark"] .status-badge.closed { background: #232d2b; color: var(--muted); }
 
-html[data-theme="dark"] button:not(.secondary-btn):not(.danger-btn):not(.me-small):not(.google-btn):not(.theme-opt):hover { background: #13897b; }
+html[data-theme="dark"] button:not(.secondary-btn):not(.danger-btn):not(.me-small):not(.google-btn):not(.theme-opt):not(.bell-btn):not(.nav-toggle):hover { background: #13897b; }
 html[data-theme="dark"] .me-small { color: var(--teal-dark); border-color: var(--teal-dark); }
 html[data-theme="dark"] .danger-btn { color: var(--error); }
 
@@ -59,3 +59,5 @@ html[data-theme="dark"] .quick a { color: var(--teal-dark); }
 /* Assistant bubbles get a soft teal tint so they differ from customer bubbles */
 .msg.assistant .msg-bubble:not(.needs-human) { background: #e3f1ee; }
 html[data-theme="dark"] .msg.assistant .msg-bubble:not(.needs-human) { background: #1d3a35; }
+
+html[data-theme="dark"] :is(.bell-btn, .nav-toggle):hover { background: #1d2e2b; }
