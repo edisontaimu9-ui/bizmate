@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Templates - BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <style>
+    .tpl-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    .tpl-name { font-weight: 600; word-break: break-all; }
+    .tpl-meta { font-size: 0.8rem; opacity: 0.8; margin-top: 4px; }
+    .tpl-body { white-space: pre-wrap; margin-top: 8px; font-size: 0.92rem; }
+    .tpl-buttons { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .tpl-btn { font-size: 0.78rem; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(127, 127, 127, 0.5); }
+    .tpl-reason { margin-top: 8px; font-size: 0.85rem; color: #d9503c; }
+    .chip { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: rgba(127, 127, 127, 0.22); }
+    .st-APPROVED { background: rgba(15, 122, 110, 0.28); }
+    .st-REJECTED { background: rgba(220, 80, 60, 0.28); }
+    .st-PENDING { background: rgba(230, 170, 40, 0.28); }
+    .filter-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .filter-row input, .filter-row select { flex: 1 1 140px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html">Conversations</a>
+      <a href="contacts.html">Contacts</a>
+      <a href="templates.html" class="active">Templates</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="me.html">Me</a>
+      <a href="settings.html">Settings</a>
+    </nav>
+
+    <div class="content">
+      <div class="page-title">Templates</div>
+      <div class="page-subtitle">Your Meta message templates and their approval status. Marketing messages outside the 24 hour window can only use APPROVED templates. This page is read-only and sends nothing.</div>
+
+      <div class="filter-row">
+        <input id="search" type="search" placeholder="Search name or text" />
+        <select id="status-filter">
+          <option value="">All statuses</option>
+          <option value="APPROVED">Approved</option>
+          <option value="PENDING">Pending</option>
+          <option value="REJECTED">Rejected</option>
+          <option value="PAUSED">Paused</option>
+          <option value="DISABLED">Disabled</option>
+        </select>
+        <button type="button" id="refresh-btn">Refresh</button>
+      </div>
+      <div class="page-subtitle" id="tpl-count">Loading page script...</div>
+      <div class="error-text" id="tpl-error"></div>
+
+      <div id="tpl-list"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    // Versioned address so a stale cached copy of templates.js cannot be used;
+    // bump ?v= whenever templates.js changes. Errors are shown on the page.
+    const countEl = document.getElementById("tpl-count");
+    import("../js/templates.js?v=1").catch((err) => {
+      countEl.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
+    });
+  </script>
+  <script src="../js/nav.js"></script>
+  <script type="module" src="../js/bell.js"></script>
+</body>
+</html>

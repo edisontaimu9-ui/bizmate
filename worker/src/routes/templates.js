@@ -1,0 +1,93 @@
+import { requireAuth } from "../middleware/requireAuth.js";
+import { requireBusiness } from "../middleware/requireBusiness.js";
+import { selectOne } from "../lib/db.js";
+import { isAllowedPhoneNumberId } from "../lib/whatsapp.js";
+import { json, HttpError } from "../lib/http.js";
+
+const GRAPH = "https://graph.facebook.com/v21.0";
+const MAX_PAGES = 3;
+const ID_RE = /^\d{5,32}$/;
+
+async function graphGet(env, path, params) {
+  const url = new URL(`${GRAPH}/${path}`);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  const res = await fetch(url.toString(), {
+    headers: { Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}` },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = (data && data.error && data.error.message) || `request failed (${res.status})`;
+    console.error(`Meta Graph GET ${path} failed: ${res.status} ${msg}`);
+    throw new HttpError(`Meta says: ${msg}`, 502);
+  }
+  return data;
+}
+
+// Follows paging cursors (not the "next" URL, which can carry a token).
+async function graphGetAll(env, path, params) {
+  const items = [];
+  let after = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const data = await graphGet(env, path, after ? { ...params, after } : params);
+    if (Array.isArray(data.data)) items.push(...data.data);
+    after = data.paging && data.paging.next && data.paging.cursors ? data.paging.cursors.after : null;
+    if (!after) break;
+  }
+  return items;
+}
+
+function shapeTemplate(t) {
+  const comps = Array.isArray(t.components) ? t.components : [];
+  const find = (type) => comps.find((c) => c && c.type === type);
+  const header = find("HEADER");
+  const body = find("BODY");
+  const footer = find("FOOTER");
+  const buttons = find("BUTTONS");
+  return {
+    name: t.name || "",
+    status: t.status || "UNKNOWN",
+    category: t.category || "",
+    language: t.language || "",
+    header: header ? (header.format === "TEXT" ? header.text || "" : `[${header.format || "media"} header]`) : null,
+    body: (body && body.text) || "",
+    footer: (footer && footer.text) || null,
+    buttons: ((buttons && buttons.buttons) || []).map((b) => ({
+      type: b.type || "",
+      text: b.text || "",
+      url: b.url || null,
+      phone: b.phone_number || null,
+    })),
+    rejectedReason: t.rejected_reason && t.rejected_reason !== "NONE" ? t.rejected_reason : null,
+  };
+}
+
+// GET /api/templates
+// Read-only. The waba_id column is free text set by the owner, so it is NOT
+// trusted: we first ask Meta which phone numbers live in that WABA and refuse
+// unless this business's approved phone_number_id is one of them.
+export async function listTemplates(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid);
+
+  const account = await selectOne(env, "whatsapp_accounts", { business_id: businessId });
+  const phoneNumberId = String((account && account.phone_number_id) || "").trim();
+  const wabaId = String((account && account.waba_id) || "").trim();
+
+  if (!ID_RE.test(phoneNumberId)) throw new HttpError("Connect a WhatsApp number first", 422);
+  if (!ID_RE.test(wabaId)) throw new HttpError("No WhatsApp Business Account ID is saved for this business yet", 422);
+  if (!isAllowedPhoneNumberId(env, phoneNumberId)) {
+    throw new HttpError("This phone number isn't enabled for BizMate yet.", 403);
+  }
+
+  const phones = await graphGetAll(env, `${wabaId}/phone_numbers`, { fields: "id", limit: "100" });
+  if (!phones.some((p) => String(p.id) === phoneNumberId)) {
+    throw new HttpError("The saved WhatsApp Business Account does not contain your connected phone number", 403);
+  }
+
+  const raw = await graphGetAll(env, `${wabaId}/message_templates`, {
+    fields: "name,status,category,language,components,rejected_reason",
+    limit: "100",
+  });
+  const templates = raw.map(shapeTemplate).sort((a, b) => a.name.localeCompare(b.name));
+  return json({ templates });
+}
