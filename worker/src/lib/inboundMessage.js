@@ -8,6 +8,18 @@ const MAX_HISTORY_MESSAGES = 12;
 const MAX_LLM_MESSAGE_CHARS = 1500; // per history entry sent to the LLM (stored text is untouched)
 const STALE_MS = 90_000; // an in-flight first attempt gets this long before a retry may take over
 
+
+// Marketing consent keywords. Exact match only (after trimming and removing
+// punctuation) so ordinary chat like "please don't stop" never triggers it.
+const OPT_OUT_WORDS = new Set(["stop", "stop all", "stopall", "unsubscribe", "opt out", "optout"]);
+const OPT_IN_WORDS = new Set(["start", "subscribe", "opt in", "optin"]);
+function parseConsentKeyword(text) {
+  const t = String(text || "").toLowerCase().replace(/[^a-z\s]/g, "").replace(/\s+/g, " ").trim();
+  if (OPT_OUT_WORDS.has(t)) return "opted_out";
+  if (OPT_IN_WORDS.has(t)) return "opted_in";
+  return null;
+}
+
 // Core inbound-message pipeline, shared by the real WhatsApp webhook
 // (Phase 5) and the owner-facing "simulate incoming message" dev tool
 // (Phase 4) — both call this so there's exactly one place that decides how
@@ -71,6 +83,26 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
       last_message_preview: text.slice(0, 200),
       last_message_at: new Date().toISOString(),
     });
+
+    const consent = parseConsentKeyword(text);
+    if (consent) {
+      const nowIso = new Date().toISOString();
+      if (consent === "opted_out") {
+        await updateOne(env, "customers", { id: customer.id }, { opt_in_status: "opted_out", opted_out_at: nowIso });
+      } else {
+        await updateOne(env, "customers", { id: customer.id }, { opt_in_status: "opted_in", opt_in_at: nowIso, opt_in_source: "whatsapp_keyword" });
+      }
+      const confirmation = await insertOne(env, "messages", {
+        business_id: businessId,
+        conversation_id: conversation.id,
+        sender: "assistant",
+        text:
+          consent === "opted_out"
+            ? "You have been unsubscribed and will no longer get marketing messages. Reply START to subscribe again."
+            : "You are subscribed to updates. Reply STOP at any time to unsubscribe.",
+      });
+      return { conversation, customerMessage, assistantMessage: confirmation, consent };
+    }
   }
 
   if (conversation.status === "human") {
