@@ -1,20 +1,24 @@
-import { apiFetch } from "./api.js";
+import { API_BASE_URL } from "./firebase-config.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
-// Uploads a File: 1) ask the Worker to sign a business-scoped path,
-// 2) PUT the bytes straight to Neon Object Storage (Worker never sees them),
-// 3) return the public URL to save on the product/knowledge record.
+// Uploads a File through the Worker (POST /api/uploads/direct). The Worker
+// validates it and stores it in Neon Object Storage, so the browser never
+// talks to the bucket directly (no storage CORS needed).
+// Returns the public URL to save on the product/knowledge/message record.
 export async function uploadFile(file, purpose) {
-  const { uploadUrl, publicUrl, contentType } = await apiFetch("/api/uploads/sign", {
-    method: "POST",
-    body: { fileName: file.name, contentType: file.type, purpose },
-  });
+  const auth = getAuth();
+  await auth.authStateReady();
+  const user = auth.currentUser;
+  if (!user) throw new Error("Not signed in, please sign in again");
+  const idToken = await user.getIdToken();
 
-  const putRes = await fetch(uploadUrl, {
-    method: "PUT",
-    headers: { "Content-Type": contentType },
+  const qs = new URLSearchParams({ purpose, name: file.name || "file" });
+  const res = await fetch(`${API_BASE_URL}/api/uploads/direct?${qs}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${idToken}`, "Content-Type": file.type },
     body: file,
   });
-  if (!putRes.ok) throw new Error(`Upload failed (${putRes.status})`);
-
-  return publicUrl;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+  return data.publicUrl;
 }

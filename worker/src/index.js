@@ -3,7 +3,7 @@ import { createProfile, getProfile, updateProfileName } from "./routes/auth.js";
 import { createBusiness, getBusiness, updateBusiness, updateBusinessSettings } from "./routes/business.js";
 import { listProducts, createProduct, updateProduct, deleteProduct } from "./routes/products.js";
 import { listKnowledge, createKnowledge, updateKnowledge, deleteKnowledge } from "./routes/knowledge.js";
-import { signUpload } from "./routes/uploads.js";
+import { signUpload, uploadDirect } from "./routes/uploads.js";
 import { testChat } from "./routes/assistant.js";
 import {
   listConversations,
@@ -37,6 +37,7 @@ const routes = [
   ["DELETE", "/api/knowledge/:id", deleteKnowledge],
 
   ["POST", "/api/uploads/sign", signUpload],
+  ["POST", "/api/uploads/direct", uploadDirect],
 
   ["POST", "/api/assistant/test-chat", testChat],
 

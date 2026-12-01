@@ -51,3 +51,63 @@ export async function signUpload(request, env) {
     contentType,
   });
 }
+
+// POST /api/uploads/direct?purpose=<purpose>&name=<fileName>
+// Raw file bytes in the body, Content-Type = the file's type. The Worker
+// validates, stores the file in the bucket itself (server to server, so the
+// bucket's browser CORS rules do not matter), and returns the public URL.
+// Same path layout and type rules as signUpload.
+export async function uploadDirect(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid);
+
+  const url = new URL(request.url);
+  const purpose = url.searchParams.get("purpose");
+  const fileName = url.searchParams.get("name");
+  const contentType = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+
+  if (!["product", "knowledge", "avatar", "chat"].includes(purpose)) {
+    throw new HttpError("purpose must be 'product', 'knowledge', 'avatar' or 'chat'", 422);
+  }
+  if (!ALLOWED_CONTENT_TYPES.has(contentType)) {
+    throw new HttpError("Unsupported file type. Allowed: JPEG, PNG, WebP, PDF.", 422);
+  }
+  if ((purpose === "avatar" || purpose === "chat") && !contentType.startsWith("image/")) {
+    throw new HttpError("This upload must be a JPEG, PNG or WebP image.", 422);
+  }
+
+  const max = purpose === "chat" ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
+  const declared = Number(request.headers.get("content-length"));
+  if (!Number.isFinite(declared) || declared <= 0) throw new HttpError("Content-Length is required", 411);
+  if (declared > max) throw new HttpError(`File is too large (max ${max / 1024 / 1024} MB).`, 413);
+  const bytes = await request.arrayBuffer();
+  if (bytes.byteLength === 0) throw new HttpError("File is empty", 422);
+  if (bytes.byteLength > max) throw new HttpError(`File is too large (max ${max / 1024 / 1024} MB).`, 413);
+  if (!looksLike(contentType, bytes)) throw new HttpError("The file does not match its type", 422);
+
+  const path = `${purpose}s/${businessId}/${crypto.randomUUID()}-${safeFileName(fileName)}`;
+  const uploadUrl = await createSignedUploadUrl(env, path, contentType);
+  const put = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": contentType },
+    body: bytes,
+  });
+  if (!put.ok) {
+    console.error("direct upload to storage failed", put.status);
+    throw new HttpError("Could not store the file. Try again.", 502);
+  }
+  return json({ publicUrl: buildPublicUrl(env, path), path, contentType }, 201);
+}
+
+// Cheap check that the bytes match the declared type (magic numbers).
+function looksLike(contentType, buf) {
+  const b = new Uint8Array(buf.slice(0, 12));
+  const is = (...sig) => sig.every((v, i) => b[i] === v);
+  if (contentType === "image/jpeg") return is(0xff, 0xd8, 0xff);
+  if (contentType === "image/png") return is(0x89, 0x50, 0x4e, 0x47);
+  if (contentType === "image/webp") {
+    return is(0x52, 0x49, 0x46, 0x46) && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50;
+  }
+  if (contentType === "application/pdf") return is(0x25, 0x50, 0x44, 0x46);
+  return false;
+}

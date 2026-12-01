@@ -2,6 +2,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
+import { uploadFile } from "./upload.js?v=2";
 
 initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
@@ -148,19 +149,10 @@ attachInput.addEventListener("change", async () => {
   }
   attachBtn.disabled = true;
   try {
-    const signed = await apiFetch("/api/uploads/sign", {
-      method: "POST",
-      body: { fileName: file.name, contentType: file.type, purpose: "chat" },
-    });
-    const put = await fetch(signed.uploadUrl, {
-      method: "PUT",
-      headers: { "Content-Type": file.type },
-      body: file,
-    });
-    if (!put.ok) throw new Error("Image upload failed");
+    const publicUrl = await uploadFile(file, "chat");
     await apiFetch(`/api/conversations/${conversationId}/messages`, {
       method: "POST",
-      body: { text: replyInput.value.trim(), mediaUrl: signed.publicUrl },
+      body: { text: replyInput.value.trim(), mediaUrl: publicUrl },
     });
     replyInput.value = "";
     loadConversation();
