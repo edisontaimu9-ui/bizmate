@@ -26,6 +26,16 @@
     .st-PENDING { background: rgba(230, 170, 40, 0.28); }
     .filter-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
     .filter-row input, .filter-row select { flex: 1 1 140px; }
+    .var-row { display: grid; gap: 6px; margin: 10px 0; padding: 8px; border: 1px solid rgba(127, 127, 127, 0.35); border-radius: 8px; }
+    .pick-list { max-height: 260px; overflow-y: auto; border: 1px solid rgba(127, 127, 127, 0.35); border-radius: 8px; padding: 6px; margin: 8px 0; }
+    .pick-row { display: flex; gap: 8px; align-items: flex-start; padding: 6px 2px; font-size: 0.9rem; }
+    .pick-row input { width: auto; margin-top: 3px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+    .res-row { padding: 6px 0; border-bottom: 1px solid rgba(127, 127, 127, 0.25); font-size: 0.88rem; }
+    .res-accepted { color: #1aa391; }
+    .res-failed { color: #d9503c; }
+    .res-skipped { opacity: 0.75; }
+    .preview-box { white-space: pre-wrap; padding: 8px; border-radius: 8px; background: rgba(127, 127, 127, 0.15); font-size: 0.9rem; margin: 8px 0; }
   </style>
 </head>
 <body>
@@ -46,10 +56,37 @@
 
     <div class="content">
       <div class="page-title">Templates</div>
-      <div class="page-subtitle">Your Meta message templates and their approval status. Marketing messages outside the 24 hour window can only use APPROVED templates. This page is read-only and sends nothing.</div>
+      <div class="page-subtitle">Your Meta message templates and their approval status. Marketing messages outside the 24 hour window can only use APPROVED templates, and Meta bills each message.</div>
+
+      <div class="form-card">
+        <h3>Send a template</h3>
+        <p class="simulate-note">Only contacts marked Opted in can be chosen, and the server checks this again. Accepted by Meta does not mean delivered. Start with your own number.</p>
+
+        <label for="send-template">Template</label>
+        <select id="send-template"><option value="">Loading...</option></select>
+        <div id="send-note" class="page-subtitle"></div>
+
+        <div id="send-vars"></div>
+        <div class="preview-box" id="send-preview" style="display:none"></div>
+
+        <label for="send-tag">Recipients: filter by tag</label>
+        <select id="send-tag"><option value="">All tags</option></select>
+        <input id="send-search" type="search" placeholder="Search name or number" />
+        <div class="btn-row">
+          <button type="button" id="send-select-shown">Select all shown</button>
+          <button type="button" id="send-clear">Clear</button>
+        </div>
+        <div class="page-subtitle" id="send-count"></div>
+        <div class="pick-list" id="send-contacts"></div>
+
+        <button type="button" id="send-btn">Send</button>
+        <div class="error-text" id="send-error"></div>
+        <div class="page-subtitle" id="send-status"></div>
+        <div id="send-results"></div>
+      </div>
 
       <div class="filter-row">
-        <input id="search" type="search" placeholder="Search name or text" />
+        <input id="search" type="search" placeholder="Search templates" />
         <select id="status-filter">
           <option value="">All statuses</option>
           <option value="APPROVED">Approved</option>
@@ -71,7 +108,7 @@
     // Versioned address so a stale cached copy of templates.js cannot be used;
     // bump ?v= whenever templates.js changes. Errors are shown on the page.
     const countEl = document.getElementById("tpl-count");
-    import("../js/templates.js?v=1").catch((err) => {
+    import("../js/templates.js?v=2").catch((err) => {
       countEl.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
     });
   </script>

@@ -36,6 +36,23 @@ async function graphGetAll(env, path, params) {
   return items;
 }
 
+// {{1}}, {{2}} style variables only. Named variables are not supported yet.
+function placeholders(text) {
+  const all = String(text || "").match(/\{\{[^}]*\}\}/g) || [];
+  const nums = new Set();
+  let named = false;
+  for (const p of all) {
+    const m = /^\{\{(\d+)\}\}$/.exec(p);
+    if (m) nums.add(Number(m[1]));
+    else named = true;
+  }
+  const size = nums.size;
+  const contiguous = [...nums].every((n) => n >= 1 && n <= size);
+  return { count: size, named, contiguous };
+}
+
+const KNOWN_COMPONENTS = new Set(["HEADER", "BODY", "FOOTER", "BUTTONS"]);
+
 function shapeTemplate(t) {
   const comps = Array.isArray(t.components) ? t.components : [];
   const find = (type) => comps.find((c) => c && c.type === type);
@@ -43,13 +60,37 @@ function shapeTemplate(t) {
   const body = find("BODY");
   const footer = find("FOOTER");
   const buttons = find("BUTTONS");
+
+  let unsupported = null;
+  const flag = (why) => {
+    if (!unsupported) unsupported = why;
+  };
+  for (const c of comps) {
+    if (c && !KNOWN_COMPONENTS.has(c.type)) flag(`uses a ${c.type} component`);
+  }
+  if (header) {
+    if (header.format !== "TEXT") flag("has a media header");
+    else if (placeholders(header.text).count > 0 || placeholders(header.text).named) flag("has a variable in the header");
+  }
+  const bodyText = (body && body.text) || "";
+  const ph = placeholders(bodyText);
+  if (!body || !bodyText) flag("has no body text");
+  if (ph.named) flag("uses named variables");
+  if (!ph.contiguous) flag("has variables that are not numbered 1, 2, 3...");
+  for (const b of (buttons && buttons.buttons) || []) {
+    if (b.type === "QUICK_REPLY" || b.type === "PHONE_NUMBER") continue;
+    if (b.type === "URL" && !String(b.url || "").includes("{{")) continue;
+    flag(b.type === "URL" ? "has a link button with a variable" : `has a ${b.type} button`);
+  }
+
+  const status = t.status || "UNKNOWN";
   return {
     name: t.name || "",
-    status: t.status || "UNKNOWN",
+    status,
     category: t.category || "",
     language: t.language || "",
     header: header ? (header.format === "TEXT" ? header.text || "" : `[${header.format || "media"} header]`) : null,
-    body: (body && body.text) || "",
+    body: bodyText,
     footer: (footer && footer.text) || null,
     buttons: ((buttons && buttons.buttons) || []).map((b) => ({
       type: b.type || "",
@@ -58,17 +99,16 @@ function shapeTemplate(t) {
       phone: b.phone_number || null,
     })),
     rejectedReason: t.rejected_reason && t.rejected_reason !== "NONE" ? t.rejected_reason : null,
+    paramCount: ph.count,
+    sendable: status === "APPROVED" && !unsupported,
+    unsupportedReason: unsupported,
   };
 }
 
-// GET /api/templates
-// Read-only. The waba_id column is free text set by the owner, so it is NOT
-// trusted: we first ask Meta which phone numbers live in that WABA and refuse
-// unless this business's approved phone_number_id is one of them.
-export async function listTemplates(request, env) {
-  const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
-
+// The waba_id column is free text set by the owner, so it is NOT trusted: we
+// first ask Meta which phone numbers live in that WABA and refuse unless this
+// business's approved phone_number_id is one of them. Used by listing and sending.
+export async function loadVerifiedTemplates(env, businessId) {
   const account = await selectOne(env, "whatsapp_accounts", { business_id: businessId });
   const phoneNumberId = String((account && account.phone_number_id) || "").trim();
   const wabaId = String((account && account.waba_id) || "").trim();
@@ -89,5 +129,13 @@ export async function listTemplates(request, env) {
     limit: "100",
   });
   const templates = raw.map(shapeTemplate).sort((a, b) => a.name.localeCompare(b.name));
+  return { phoneNumberId, templates };
+}
+
+// GET /api/templates   (read-only)
+export async function listTemplates(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid);
+  const { templates } = await loadVerifiedTemplates(env, businessId);
   return json({ templates });
 }

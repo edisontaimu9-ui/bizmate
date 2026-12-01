@@ -6,8 +6,11 @@ import { apiFetch } from "./api.js";
 initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
   if (!user) window.location.href = "../index.html";
-  else loadTemplates();
+  else loadAll();
 });
+
+const CHUNK = 5; // matches the server limit per request
+const MAX_RECIPIENTS = 100;
 
 const listEl = document.getElementById("tpl-list");
 const countEl = document.getElementById("tpl-count");
@@ -16,10 +19,40 @@ const searchEl = document.getElementById("search");
 const statusEl = document.getElementById("status-filter");
 const refreshBtn = document.getElementById("refresh-btn");
 
+const sendTplEl = document.getElementById("send-template");
+const sendNoteEl = document.getElementById("send-note");
+const sendVarsEl = document.getElementById("send-vars");
+const sendPreviewEl = document.getElementById("send-preview");
+const sendTagEl = document.getElementById("send-tag");
+const sendSearchEl = document.getElementById("send-search");
+const sendCountEl = document.getElementById("send-count");
+const sendContactsEl = document.getElementById("send-contacts");
+const sendBtn = document.getElementById("send-btn");
+const sendErrorEl = document.getElementById("send-error");
+const sendStatusEl = document.getElementById("send-status");
+const sendResultsEl = document.getElementById("send-results");
+
 let templates = [];
+let contacts = [];
+const selected = new Set();
 
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+async function loadAll() {
+  await Promise.all([loadTemplates(), loadContacts()]);
+}
+
+async function loadContacts() {
+  try {
+    contacts = await apiFetch("/api/contacts");
+  } catch (err) {
+    contacts = [];
+    sendErrorEl.textContent = "Could not load contacts: " + (err && err.message ? err.message : err);
+  }
+  rebuildTagFilter();
+  renderPicker();
 }
 
 async function loadTemplates() {
@@ -38,6 +71,7 @@ async function loadTemplates() {
   } finally {
     refreshBtn.disabled = false;
   }
+  rebuildTemplateSelect();
 }
 
 function render() {
@@ -63,16 +97,21 @@ function render() {
     const buttons = (t.buttons || [])
       .map((b) => `<span class="tpl-btn">${escapeHtml(b.type)}: ${escapeHtml(b.text)}${b.url ? " (" + escapeHtml(b.url) + ")" : ""}${b.phone ? " (" + escapeHtml(b.phone) + ")" : ""}</span>`)
       .join("");
+    const note =
+      t.status === "APPROVED" && !t.sendable
+        ? `<div class="tpl-meta">Cannot be sent from BizMate yet: it ${escapeHtml(t.unsupportedReason)}</div>`
+        : "";
     card.innerHTML = `
       <div class="tpl-head">
         <div class="tpl-name">${escapeHtml(t.name)}</div>
         <span class="chip st-${escapeHtml(t.status)}">${escapeHtml(t.status)}</span>
       </div>
-      <div class="tpl-meta">${escapeHtml(t.category)} | ${escapeHtml(t.language)}</div>
+      <div class="tpl-meta">${escapeHtml(t.category)} | ${escapeHtml(t.language)} | ${t.paramCount} variable(s)</div>
       ${t.header ? `<div class="tpl-body"><strong>${escapeHtml(t.header)}</strong></div>` : ""}
       <div class="tpl-body">${escapeHtml(t.body)}</div>
       ${t.footer ? `<div class="tpl-meta">${escapeHtml(t.footer)}</div>` : ""}
       ${buttons ? `<div class="tpl-buttons">${buttons}</div>` : ""}
+      ${note}
       ${t.rejectedReason ? `<div class="tpl-reason">Rejected: ${escapeHtml(t.rejectedReason)}</div>` : ""}
     `;
     listEl.appendChild(card);
@@ -81,4 +120,236 @@ function render() {
 
 searchEl.addEventListener("input", render);
 statusEl.addEventListener("change", render);
-refreshBtn.addEventListener("click", loadTemplates);
+refreshBtn.addEventListener("click", loadAll);
+
+// ---------- Send panel ----------
+
+function currentTemplate() {
+  const idx = sendTplEl.value;
+  if (idx === "") return null;
+  const sendable = templates.filter((t) => t.sendable);
+  return sendable[Number(idx)] || null;
+}
+
+function rebuildTemplateSelect() {
+  const sendable = templates.filter((t) => t.sendable);
+  sendTplEl.innerHTML = "";
+  if (sendable.length === 0) {
+    sendTplEl.innerHTML = '<option value="">No sendable templates</option>';
+  } else {
+    sendable.forEach((t, i) => {
+      const o = document.createElement("option");
+      o.value = String(i);
+      o.textContent = `${t.name} (${t.language}, ${t.category.toLowerCase()})`;
+      sendTplEl.appendChild(o);
+    });
+  }
+  onTemplateChange();
+}
+
+function onTemplateChange() {
+  const t = currentTemplate();
+  sendVarsEl.innerHTML = "";
+  sendNoteEl.textContent = "";
+  if (!t) {
+    sendPreviewEl.style.display = "none";
+    return;
+  }
+  if (t.category === "UTILITY") {
+    sendNoteEl.textContent = "This is a utility template. Do not use it for promotions, Meta can reclassify it as marketing and bill it differently.";
+  }
+  for (let i = 1; i <= t.paramCount; i++) {
+    const row = document.createElement("div");
+    row.className = "var-row";
+    row.dataset.i = String(i);
+    row.innerHTML = `
+      <strong>{{${i}}}</strong>
+      <select class="var-mode">
+        <option value="name">Contact name</option>
+        <option value="field">Custom field</option>
+        <option value="text">Fixed text</option>
+      </select>
+      <input class="var-value" type="text" style="display:none" />
+      <input class="var-fallback" type="text" placeholder="If empty, use this (e.g. customer)" />
+    `;
+    sendVarsEl.appendChild(row);
+    const mode = row.querySelector(".var-mode");
+    const value = row.querySelector(".var-value");
+    const fb = row.querySelector(".var-fallback");
+    const sync = () => {
+      value.style.display = mode.value === "name" ? "none" : "";
+      value.placeholder = mode.value === "field" ? "Custom field name, e.g. city" : "Text to send";
+      fb.style.display = mode.value === "text" ? "none" : "";
+      updatePreview();
+    };
+    mode.addEventListener("change", sync);
+    value.addEventListener("input", updatePreview);
+    fb.addEventListener("input", updatePreview);
+    sync();
+  }
+  updatePreview();
+}
+
+function readVars() {
+  return Array.from(sendVarsEl.querySelectorAll(".var-row")).map((row) => ({
+    mode: row.querySelector(".var-mode").value,
+    value: row.querySelector(".var-value").value.trim(),
+    fallback: row.querySelector(".var-fallback").value.trim(),
+  }));
+}
+
+function updatePreview() {
+  const t = currentTemplate();
+  if (!t) {
+    sendPreviewEl.style.display = "none";
+    return;
+  }
+  const vars = readVars();
+  const text = t.body.replace(/\{\{(\d+)\}\}/g, (m, n) => {
+    const v = vars[Number(n) - 1];
+    if (!v) return m;
+    if (v.mode === "text") return v.value || "[text]";
+    if (v.mode === "field") return `[${v.value || "field"}]`;
+    return "[name]";
+  });
+  sendPreviewEl.textContent = "Preview: " + text;
+  sendPreviewEl.style.display = "";
+}
+
+function rebuildTagFilter() {
+  const tags = new Set();
+  for (const c of contacts) for (const t of c.tags || []) tags.add(t);
+  sendTagEl.innerHTML =
+    '<option value="">All tags</option>' +
+    [...tags].sort().map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+}
+
+function shownContacts() {
+  const tag = sendTagEl.value;
+  const q = sendSearchEl.value.trim().toLowerCase();
+  return contacts.filter((c) => {
+    if (c.opt_in_status !== "opted_in") return false;
+    if (tag && !(c.tags || []).includes(tag)) return false;
+    if (!q) return true;
+    return ((c.name || "") + " " + c.whatsapp_number).toLowerCase().includes(q);
+  });
+}
+
+function renderPicker() {
+  const shown = shownContacts();
+  const optedIn = contacts.filter((c) => c.opt_in_status === "opted_in").length;
+  sendContactsEl.innerHTML = "";
+  if (shown.length === 0) {
+    sendContactsEl.innerHTML = '<div class="page-subtitle">No opted-in contacts match.</div>';
+  }
+  for (const c of shown) {
+    const row = document.createElement("label");
+    row.className = "pick-row";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = selected.has(c.id);
+    cb.addEventListener("change", () => {
+      if (cb.checked) {
+        if (selected.size >= MAX_RECIPIENTS) {
+          cb.checked = false;
+          sendErrorEl.textContent = `At most ${MAX_RECIPIENTS} recipients per run.`;
+          return;
+        }
+        selected.add(c.id);
+      } else selected.delete(c.id);
+      updateCount(optedIn);
+    });
+    const span = document.createElement("span");
+    span.textContent = `${c.name || "(no name)"} | ${c.whatsapp_number}`;
+    row.appendChild(cb);
+    row.appendChild(span);
+    sendContactsEl.appendChild(row);
+  }
+  updateCount(optedIn);
+}
+
+function updateCount(optedIn) {
+  sendCountEl.textContent = `${selected.size} selected (max ${MAX_RECIPIENTS}). ${optedIn} contact(s) are opted in out of ${contacts.length}.`;
+}
+
+sendTplEl.addEventListener("change", onTemplateChange);
+sendTagEl.addEventListener("change", renderPicker);
+sendSearchEl.addEventListener("input", renderPicker);
+document.getElementById("send-select-shown").addEventListener("click", () => {
+  sendErrorEl.textContent = "";
+  for (const c of shownContacts()) {
+    if (selected.size >= MAX_RECIPIENTS) {
+      sendErrorEl.textContent = `Stopped at ${MAX_RECIPIENTS} recipients.`;
+      break;
+    }
+    selected.add(c.id);
+  }
+  renderPicker();
+});
+document.getElementById("send-clear").addEventListener("click", () => {
+  selected.clear();
+  renderPicker();
+});
+
+function addResult(r) {
+  const div = document.createElement("div");
+  div.className = `res-row res-${r.outcome}`;
+  const who = r.name ? `${r.name} (${r.number})` : r.number || r.contactId;
+  div.textContent = `${who}: ${r.outcome}. ${r.detail}`;
+  sendResultsEl.appendChild(div);
+}
+
+sendBtn.addEventListener("click", async () => {
+  sendErrorEl.textContent = "";
+  sendResultsEl.innerHTML = "";
+  const t = currentTemplate();
+  if (!t) {
+    sendErrorEl.textContent = "Choose a template first.";
+    return;
+  }
+  const vars = readVars();
+  for (let i = 0; i < vars.length; i++) {
+    if (vars[i].mode !== "name" && !vars[i].value) {
+      sendErrorEl.textContent = `Fill in the value for {{${i + 1}}}.`;
+      return;
+    }
+  }
+  const ids = [...selected];
+  if (ids.length === 0) {
+    sendErrorEl.textContent = "Select at least one contact.";
+    return;
+  }
+  const ok = window.confirm(
+    `Send "${t.name}" to ${ids.length} contact(s)?\n\nMeta bills each message and this page cannot show the price. This cannot be undone.`
+  );
+  if (!ok) return;
+
+  sendBtn.disabled = true;
+  let accepted = 0, failed = 0, skipped = 0;
+  try {
+    for (let i = 0; i < ids.length; i += CHUNK) {
+      const chunk = ids.slice(i, i + CHUNK);
+      sendStatusEl.textContent = `Sending ${Math.min(i + CHUNK, ids.length)} of ${ids.length}...`;
+      const data = await apiFetch("/api/templates/send", {
+        method: "POST",
+        body: { templateName: t.name, language: t.language, contactIds: chunk, variables: vars },
+      });
+      let chunkAccepted = 0, chunkFailed = 0;
+      for (const r of data.results || []) {
+        addResult(r);
+        if (r.outcome === "accepted") { accepted++; chunkAccepted++; }
+        else if (r.outcome === "failed") { failed++; chunkFailed++; }
+        else skipped++;
+      }
+      if (chunkFailed > 0 && chunkAccepted === 0) {
+        sendErrorEl.textContent = "Stopped: a whole batch failed. Read the errors below before trying again.";
+        break;
+      }
+    }
+  } catch (err) {
+    sendErrorEl.textContent = err && err.message ? err.message : String(err);
+  } finally {
+    sendBtn.disabled = false;
+    sendStatusEl.textContent = `Done. Accepted by Meta: ${accepted}. Failed: ${failed}. Skipped: ${skipped}.`;
+  }
+});
