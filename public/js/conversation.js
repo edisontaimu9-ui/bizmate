@@ -163,6 +163,72 @@ attachInput.addEventListener("change", async () => {
   }
 });
 
+const micBtn = document.getElementById("mic-btn");
+const MIC_IDLE = "\u{1F3A4}";
+const MIC_STOP = "\u23F9";
+let recorder = null;
+let recStream = null;
+let recChunks = [];
+let recTimer = null;
+
+// WhatsApp accepts MP4 or OGG audio, not WebM, so only those are recorded.
+function pickAudioType() {
+  if (typeof MediaRecorder === "undefined") return "";
+  for (const t of ["audio/mp4", "audio/ogg;codecs=opus"]) {
+    if (MediaRecorder.isTypeSupported(t)) return t;
+  }
+  return "";
+}
+
+micBtn.addEventListener("click", async () => {
+  hideError();
+  if (recorder && recorder.state === "recording") {
+    recorder.stop();
+    return;
+  }
+  const mimeType = pickAudioType();
+  if (!mimeType) {
+    showError("This browser cannot record a format WhatsApp accepts. Send voice notes from WhatsApp instead.");
+    return;
+  }
+  try {
+    recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    showError("Microphone access was denied.");
+    return;
+  }
+  recChunks = [];
+  recorder = new MediaRecorder(recStream, { mimeType });
+  recorder.ondataavailable = (e) => { if (e.data && e.data.size) recChunks.push(e.data); };
+  recorder.onstop = async () => {
+    clearTimeout(recTimer);
+    recStream.getTracks().forEach((t) => t.stop());
+    micBtn.textContent = MIC_IDLE;
+    const type = mimeType.split(";")[0];
+    const blob = new Blob(recChunks, { type });
+    if (blob.size < 1000) { showError("The recording was empty."); return; }
+    if (blob.size > MAX_IMAGE_BYTES) { showError("The recording is too long (max 5 MB)."); return; }
+    micBtn.disabled = true;
+    try {
+      const file = new File([blob], type === "audio/mp4" ? "voice.m4a" : "voice.ogg", { type });
+      const publicUrl = await uploadFile(file, "chat");
+      await apiFetch(`/api/conversations/${conversationId}/messages`, {
+        method: "POST",
+        body: { mediaUrl: publicUrl, mediaKind: "audio" },
+      });
+      loadConversation();
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      micBtn.disabled = false;
+    }
+  };
+  recorder.start();
+  micBtn.textContent = MIC_STOP;
+  // Safety stop at 2 minutes.
+  recTimer = setTimeout(() => { if (recorder.state === "recording") recorder.stop(); }, 120000);
+});
+
 function showError(msg) {
   errorText.textContent = msg;
   errorText.classList.add("visible");

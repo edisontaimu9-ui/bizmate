@@ -167,12 +167,14 @@ async function sendOwnerImage(env, { businessId, conversation, params, body }) {
   const head = await fetch(url, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(5000) }).catch(() => null);
   if (!head || !head.ok) throw new HttpError("Uploaded file not found", 422);
   const mime = (head.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-  if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) {
-    throw new HttpError("Only JPEG, PNG or WebP images are supported", 422);
+  const kind = body.mediaKind === "audio" ? "audio" : "image";
+  const okTypes = kind === "audio" ? ["audio/mp4", "audio/ogg"] : ["image/jpeg", "image/png", "image/webp"];
+  if (!okTypes.includes(mime)) {
+    throw new HttpError(kind === "audio" ? "Only MP4 or OGG voice notes are supported" : "Only JPEG, PNG or WebP images are supported", 422);
   }
   const len = Number(head.headers.get("content-length"));
   if (!Number.isFinite(len) || len <= 0) throw new HttpError("Could not verify file size", 422);
-  if (len > 5 * 1024 * 1024) throw new HttpError("Image is too large (max 5 MB)", 422);
+  if (len > 5 * 1024 * 1024) throw new HttpError(kind === "audio" ? "Voice note is too large (max 5 MB)" : "Image is too large (max 5 MB)", 422);
 
   const [customer, account] = await Promise.all([
     selectOne(env, "customers", { id: conversation.customer_id, business_id: businessId }),
@@ -183,9 +185,9 @@ async function sendOwnerImage(env, { businessId, conversation, params, body }) {
     try {
       await sendWhatsAppMedia(env, {
         to: customer.whatsapp_number,
-        kind: "image",
+        kind,
         url,
-        caption,
+        caption: kind === "image" ? caption : "",
         phoneNumberId: account.phone_number_id,
       });
       sent = true;
@@ -198,7 +200,7 @@ async function sendOwnerImage(env, { businessId, conversation, params, body }) {
     }
   }
 
-  const text = caption || "[Image]";
+  const text = kind === "audio" ? "[Voice note]" : caption || "[Image]";
   let message;
   try {
     message = await insertOne(env, "messages", {
@@ -206,7 +208,7 @@ async function sendOwnerImage(env, { businessId, conversation, params, body }) {
       conversation_id: params.id,
       sender: "owner",
       text,
-      media_type: "image",
+      media_type: kind,
       media_url: url,
       media_mime: mime,
     });
