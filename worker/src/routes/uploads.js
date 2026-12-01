@@ -69,7 +69,7 @@ export async function uploadDirect(request, env) {
   if (!["product", "knowledge", "avatar", "chat"].includes(purpose)) {
     throw new HttpError("purpose must be 'product', 'knowledge', 'avatar' or 'chat'", 422);
   }
-  const isAudio = purpose === "chat" && ["audio/mp4", "audio/ogg"].includes(contentType);
+  const isAudio = purpose === "chat" && ["audio/mp4", "audio/ogg", "audio/mpeg"].includes(contentType);
   if (!ALLOWED_CONTENT_TYPES.has(contentType) && !isAudio) {
     throw new HttpError("Unsupported file type. Allowed: JPEG, PNG, WebP, PDF.", 422);
   }
@@ -112,5 +112,6 @@ function looksLike(contentType, buf) {
   if (contentType === "application/pdf") return is(0x25, 0x50, 0x44, 0x46);
   if (contentType === "audio/mp4") return b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70;
   if (contentType === "audio/ogg") return is(0x4f, 0x67, 0x67, 0x53);
+  if (contentType === "audio/mpeg") return (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0);
   return false;
 }

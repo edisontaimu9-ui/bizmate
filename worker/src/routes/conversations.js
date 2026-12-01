@@ -168,9 +168,9 @@ async function sendOwnerImage(env, { businessId, conversation, params, body }) {
   if (!head || !head.ok) throw new HttpError("Uploaded file not found", 422);
   const mime = (head.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   const kind = body.mediaKind === "audio" ? "audio" : "image";
-  const okTypes = kind === "audio" ? ["audio/mp4", "audio/ogg"] : ["image/jpeg", "image/png", "image/webp"];
+  const okTypes = kind === "audio" ? ["audio/mp4", "audio/ogg", "audio/mpeg"] : ["image/jpeg", "image/png", "image/webp"];
   if (!okTypes.includes(mime)) {
-    throw new HttpError(kind === "audio" ? "Only MP4 or OGG voice notes are supported" : "Only JPEG, PNG or WebP images are supported", 422);
+    throw new HttpError(kind === "audio" ? "Only MP3, MP4 or OGG voice notes are supported" : "Only JPEG, PNG or WebP images are supported", 422);
   }
   const len = Number(head.headers.get("content-length"));
   if (!Number.isFinite(len) || len <= 0) throw new HttpError("Could not verify file size", 422);

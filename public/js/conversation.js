@@ -163,6 +163,91 @@ attachInput.addEventListener("change", async () => {
   }
 });
 
+function loadScriptOnce(src) {
+  return new Promise((resolve, reject) => {
+    if (window.lamejs) return resolve();
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error("Could not load the audio encoder"));
+    document.head.appendChild(s);
+  });
+}
+
+// Browser recordings (WebM or MP4) are converted to MP3, which WhatsApp accepts.
+async function toMp3(blob) {
+  await loadScriptOnce("../js/lame.min.js");
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  const ctx = new Ctx({ sampleRate: 44100 });
+  let audio;
+  try {
+    audio = await ctx.decodeAudioData(await blob.arrayBuffer());
+  } finally {
+    ctx.close();
+  }
+  const ch = audio.getChannelData(0);
+  const pcm = new Int16Array(ch.length);
+  for (let i = 0; i < ch.length; i++) {
+    const v = Math.max(-1, Math.min(1, ch[i]));
+    pcm[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+  }
+  const enc = new window.lamejs.Mp3Encoder(1, audio.sampleRate, 64);
+  const parts = [];
+  for (let i = 0; i < pcm.length; i += 1152) {
+    const out = enc.encodeBuffer(pcm.subarray(i, i + 1152));
+    if (out.length) parts.push(new Uint8Array(out));
+  }
+  const end = enc.flush();
+  if (end.length) parts.push(new Uint8Array(end));
+  return new Blob(parts, { type: "audio/mpeg" });
+}
+
+let recIndicator = null;
+let recTick = null;
+let recCancelled = false;
+
+function showRecIndicator() {
+  if (!document.getElementById("rec-style")) {
+    const st = document.createElement("style");
+    st.id = "rec-style";
+    st.textContent =
+      ".rec-indicator{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid rgba(128,128,128,.25)}" +
+      ".rec-wave{display:flex;align-items:center;gap:3px;height:28px}" +
+      ".rec-wave span{width:4px;height:100%;background:#2dd4bf;border-radius:2px;animation:rec-bounce 1s ease-in-out infinite}" +
+      ".rec-wave span:nth-child(2){animation-delay:.12s}.rec-wave span:nth-child(3){animation-delay:.24s}" +
+      ".rec-wave span:nth-child(4){animation-delay:.36s}.rec-wave span:nth-child(5){animation-delay:.48s}" +
+      ".rec-wave span:nth-child(6){animation-delay:.6s}.rec-wave span:nth-child(7){animation-delay:.72s}" +
+      "@keyframes rec-bounce{0%,100%{transform:scaleY(.2)}50%{transform:scaleY(1)}}" +
+      ".rec-time{font-variant-numeric:tabular-nums}" +
+      ".rec-cancel{margin-left:auto;background:transparent;border:1px solid rgba(128,128,128,.5);color:inherit;border-radius:8px;padding:6px 12px}";
+    document.head.appendChild(st);
+  }
+  recIndicator = document.createElement("div");
+  recIndicator.className = "rec-indicator";
+  recIndicator.innerHTML =
+    '<div class="rec-wave"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>' +
+    '<span class="rec-time">0:00</span><button type="button" class="rec-cancel">Cancel</button>';
+  replyForm.parentNode.insertBefore(recIndicator, replyForm);
+  recIndicator.querySelector(".rec-cancel").addEventListener("click", () => {
+    if (recorder && recorder.state === "recording") {
+      recCancelled = true;
+      recorder.stop();
+    }
+  });
+  const t0 = Date.now();
+  recTick = setInterval(() => {
+    const s = Math.floor((Date.now() - t0) / 1000);
+    const el = recIndicator && recIndicator.querySelector(".rec-time");
+    if (el) el.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  }, 250);
+}
+
+function hideRecIndicator() {
+  clearInterval(recTick);
+  if (recIndicator) recIndicator.remove();
+  recIndicator = null;
+}
+
 const micBtn = document.getElementById("mic-btn");
 const MIC_IDLE = "\u{1F3A4}";
 const MIC_STOP = "\u23F9";
@@ -174,11 +259,19 @@ let recTimer = null;
 // WhatsApp accepts MP4 or OGG audio, not WebM, so only those are recorded.
 function pickAudioType() {
   if (typeof MediaRecorder === "undefined") return "";
-  for (const t of ["audio/mp4", "audio/ogg;codecs=opus"]) {
+  for (const t of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"]) {
     if (MediaRecorder.isTypeSupported(t)) return t;
   }
   return "";
 }
+
+let micStarting = false;
+window.addEventListener("pagehide", () => {
+  try {
+    if (recorder && recorder.state === "recording") { recCancelled = true; recorder.stop(); }
+  } catch {}
+  if (recStream) recStream.getTracks().forEach((t) => t.stop());
+});
 
 micBtn.addEventListener("click", async () => {
   hideError();
@@ -191,26 +284,38 @@ micBtn.addEventListener("click", async () => {
     showError("This browser cannot record a format WhatsApp accepts. Send voice notes from WhatsApp instead.");
     return;
   }
+  if (micStarting) return;
+  micStarting = true;
   try {
     recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch {
+    micStarting = false;
     showError("Microphone access was denied.");
     return;
   }
   recChunks = [];
-  recorder = new MediaRecorder(recStream, { mimeType });
+  try {
+    recorder = new MediaRecorder(recStream, { mimeType });
+  } catch {
+    recStream.getTracks().forEach((t) => t.stop());
+    micStarting = false;
+    showError("Could not start recording.");
+    return;
+  }
   recorder.ondataavailable = (e) => { if (e.data && e.data.size) recChunks.push(e.data); };
   recorder.onstop = async () => {
     clearTimeout(recTimer);
     recStream.getTracks().forEach((t) => t.stop());
     micBtn.textContent = MIC_IDLE;
-    const type = mimeType.split(";")[0];
-    const blob = new Blob(recChunks, { type });
-    if (blob.size < 1000) { showError("The recording was empty."); return; }
-    if (blob.size > MAX_IMAGE_BYTES) { showError("The recording is too long (max 5 MB)."); return; }
+    hideRecIndicator();
+    if (recCancelled) return;
+    const raw = new Blob(recChunks, { type: mimeType.split(";")[0] });
+    if (raw.size < 1000) { showError("The recording was empty."); return; }
     micBtn.disabled = true;
     try {
-      const file = new File([blob], type === "audio/mp4" ? "voice.m4a" : "voice.ogg", { type });
+      const mp3 = await toMp3(raw);
+      if (mp3.size > MAX_IMAGE_BYTES) throw new Error("The recording is too long (max 5 MB).");
+      const file = new File([mp3], "voice.mp3", { type: "audio/mpeg" });
       const publicUrl = await uploadFile(file, "chat");
       await apiFetch(`/api/conversations/${conversationId}/messages`, {
         method: "POST",
@@ -223,7 +328,18 @@ micBtn.addEventListener("click", async () => {
       micBtn.disabled = false;
     }
   };
-  recorder.start();
+  recorder.onerror = () => { try { recorder.stop(); } catch {} };
+  try {
+    recorder.start();
+  } catch {
+    recStream.getTracks().forEach((t) => t.stop());
+    micStarting = false;
+    showError("Could not start recording.");
+    return;
+  }
+  micStarting = false;
+  recCancelled = false;
+  showRecIndicator();
   micBtn.textContent = MIC_STOP;
   // Safety stop at 2 minutes.
   recTimer = setTimeout(() => { if (recorder.state === "recording") recorder.stop(); }, 120000);

@@ -65,6 +65,9 @@ async function processPayload(env, payload) {
       const messages = value.messages || [];
       // No messages here usually means a status update (sent/delivered/
       // read receipt) rather than an inbound message — nothing to do.
+      for (const st of value.statuses || []) {
+        if (st.status === "failed") console.error("WhatsApp delivery failed:", JSON.stringify(st.errors || st));
+      }
       if (!phoneNumberId || messages.length === 0) continue;
 
       const account = await selectOne(env, "whatsapp_accounts", { phone_number_id: phoneNumberId });
