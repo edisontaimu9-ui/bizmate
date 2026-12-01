@@ -131,3 +131,67 @@ export async function updateContact(request, env, params) {
   const updated = await updateOne(env, "customers", { id: params.id, business_id: businessId }, patch);
   return json(updated);
 }
+
+const MAX_IMPORT_BATCH = 15; // keeps one request well under Workers' subrequest limit
+
+// POST /api/contacts/import   { rows: [{ whatsappNumber, name?, tags?, customFields? }], hasConsent?, extraTags? }
+// Imports up to MAX_IMPORT_BATCH rows per call. Existing numbers are updated,
+// not duplicated: tags are merged, existing custom field values and names are
+// kept, and hasConsent only moves "unknown" to "opted_in" (an opt-out is never
+// overridden). Safe to repeat.
+export async function importContacts(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid);
+
+  const body = await request.json().catch(() => ({}));
+  if (!Array.isArray(body.rows) || body.rows.length === 0) {
+    throw new HttpError("rows must be a non-empty list", 422);
+  }
+  if (body.rows.length > MAX_IMPORT_BATCH) {
+    throw new HttpError(`Send at most ${MAX_IMPORT_BATCH} rows at a time`, 422);
+  }
+  const extraTags = cleanTags(body.extraTags);
+  const hasConsent = body.hasConsent === true;
+  const now = new Date().toISOString();
+  const result = { created: 0, updated: 0, invalid: [], failed: [] };
+
+  for (let i = 0; i < body.rows.length; i++) {
+    const row = body.rows[i] || {};
+    const number = normalizePhone(row.whatsappNumber);
+    if (number.length < 9 || number.length > 15) {
+      result.invalid.push(i);
+      continue;
+    }
+    try {
+      const name = cleanName(row.name);
+      const tags = cleanTags([...cleanTags(row.tags), ...extraTags]);
+      const fields = row.customFields && typeof row.customFields === "object" && !Array.isArray(row.customFields)
+        ? cleanFields(row.customFields)
+        : {};
+      const filters = { business_id: businessId, whatsapp_number: number };
+      const existing = await selectOne(env, "customers", filters);
+
+      if (existing) {
+        const patch = {
+          tags: cleanTags([...(existing.tags || []), ...tags]),
+          custom_fields: { ...fields, ...(existing.custom_fields || {}) },
+        };
+        if (name && !existing.name) patch.name = name;
+        if (hasConsent && existing.opt_in_status === "unknown") {
+          Object.assign(patch, consentPatch("opted_in", now), { opt_in_source: "csv_import" });
+        }
+        await updateOne(env, "customers", { id: existing.id, business_id: businessId }, patch);
+        result.updated++;
+      } else {
+        const data = { ...filters, name, tags, custom_fields: { ...fields } };
+        if (hasConsent) Object.assign(data, consentPatch("opted_in", now), { opt_in_source: "csv_import" });
+        await insertOne(env, "customers", data);
+        result.created++;
+      }
+    } catch (err) {
+      console.error("Contact import row failed", err);
+      result.failed.push(i);
+    }
+  }
+  return json(result);
+}

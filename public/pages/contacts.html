@@ -67,6 +67,25 @@
         </form>
       </div>
 
+            <div class="form-card">
+        <h3>Import contacts from a CSV file</h3>
+        <p class="simulate-note">The first row must be the column names, and a phone column is required. Name and tags columns are picked up automatically; every other column is saved as a custom field. In Excel or Sheets, format the phone column as text, then save as CSV, or long numbers turn into 2.6E+11. Importing sends no messages.</p>
+        <label for="import-file">CSV file</label>
+        <input id="import-file" type="file" accept=".csv,text/csv,text/plain" />
+
+        <label for="import-tag">Add this tag to everyone (optional)</label>
+        <input id="import-tag" type="text" placeholder="e.g. imported-dec" />
+
+        <div class="check-row">
+          <input id="import-consent" type="checkbox" />
+          <label for="import-consent">Everyone in this file has agreed to receive marketing messages from us</label>
+        </div>
+
+        <button type="button" id="import-read">Read file</button>
+        <div id="import-map"></div>
+        <div class="page-subtitle" id="import-status"></div>
+      </div>
+
       <div class="filter-row">
         <input id="search" type="search" placeholder="Search name or number" />
         <select id="consent-filter">

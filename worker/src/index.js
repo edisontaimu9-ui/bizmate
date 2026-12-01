@@ -1,4 +1,4 @@
-import { listContacts, createContact, updateContact } from "./routes/contacts.js";
+import { listContacts, createContact, updateContact, importContacts } from "./routes/contacts.js";
 import { updateCustomerConsent } from "./routes/conversations.js";
 import { json, errorResponse, HttpError } from "./lib/http.js";
 import { createProfile, getProfile, updateProfileName } from "./routes/auth.js";
@@ -45,6 +45,7 @@ const routes = [
 
   ["GET", "/api/contacts", listContacts],
   ["POST", "/api/contacts", createContact],
+  ["POST", "/api/contacts/import", importContacts],
   ["PATCH", "/api/contacts/:id", updateContact],
   ["GET", "/api/conversations", listConversations],
   ["GET", "/api/conversations/:id", getConversation],

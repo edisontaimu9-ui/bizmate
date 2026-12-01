@@ -1,3 +1,4 @@
+import { parseCsv, detectColumns, buildRows } from "./csv.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
@@ -170,3 +171,106 @@ addForm.addEventListener("submit", async (e) => {
 searchEl.addEventListener("input", render);
 consentFilterEl.addEventListener("change", render);
 tagFilterEl.addEventListener("change", render);
+
+
+// ---- CSV import
+const importFileEl = document.getElementById("import-file");
+const importConsentEl = document.getElementById("import-consent");
+const importTagEl = document.getElementById("import-tag");
+const importReadBtn = document.getElementById("import-read");
+const importMapEl = document.getElementById("import-map");
+const importStatusEl = document.getElementById("import-status");
+
+const IMPORT_BATCH = 15;
+const IMPORT_MAX_ROWS = 5000;
+
+function columnOptions(headers, selected) {
+  return (
+    `<option value="-1">(none)</option>` +
+    headers.map((h, i) => `<option value="${i}"${i === selected ? " selected" : ""}>${escapeHtml(h || `Column ${i + 1}`)}</option>`).join("")
+  );
+}
+
+importReadBtn.addEventListener("click", async () => {
+  importStatusEl.textContent = "";
+  importMapEl.innerHTML = "";
+  const file = importFileEl.files && importFileEl.files[0];
+  if (!file) {
+    importStatusEl.textContent = "Choose a CSV file first.";
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    importStatusEl.textContent = "That file is over 5 MB. Split it into smaller files.";
+    return;
+  }
+  let text;
+  try {
+    text = await file.text();
+  } catch (err) {
+    importStatusEl.textContent = "Could not read that file.";
+    return;
+  }
+  const all = parseCsv(text);
+  if (all.length < 2) {
+    importStatusEl.textContent = "The file needs a header row and at least one contact.";
+    return;
+  }
+  const headers = all[0].map((h) => String(h).trim());
+  const data = all.slice(1);
+  if (data.length > IMPORT_MAX_ROWS) {
+    importStatusEl.textContent = `That file has ${data.length} rows. The limit is ${IMPORT_MAX_ROWS} per file.`;
+    return;
+  }
+  const cols = detectColumns(headers);
+  importMapEl.innerHTML = `
+    <p>${data.length} rows found. Check the columns:</p>
+    <label>Phone column</label>
+    <select id="import-phone-col">${columnOptions(headers, cols.phone)}</select>
+    <label>Name column</label>
+    <select id="import-name-col">${columnOptions(headers, cols.name)}</select>
+    <button type="button" id="import-go">Import ${data.length} contacts</button>
+  `;
+  document.getElementById("import-go").addEventListener("click", (e) => {
+    const phone = Number(document.getElementById("import-phone-col").value);
+    if (phone < 0) {
+      importStatusEl.textContent = "Choose the phone column first.";
+      return;
+    }
+    const chosen = { ...cols, phone, name: Number(document.getElementById("import-name-col").value) };
+    runImport(e.currentTarget, headers, data, chosen);
+  });
+});
+
+async function runImport(btn, headers, data, cols) {
+  const rows = buildRows(data, headers, cols);
+  const hasConsent = importConsentEl.checked;
+  const extraTags = importTagEl.value;
+  const totals = { created: 0, updated: 0, invalid: [], failed: [] };
+  btn.disabled = true;
+  importReadBtn.disabled = true;
+  let stopped = null;
+  try {
+    for (let i = 0; i < rows.length; i += IMPORT_BATCH) {
+      const r = await apiFetch("/api/contacts/import", {
+        method: "POST",
+        body: { rows: rows.slice(i, i + IMPORT_BATCH), hasConsent, extraTags },
+      });
+      totals.created += r.created;
+      totals.updated += r.updated;
+      r.invalid.forEach((k) => totals.invalid.push(i + k + 2)); // +2: header is row 1
+      r.failed.forEach((k) => totals.failed.push(i + k + 2));
+      importStatusEl.textContent = `Imported ${Math.min(i + IMPORT_BATCH, rows.length)} of ${rows.length}...`;
+    }
+  } catch (err) {
+    stopped = err.message;
+  }
+  const list = (a) => (a.length > 10 ? `${a.slice(0, 10).join(", ")} and ${a.length - 10} more` : a.join(", "));
+  let msg = `${totals.created} added, ${totals.updated} updated.`;
+  if (totals.invalid.length) msg += ` Skipped ${totals.invalid.length} with an invalid phone number (file rows ${list(totals.invalid)}).`;
+  if (totals.failed.length) msg += ` ${totals.failed.length} failed (file rows ${list(totals.failed)}).`;
+  if (stopped) msg += ` Stopped early: ${stopped}. Importing the same file again is safe, because existing numbers are only updated.`;
+  importStatusEl.textContent = msg;
+  btn.disabled = false;
+  importReadBtn.disabled = false;
+  await loadContacts();
+}
