@@ -1,8 +1,36 @@
 // PWA: register service worker and show an install prompt.
 (function () {
+  function showUpdateBar() {
+    if (!document.body || document.getElementById("pwa-update")) return;
+    const bar = document.createElement("div");
+    bar.id = "pwa-update";
+    bar.setAttribute("role", "status");
+    bar.style.cssText =
+      "position:fixed;left:12px;right:12px;top:12px;z-index:10000;background:#0f7a6e;color:#fff;" +
+      "border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.28);padding:12px 14px;display:flex;" +
+      "align-items:center;gap:12px;font-family:inherit;font-size:14px";
+    bar.innerHTML =
+      '<span style="flex:1">New version ready.</span>' +
+      '<button id="pwa-reload" style="background:#fff;color:#0f7a6e;border:0;border-radius:10px;padding:8px 14px;font-weight:600;font-size:14px">Reload</button>';
+    document.body.appendChild(bar);
+    bar.querySelector("#pwa-reload").onclick = () => location.reload();
+  }
+
   if ("serviceWorker" in navigator) {
+    // Show the banner only when an existing worker is replaced, not on first install.
+    const hadController = !!navigator.serviceWorker.controller;
+    let updateShown = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || updateShown) return;
+      updateShown = true;
+      showUpdateBar();
+    });
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker.register("/sw.js").then((reg) => {
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") reg.update().catch(() => {});
+        });
+      }).catch(() => {});
     });
   }
 
