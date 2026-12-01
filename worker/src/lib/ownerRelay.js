@@ -1,5 +1,6 @@
 import { selectOne, insertOne, updateOne } from "./db.js";
-import { sendWhatsAppMessage, sendWhatsAppMedia, isAllowedPhoneNumberId } from "./whatsapp.js";
+import { sendWhatsAppMessage, sendWhatsAppMedia } from "./whatsapp.js";
+import { getAccessToken } from "./credentials.js";
 import { downloadAndStore } from "./inboundMedia.js";
 
 // Owner relay: lets the owner answer human-handoff chats from their own
@@ -70,13 +71,11 @@ function templateParam(value, max) {
 
 async function sendTemplateToOwner(env, account, ownerNumber, who, text) {
   const from = String(account.phone_number_id || "").trim();
-  if (!/^\d{5,32}$/.test(from) || !isAllowedPhoneNumberId(env, from)) {
-    throw new Error("WhatsApp phone number id is not approved");
-  }
+  const token = await getAccessToken(env, from); // throws if no credentials
   const res = await fetch(`https://graph.facebook.com/v21.0/${from}/messages`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}`,
+      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -261,13 +260,13 @@ export async function forwardMediaToOwner(env, account, { conversation, kind, ur
     const ownerNumber = await getOwnerNumber(env, account.business_id);
     if (!ownerNumber) return;
     const from = String(account.phone_number_id || "").trim();
-    if (!/^\d{5,32}$/.test(from) || !isAllowedPhoneNumberId(env, from)) return;
+    const token = await getAccessToken(env, from);
     const media = { link: url };
     if (kind === "image" && caption) media.caption = String(caption).slice(0, 1000);
     const res = await fetch(`https://graph.facebook.com/v21.0/${from}/messages`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}`,
+        Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({

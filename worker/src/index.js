@@ -16,7 +16,7 @@ import {
   sendOwnerMessage,
 } from "./routes/conversations.js";
 import { simulateMessage } from "./routes/simulate.js";
-import { getWhatsAppAccount, updateWhatsAppAccount } from "./routes/whatsappAccount.js";
+import { getWhatsAppAccount, updateWhatsAppAccount, disconnectWhatsAppAccount } from "./routes/whatsappAccount.js";
 import { verifyWebhook, receiveWebhook } from "./routes/whatsappWebhook.js";
 
 // path patterns support a single ":id" segment — enough for this API's shape.
@@ -61,11 +61,16 @@ const routes = [
 
   ["GET", "/api/whatsapp", getWhatsAppAccount],
   ["PATCH", "/api/whatsapp", updateWhatsAppAccount],
+  ["DELETE", "/api/whatsapp", disconnectWhatsAppAccount],
 
   // Public — no bearer token. Meta calls these directly; auth is via the
   // verify token (GET) and X-Hub-Signature-256 (POST) instead.
+  // /webhooks/whatsapp: your own (shared) numbers, Worker-wide secrets.
+  // /webhooks/whatsapp/:key: one business's own Meta app, own secrets.
   ["GET", "/webhooks/whatsapp", verifyWebhook],
   ["POST", "/webhooks/whatsapp", receiveWebhook],
+  ["GET", "/webhooks/whatsapp/:key", verifyWebhook],
+  ["POST", "/webhooks/whatsapp/:key", receiveWebhook],
 ];
 
 function matchRoute(method, pathname) {

@@ -97,10 +97,14 @@ supplied field, query param, or body value. See `worker/src/middleware/requireBu
       (`public/pages/whatsapp.html`) — this only records BizMate's own
       mapping from phone_number_id -> business, it does NOT perform actual
       Meta registration (that's still done in Meta's own dashboard).
-      Currently single-tenant on the WhatsApp side: one global
-      WHATSAPP_ACCESS_TOKEN/WHATSAPP_PHONE_NUMBER_ID for the whole Worker,
-      fine for one connected business/test number — a real multi-tenant
-      version would need per-business tokens.
+      Multi-tenant on the WhatsApp side (Dec 2026): each business brings its
+      OWN Meta app. Its access token + app secret are stored AES-GCM encrypted
+      in `whatsapp_accounts` (key: `CREDENTIALS_ENCRYPTION_KEY` secret,
+      `worker/src/lib/credentials.js`), and it gets its own webhook URL
+      `/webhooks/whatsapp/<webhook_key>` verified with its own app secret and
+      verify token. `getAccessToken(env, phoneNumberId)` picks the token per
+      send. The old shared `/webhooks/whatsapp` + `WHATSAPP_*` secrets still
+      work for numbers the operator owns.
 - [ ] Phase 6: security hardening, rate limiting, prod readiness
 
 ## Local dev / deploy (run these on-device, not in this chat's sandbox)
@@ -118,4 +122,5 @@ optionally `LLM_BASE_URL`/`LLM_MODEL` (default: Groq's `openai/gpt-oss-120b`).
 Secrets (set via `npx wrangler secret put <NAME>`, never commit):
 `DATABASE_URL`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (all must be Secrets, since Text vars set in the dashboard are wiped by wrangler deploys), `LLM_API_KEY` (a Groq key by default), `WHATSAPP_ACCESS_TOKEN`,
 `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_WEBHOOK_VERIFY_TOKEN` (a value you choose yourself),
-`WHATSAPP_APP_SECRET` (from Meta app dashboard — verifies inbound webhook requests).
+`WHATSAPP_APP_SECRET` (from Meta app dashboard — verifies inbound webhook requests) — these four are only for
+numbers you own. `CREDENTIALS_ENCRYPTION_KEY` (base64, 32 random bytes) is required for per-business credentials.

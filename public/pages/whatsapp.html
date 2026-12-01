@@ -31,45 +31,65 @@
 
     <div class="content">
       <div class="page-title">WhatsApp</div>
-      <div class="page-subtitle">Connect your business to a real WhatsApp number so customers can message you directly.</div>
+      <div class="page-subtitle">Connect your business to its own WhatsApp number so customers can message you directly. You use your own free Meta account, so BizMate never shares a number with anyone else.</div>
 
       <div class="form-card">
         <h3>Connection status</h3>
         <p id="status-line" style="margin-top: 6px;">Loading…</p>
+        <p id="status-detail" style="margin-top: 6px; font-size: 13px; color:#6b7573;"></p>
       </div>
 
       <div class="form-card">
-        <h3>1. Set up the webhook in Meta's dashboard</h3>
-        <p style="color:#6b7573; font-size:14px;">In your Meta app's WhatsApp → Configuration settings, enter:</p>
-        <p style="margin-bottom:2px; font-size:13px; font-weight:600;">Callback URL</p>
-        <code class="code-inline">https://bizmate.edisontaimu9.workers.dev/webhooks/whatsapp</code>
-        <p style="margin-bottom:2px; font-size:13px; font-weight:600;">Verify token</p>
-        <p style="font-size:14px; color:#6b7573;">Whatever value you set as the <code>WHATSAPP_WEBHOOK_VERIFY_TOKEN</code> secret in Cloudflare — must match exactly.</p>
-        <p style="font-size:14px; color:#6b7573; margin-top:10px;">Then subscribe the webhook to the <strong>messages</strong> field.</p>
+        <h3>1. Get your details from Meta</h3>
+        <ol style="font-size:14px; color:#6b7573; padding-left:18px; line-height:1.6;">
+          <li>Go to <strong>developers.facebook.com</strong>, create an app (type: Business) and add the <strong>WhatsApp</strong> product. Meta gives you a free test number to start, or you can add your own real number.</li>
+          <li>In WhatsApp → API Setup, copy the <strong>Phone number ID</strong> and the <strong>WhatsApp Business Account ID</strong>.</li>
+          <li>In App settings → Basic, copy the <strong>App secret</strong>.</li>
+          <li>Create a permanent token: Meta Business Settings → Users → System users → add a system user → assign your app → Generate token with <strong>whatsapp_business_messaging</strong> and <strong>whatsapp_business_management</strong>, expiry <strong>Never</strong>. (The temporary token on the API Setup page stops working after 24 hours.)</li>
+        </ol>
       </div>
 
       <div class="form-card">
-        <h3>2. Save your Phone Number ID here</h3>
+        <h3>2. Save them here</h3>
         <p style="color:#6b7573; font-size:14px; margin-bottom: 14px;">
-          Found in Meta's dashboard under WhatsApp → API Setup — either your free test number (to start) or your registered business number later.
+          Your token and app secret are stored encrypted and are never shown again. When updating, leave them blank to keep the saved ones.
         </p>
-        <form id="whatsapp-form">
+        <form id="whatsapp-form" autocomplete="off">
           <label for="phone-number-id">Phone Number ID</label>
           <input id="phone-number-id" type="text" required placeholder="e.g. 123456789012345" />
 
-          <label for="waba-id">WhatsApp Business Account ID (optional)</label>
+          <label for="waba-id">WhatsApp Business Account ID (needed for templates)</label>
           <input id="waba-id" type="text" placeholder="e.g. 987654321098765" />
+
+          <label for="access-token">Access token</label>
+          <input id="access-token" type="password" autocomplete="new-password" placeholder="Paste your token" />
+
+          <label for="app-secret">App secret</label>
+          <input id="app-secret" type="password" autocomplete="new-password" placeholder="Paste your app secret" />
 
           <button type="submit" id="save-btn">Save connection</button>
           <div class="error-text" id="error-text"></div>
         </form>
       </div>
 
-      <div class="form-card">
-        <h3>3. Test it</h3>
+      <div class="form-card" id="webhook-card" style="display:none;">
+        <h3>3. Set up the webhook in Meta</h3>
+        <p style="color:#6b7573; font-size:14px;">In your Meta app → WhatsApp → Configuration → Webhook, click Edit and enter:</p>
+        <p style="margin-bottom:2px; font-size:13px; font-weight:600;">Callback URL</p>
+        <code class="code-inline" id="webhook-url" style="word-break:break-all;"></code>
+        <button type="button" class="secondary-btn" data-copy="webhook-url" style="margin:6px 0 12px;">Copy</button>
+        <p style="margin-bottom:2px; font-size:13px; font-weight:600;">Verify token</p>
+        <code class="code-inline" id="verify-token" style="word-break:break-all;"></code>
+        <button type="button" class="secondary-btn" data-copy="verify-token" style="margin:6px 0 12px;">Copy</button>
+        <p style="font-size:14px; color:#6b7573;">Then click <strong>Verify and save</strong> and subscribe to the <strong>messages</strong> field.</p>
+      </div>
+
+      <div class="form-card" id="test-card" style="display:none;">
+        <h3>4. Test it</h3>
         <p style="color:#6b7573; font-size:14px;">
-          In Meta's dashboard, add your own phone as a test recipient, then message your test number on WhatsApp directly. It should reach this business's assistant exactly like the Conversations page's simulate tool does — check <a href="conversations.html">Conversations</a> to see it arrive.
+          If you are using Meta's test number, add your own phone as a test recipient first. Then message the number on WhatsApp. It should show up in <a href="conversations.html">Conversations</a> and get a reply. If nothing arrives, double-check the app secret and the webhook fields above.
         </p>
+        <button type="button" class="secondary-btn" id="disconnect-btn" style="margin-top:10px;">Disconnect WhatsApp</button>
       </div>
     </div>
   </div>

@@ -68,7 +68,7 @@ function metaError(raw, status) {
   return `Meta ${status}: ${msg}`;
 }
 
-async function sendOne(env, phoneNumberId, to, tpl, params) {
+async function sendOne(token, phoneNumberId, to, tpl, params) {
   const template = { name: tpl.name, language: { code: tpl.language } };
   if (params.length) {
     template.components = [{ type: "body", parameters: params.map((text) => ({ type: "text", text })) }];
@@ -77,7 +77,7 @@ async function sendOne(env, phoneNumberId, to, tpl, params) {
     const res = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}`,
+        Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ messaging_product: "whatsapp", to, type: "template", template }),
@@ -115,7 +115,7 @@ export async function sendTemplate(request, env) {
   if (ids.length > MAX_PER_REQUEST) throw new HttpError(`At most ${MAX_PER_REQUEST} contacts per request`, 422);
   if (!ids.every((id) => UUID_RE.test(id))) throw new HttpError("Invalid contact id", 422);
 
-  const { phoneNumberId, templates } = await loadVerifiedTemplates(env, businessId);
+  const { phoneNumberId, templates, accessToken } = await loadVerifiedTemplates(env, businessId);
   const tpl = templates.find((t) => t.name === templateName && t.language === language);
   if (!tpl) throw new HttpError("Template not found in your WhatsApp Business Account", 404);
   if (tpl.status !== "APPROVED") throw new HttpError(`Template is ${tpl.status}, not APPROVED`, 422);
@@ -181,7 +181,7 @@ export async function sendTemplate(request, env) {
         continue;
       }
 
-      const sent = await sendOne(env, phoneNumberId, customer.whatsapp_number, tpl, params);
+      const sent = await sendOne(accessToken, phoneNumberId, customer.whatsapp_number, tpl, params);
       if (sent.ok) {
         result.outcome = "accepted";
         result.detail = "Accepted by Meta (delivery not confirmed yet)";

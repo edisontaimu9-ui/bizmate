@@ -2,6 +2,7 @@ import { selectOne, insertOne, updateOne } from "./db.js";
 import { findOrCreateCustomer, findOrCreateActiveConversation } from "./conversationHelpers.js";
 import { createSignedUploadUrl, buildPublicUrl } from "./storage.js";
 import { sendWhatsAppMessage } from "./whatsapp.js";
+import { getAccessTokenForBusiness } from "./credentials.js";
 import { forwardToOwner, forwardMediaToOwner } from "./ownerRelay.js";
 import { withinLimit } from "./rateLimit.js";
 
@@ -28,7 +29,7 @@ const errMsg = (err) => (err instanceof Error ? err.message : String(err));
 
 // Download from WhatsApp, upload to Neon Object Storage. Throws on any problem.
 export async function downloadAndStore(env, businessId, mediaId, kind) {
-  const auth = { Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}` };
+  const auth = { Authorization: `Bearer ${await getAccessTokenForBusiness(env, businessId)}` };
 
   const metaRes = await fetch(`${GRAPH}/${encodeURIComponent(mediaId)}`, { headers: auth });
   if (!metaRes.ok) throw new Error(`media lookup failed: ${metaRes.status}`);

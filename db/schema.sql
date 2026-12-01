@@ -178,3 +178,17 @@ create unique index if not exists whatsapp_accounts_phone_number_id_uniq
 create unique index if not exists conversations_one_open_per_customer
   on conversations (customer_id)
   where status <> 'closed';
+
+-- Per-business WhatsApp credentials (each business uses its OWN Meta app).
+-- access_token_enc / app_secret_enc are AES-GCM ciphertext (see
+-- worker/src/lib/credentials.js), never plaintext. webhook_key is the random
+-- part of that business's webhook URL; verify_token is its Meta handshake value.
+alter table whatsapp_accounts
+  add column if not exists access_token_enc text,
+  add column if not exists app_secret_enc text,
+  add column if not exists verify_token text,
+  add column if not exists webhook_key text;
+
+create unique index if not exists whatsapp_accounts_webhook_key_uniq
+  on whatsapp_accounts (webhook_key)
+  where webhook_key is not null;

@@ -39,6 +39,16 @@ Read **db/schema.sql** for the full data model.
 Not yet built: Phase 6 (security hardening, rate limiting, production
 readiness). See `agent.md` for details.
 
+## Connecting WhatsApp for many businesses
+
+Each business connects its own Meta app on the dashboard's **WhatsApp** page
+(Phone Number ID, access token, app secret). BizMate stores the token and
+secret encrypted, then shows that business its own Callback URL and Verify
+token to paste into Meta. This needs the `CREDENTIALS_ENCRYPTION_KEY` Worker
+secret (base64 of 32 random bytes) and the columns added at the end of
+`db/schema.sql`. The steps below are the older single-number setup, still used
+for numbers you own yourself.
+
 ## Connecting WhatsApp (Phase 5 setup — beyond the one-time setup below)
 
 1. Create a Meta app at developers.facebook.com, add the WhatsApp product.

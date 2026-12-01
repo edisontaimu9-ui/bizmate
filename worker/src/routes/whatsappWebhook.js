@@ -2,6 +2,7 @@ import { selectOne } from "../lib/db.js";
 import { processInboundMessage } from "../lib/inboundMessage.js";
 import { sendWhatsAppMessage } from "../lib/whatsapp.js";
 import { verifyWhatsAppSignature } from "../lib/whatsappSignature.js";
+import { decryptSecret, secretContext } from "../lib/credentials.js";
 import { isOwnerNumber, handleOwnerMessage, forwardToOwner } from "../lib/ownerRelay.js";
 import { handleInboundMedia } from "../lib/inboundMedia.js";
 
@@ -9,11 +10,37 @@ import { handleInboundMedia } from "../lib/inboundMedia.js";
 // you configure the webhook in Meta's dashboard. Public endpoint, no bearer
 // token: Meta calls this directly and expects the raw challenge string
 // echoed back as plain text.
-export async function verifyWebhook(request, env) {
+const KEY_RE = /^[a-f0-9]{48}$/;
+
+// Look up the business behind /webhooks/whatsapp/:key. Null if the key is
+// malformed, unknown, or the business is disconnected.
+async function accountForKey(env, key) {
+  if (!KEY_RE.test(String(key || ""))) return null;
+  const account = await selectOne(env, "whatsapp_accounts", { webhook_key: key });
+  return account && account.status === "connected" ? account : null;
+}
+
+function safeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
+export async function verifyWebhook(request, env, params = {}) {
   const url = new URL(request.url);
   const mode = url.searchParams.get("hub.mode");
   const token = url.searchParams.get("hub.verify_token");
   const challenge = url.searchParams.get("hub.challenge");
+
+  // Per-business URL: the verify token is that business's own.
+  if (params.key) {
+    const account = await accountForKey(env, params.key);
+    if (mode === "subscribe" && account && account.verify_token && safeEqual(token || "", account.verify_token)) {
+      return new Response(challenge, { status: 200 });
+    }
+    return new Response("Forbidden", { status: 403 });
+  }
 
   // Reject if the verify token isn't configured (empty/undefined must never match).
   if (mode === "subscribe" && env.WHATSAPP_WEBHOOK_VERIFY_TOKEN && token === env.WHATSAPP_WEBHOOK_VERIFY_TOKEN) {
@@ -28,13 +55,26 @@ export async function verifyWebhook(request, env) {
 // if internal processing fails: Meta retries aggressively (and can
 // eventually disable a webhook) on non-200 responses, so processing errors
 // are logged and swallowed here rather than surfaced as a failed response.
-export async function receiveWebhook(request, env) {
+export async function receiveWebhook(request, env, params = {}) {
   const rawBody = await request.text();
+
+  // Per-business URL: verify with THAT business's app secret, and only ever
+  // process messages for that business's own number.
+  let scopedAccount = null;
+  let appSecret = env.WHATSAPP_APP_SECRET;
+  if (params.key) {
+    scopedAccount = await accountForKey(env, params.key);
+    if (!scopedAccount || !scopedAccount.app_secret_enc) {
+      console.error("WhatsApp webhook: unknown or disconnected webhook key");
+      return new Response("Forbidden", { status: 403 });
+    }
+    appSecret = await decryptSecret(env, scopedAccount.app_secret_enc, secretContext(scopedAccount.business_id));
+  }
 
   const signatureOk = await verifyWhatsAppSignature(
     rawBody,
     request.headers.get("x-hub-signature-256"),
-    env.WHATSAPP_APP_SECRET
+    appSecret
   );
   if (!signatureOk) {
     console.error("WhatsApp webhook: signature verification failed");
@@ -49,7 +89,7 @@ export async function receiveWebhook(request, env) {
   }
 
   try {
-    await processPayload(env, payload);
+    await processPayload(env, payload, scopedAccount);
   } catch (err) {
     console.error("WhatsApp webhook processing error:", err);
   }
@@ -57,7 +97,7 @@ export async function receiveWebhook(request, env) {
   return new Response("EVENT_RECEIVED", { status: 200 });
 }
 
-async function processPayload(env, payload) {
+async function processPayload(env, payload, scopedAccount = null) {
   for (const entry of payload.entry || []) {
     for (const change of entry.changes || []) {
       const value = change.value || {};
@@ -70,10 +110,26 @@ async function processPayload(env, payload) {
       }
       if (!phoneNumberId || messages.length === 0) continue;
 
-      const account = await selectOne(env, "whatsapp_accounts", { phone_number_id: phoneNumberId });
-      if (!account) {
-        console.error(`WhatsApp webhook: no business connected for phone_number_id ${phoneNumberId}`);
-        continue;
+      let account;
+      if (scopedAccount) {
+        // A signed payload on a business's own URL may only name its own number.
+        if (String(phoneNumberId) !== String(scopedAccount.phone_number_id)) {
+          console.error("WhatsApp webhook: phone_number_id does not match this business's webhook key");
+          continue;
+        }
+        account = scopedAccount;
+      } else {
+        account = await selectOne(env, "whatsapp_accounts", { phone_number_id: phoneNumberId });
+        if (!account) {
+          console.error(`WhatsApp webhook: no business connected for phone_number_id ${phoneNumberId}`);
+          continue;
+        }
+        // Businesses with their own credentials are signed with their own app
+        // secret on their own URL, never through the shared endpoint.
+        if (account.access_token_enc) {
+          console.error(`WhatsApp webhook: ${phoneNumberId} uses its own webhook URL, ignoring shared endpoint`);
+          continue;
+        }
       }
 
       for (const message of messages) {

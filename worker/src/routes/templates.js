@@ -1,18 +1,18 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectOne } from "../lib/db.js";
-import { isAllowedPhoneNumberId } from "../lib/whatsapp.js";
+import { getAccessToken } from "../lib/credentials.js";
 import { json, HttpError } from "../lib/http.js";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 const MAX_PAGES = 3;
 const ID_RE = /^\d{5,32}$/;
 
-async function graphGet(env, path, params) {
+async function graphGet(token, path, params) {
   const url = new URL(`${GRAPH}/${path}`);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   const res = await fetch(url.toString(), {
-    headers: { Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}` },
+    headers: { Authorization: `Bearer ${token}` },
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -24,11 +24,11 @@ async function graphGet(env, path, params) {
 }
 
 // Follows paging cursors (not the "next" URL, which can carry a token).
-async function graphGetAll(env, path, params) {
+async function graphGetAll(token, path, params) {
   const items = [];
   let after = null;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const data = await graphGet(env, path, after ? { ...params, after } : params);
+    const data = await graphGet(token, path, after ? { ...params, after } : params);
     if (Array.isArray(data.data)) items.push(...data.data);
     after = data.paging && data.paging.next && data.paging.cursors ? data.paging.cursors.after : null;
     if (!after) break;
@@ -115,21 +115,24 @@ export async function loadVerifiedTemplates(env, businessId) {
 
   if (!ID_RE.test(phoneNumberId)) throw new HttpError("Connect a WhatsApp number first", 422);
   if (!ID_RE.test(wabaId)) throw new HttpError("No WhatsApp Business Account ID is saved for this business yet", 422);
-  if (!isAllowedPhoneNumberId(env, phoneNumberId)) {
-    throw new HttpError("This phone number isn't enabled for BizMate yet.", 403);
+  let token;
+  try {
+    token = await getAccessToken(env, phoneNumberId);
+  } catch {
+    throw new HttpError("Your WhatsApp connection has no valid credentials. Reconnect on the WhatsApp page.", 403);
   }
 
-  const phones = await graphGetAll(env, `${wabaId}/phone_numbers`, { fields: "id", limit: "100" });
+  const phones = await graphGetAll(token, `${wabaId}/phone_numbers`, { fields: "id", limit: "100" });
   if (!phones.some((p) => String(p.id) === phoneNumberId)) {
     throw new HttpError("The saved WhatsApp Business Account does not contain your connected phone number", 403);
   }
 
-  const raw = await graphGetAll(env, `${wabaId}/message_templates`, {
+  const raw = await graphGetAll(token, `${wabaId}/message_templates`, {
     fields: "name,status,category,language,components,rejected_reason",
     limit: "100",
   });
   const templates = raw.map(shapeTemplate).sort((a, b) => a.name.localeCompare(b.name));
-  return { phoneNumberId, templates };
+  return { phoneNumberId, templates, accessToken: token };
 }
 
 // GET /api/templates   (read-only)
