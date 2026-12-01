@@ -1,7 +1,9 @@
 // PWA: register service worker and show an install prompt.
 (function () {
   function showUpdateBar() {
-    if (!document.body || document.getElementById("pwa-update")) return;
+    window.__updateReady = true;
+    window.dispatchEvent(new Event("bizmate-update"));
+    if (!document.body || document.getElementById("pwa-update") || document.getElementById("bell-btn")) return;
     const bar = document.createElement("div");
     bar.id = "pwa-update";
     bar.setAttribute("role", "status");
