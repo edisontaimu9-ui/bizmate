@@ -1,3 +1,4 @@
+import { listContacts, createContact, updateContact } from "./routes/contacts.js";
 import { updateCustomerConsent } from "./routes/conversations.js";
 import { json, errorResponse, HttpError } from "./lib/http.js";
 import { createProfile, getProfile, updateProfileName } from "./routes/auth.js";
@@ -42,6 +43,9 @@ const routes = [
 
   ["POST", "/api/assistant/test-chat", testChat],
 
+  ["GET", "/api/contacts", listContacts],
+  ["POST", "/api/contacts", createContact],
+  ["PATCH", "/api/contacts/:id", updateContact],
   ["GET", "/api/conversations", listConversations],
   ["GET", "/api/conversations/:id", getConversation],
   ["PATCH", "/api/conversations/:id/consent", updateCustomerConsent],

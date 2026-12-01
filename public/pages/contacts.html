@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contacts — BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <style>
+    .contact-head { cursor: pointer; }
+    .contact-tags { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag-chip { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: rgba(127, 127, 127, 0.22); }
+    .consent-opted_in { background: rgba(15, 122, 110, 0.28); }
+    .consent-opted_out { background: rgba(220, 80, 60, 0.28); }
+    .consent-unknown { background: rgba(127, 127, 127, 0.22); }
+    .filter-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .filter-row input, .filter-row select { flex: 1 1 140px; }
+    .contact-edit { margin-top: 10px; display: grid; gap: 6px; }
+    .check-row { display: flex; gap: 8px; align-items: flex-start; font-size: 0.9rem; margin: 8px 0; }
+    .check-row input { width: auto; margin-top: 3px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html">Conversations</a>
+      <a href="contacts.html" class="active">Contacts</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="me.html">Me</a>
+      <a href="settings.html">Settings</a>
+    </nav>
+
+    <div class="content">
+      <div class="page-title">Contacts</div>
+      <div class="page-subtitle">Everyone who has messaged you, plus people you add. Tags and consent decide who can get marketing messages later.</div>
+
+      <div class="form-card">
+        <h3>Add a contact</h3>
+        <form id="add-form">
+          <label for="add-number">Phone number</label>
+          <input id="add-number" type="tel" required placeholder="e.g. +265998706971 or 0998706971" />
+
+          <label for="add-name">Name (optional)</label>
+          <input id="add-name" type="text" />
+
+          <label for="add-tags">Tags (optional, comma separated)</label>
+          <input id="add-tags" type="text" placeholder="e.g. vip, bulk buyer" />
+
+          <div class="check-row">
+            <input id="add-consent" type="checkbox" />
+            <label for="add-consent">This person has agreed to receive marketing messages from us</label>
+          </div>
+
+          <button type="submit" id="add-btn">Add contact</button>
+          <div class="error-text" id="add-error"></div>
+        </form>
+      </div>
+
+      <div class="filter-row">
+        <input id="search" type="search" placeholder="Search name or number" />
+        <select id="consent-filter">
+          <option value="">All consent</option>
+          <option value="opted_in">Opted in</option>
+          <option value="unknown">Unknown</option>
+          <option value="opted_out">Opted out</option>
+        </select>
+        <select id="tag-filter"><option value="">All tags</option></select>
+      </div>
+      <div class="page-subtitle" id="contact-count"></div>
+
+      <div class="conv-list" id="contact-list"></div>
+      <div class="empty-state" id="empty-state" style="display:none">No contacts yet. Add one above.</div>
+    </div>
+  </div>
+
+  <script type="module" src="../js/contacts.js"></script>
+  <script src="../js/nav.js"></script>
+  <script type="module" src="../js/bell.js"></script>
+</body>
+</html>
