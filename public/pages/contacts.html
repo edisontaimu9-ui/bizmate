@@ -103,7 +103,15 @@
     </div>
   </div>
 
-  <script type="module" src="../js/contacts.js"></script>
+  <script type="module">
+    // Versioned address so a stale cached copy of contacts.js cannot be used;
+    // bump ?v= whenever contacts.js changes. Errors are shown on the page.
+    const status = document.getElementById("import-status");
+    status.textContent = "Loading page script...";
+    import("../js/contacts.js?v=2").catch((err) => {
+      status.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
+    });
+  </script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js"></script>
 </body>
