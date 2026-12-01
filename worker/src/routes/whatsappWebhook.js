@@ -5,6 +5,7 @@ import { verifyWhatsAppSignature } from "../lib/whatsappSignature.js";
 import { decryptSecret, secretContext } from "../lib/credentials.js";
 import { isOwnerNumber, handleOwnerMessage, forwardToOwner } from "../lib/ownerRelay.js";
 import { handleInboundMedia } from "../lib/inboundMedia.js";
+import { recordTemplateStatus, markTemplateReply } from "../lib/templateStatus.js";
 
 // GET /webhooks/whatsapp — Meta's verification handshake, called once when
 // you configure the webhook in Meta's dashboard. Public endpoint, no bearer
@@ -107,6 +108,7 @@ async function processPayload(env, payload, scopedAccount = null) {
       // read receipt) rather than an inbound message — nothing to do.
       for (const st of value.statuses || []) {
         if (st.status === "failed") console.error("WhatsApp delivery failed:", JSON.stringify(st.errors || st));
+        await recordTemplateStatus(env, st);
       }
       if (!phoneNumberId || messages.length === 0) continue;
 
@@ -149,6 +151,8 @@ async function handleInboundMessage(env, account, message, contacts) {
     await handleOwnerMessage(env, account, message);
     return;
   }
+
+  await markTemplateReply(env, businessId, message.from);
 
   // MVP limitation: only text messages are understood for now. Images,
   // voice notes, etc. are silently ignored rather than breaking the

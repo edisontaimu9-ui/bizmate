@@ -1,6 +1,7 @@
 import { listContacts, createContact, updateContact, importContacts } from "./routes/contacts.js";
 import { listTemplates } from "./routes/templates.js";
 import { sendTemplate } from "./routes/templateSend.js";
+import { listTemplateSends } from "./routes/templateHistory.js";
 import { updateCustomerConsent } from "./routes/conversations.js";
 import { json, errorResponse, HttpError } from "./lib/http.js";
 import { createProfile, getProfile, updateProfileName } from "./routes/auth.js";
@@ -51,6 +52,7 @@ const routes = [
   ["PATCH", "/api/contacts/:id", updateContact],
   ["GET", "/api/templates", listTemplates],
   ["POST", "/api/templates/send", sendTemplate],
+  ["GET", "/api/templates/sends", listTemplateSends],
   ["GET", "/api/conversations", listConversations],
   ["GET", "/api/conversations/:id", getConversation],
   ["PATCH", "/api/conversations/:id/consent", updateCustomerConsent],

@@ -85,6 +85,14 @@
         <div id="send-results"></div>
       </div>
 
+      <div class="form-card" id="sends-card">
+        <h3>Recent sends</h3>
+        <div class="btn-row"><button type="button" id="sends-refresh">Refresh</button></div>
+        <div class="page-subtitle" id="sends-summary">Loading...</div>
+        <div class="error-text" id="sends-error"></div>
+        <div id="sends-list"></div>
+      </div>
+
       <div class="filter-row">
         <input id="search" type="search" placeholder="Search templates" />
         <select id="status-filter">
@@ -112,6 +120,7 @@
       countEl.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
     });
   </script>
+  <script type="module" src="../js/sends.js?v=1"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js"></script>
 </body>
