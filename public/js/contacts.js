@@ -1,4 +1,78 @@
-import { parseCsv, detectColumns, buildRows } from "./csv.js";
+// Small CSV reader for contact imports. Handles quoted fields, doubled quotes,
+// newlines inside quotes, a BOM, and comma, semicolon or tab separators.
+function parseCsv(text) {
+  const s = String(text ?? "").replace(/^﻿/, "");
+  const firstLine = s.split(/\r?\n/, 1)[0] || "";
+  const counts = { ",": 0, ";": 0, "\t": 0 };
+  let inQuote = false;
+  for (const ch of firstLine) {
+    if (ch === '"') inQuote = !inQuote;
+    else if (!inQuote && ch in counts) counts[ch]++;
+  }
+  const delim = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+
+  const rows = [];
+  let row = [];
+  let cur = "";
+  let inQ = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inQ) {
+      if (c === '"') {
+        if (s[i + 1] === '"') { cur += '"'; i++; }
+        else inQ = false;
+      } else cur += c;
+    } else if (c === '"') {
+      inQ = true;
+    } else if (c === delim) {
+      row.push(cur);
+      cur = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && s[i + 1] === "\n") i++;
+      row.push(cur);
+      cur = "";
+      rows.push(row);
+      row = [];
+    } else cur += c;
+  }
+  if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter((r) => r.some((v) => v.trim() !== ""));
+}
+
+const PHONE = ["phone", "phonenumber", "number", "whatsapp", "whatsappnumber", "mobile", "mobilenumber", "cell", "cellphone", "tel", "telephone", "contact", "contactnumber"];
+const NAME = ["name", "fullname", "customer", "customername", "contactname"];
+const TAGS = ["tags", "tag", "labels", "label"];
+
+const normHeader = (h) => String(h ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// Returns column indexes (-1 when not found).
+function detectColumns(headers) {
+  const norm = headers.map(normHeader);
+  const find = (list) => norm.findIndex((h) => list.includes(h));
+  return { phone: find(PHONE), name: find(NAME), tags: find(TAGS), first: norm.indexOf("firstname"), last: norm.indexOf("lastname") };
+}
+
+// Turns data rows into the objects the import route expects. Columns that are
+// not phone, name or tags become custom fields, keyed by their header.
+function buildRows(dataRows, headers, cols) {
+  const used = new Set([cols.phone, cols.name, cols.tags, cols.first, cols.last]);
+  return dataRows.map((r) => {
+    const cell = (i) => (i >= 0 && i < r.length ? String(r[i]).trim() : "");
+    let name = cell(cols.name);
+    if (!name) name = [cell(cols.first), cell(cols.last)].filter(Boolean).join(" ");
+    const customFields = {};
+    headers.forEach((h, i) => {
+      const key = String(h).trim();
+      if (!used.has(i) && key && cell(i)) customFields[key] = cell(i);
+    });
+    return {
+      whatsappNumber: cell(cols.phone),
+      name,
+      tags: cell(cols.tags).split(/[;|,]/).map((t) => t.trim()).filter(Boolean),
+      customFields,
+    };
+  });
+}
 import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
@@ -192,7 +266,7 @@ function columnOptions(headers, selected) {
 }
 
 importReadBtn.addEventListener("click", async () => {
-  importStatusEl.textContent = "";
+  importStatusEl.textContent = "Reading file...";
   importMapEl.innerHTML = "";
   const file = importFileEl.files && importFileEl.files[0];
   if (!file) {
@@ -205,9 +279,9 @@ importReadBtn.addEventListener("click", async () => {
   }
   let text;
   try {
-    text = await file.text();
+    text = await readFileText(file);
   } catch (err) {
-    importStatusEl.textContent = "Could not read that file.";
+    importStatusEl.textContent = `Could not read that file: ${err && err.message ? err.message : err}`;
     return;
   }
   const all = parseCsv(text);
@@ -222,6 +296,7 @@ importReadBtn.addEventListener("click", async () => {
     return;
   }
   const cols = detectColumns(headers);
+  importStatusEl.textContent = "";
   importMapEl.innerHTML = `
     <p>${data.length} rows found. Check the columns:</p>
     <label>Phone column</label>
@@ -274,3 +349,19 @@ async function runImport(btn, headers, data, cols) {
   importReadBtn.disabled = false;
   await loadContacts();
 }
+
+function readFileText(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    const timer = setTimeout(() => reject(new Error("reading the file timed out")), 15000);
+    reader.onload = () => { clearTimeout(timer); resolve(String(reader.result || "")); };
+    reader.onerror = () => { clearTimeout(timer); reject(reader.error || new Error("could not read the file")); };
+    reader.readAsText(file);
+  });
+}
+
+window.addEventListener("error", (e) => { importStatusEl.textContent = `Error: ${e.message}`; });
+window.addEventListener("unhandledrejection", (e) => {
+  importStatusEl.textContent = `Error: ${e.reason && e.reason.message ? e.reason.message : e.reason}`;
+});
+importStatusEl.textContent = "Import ready. Choose a file, then tap Read file.";
