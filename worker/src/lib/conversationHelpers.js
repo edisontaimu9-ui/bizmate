@@ -1,11 +1,12 @@
 import { selectOne, selectMany, insertOne } from "./db.js";
+import { normalizePhone } from "./phone.js";
 
 // Both helpers are race-safe: if two deliveries for the same new customer
 // arrive together, the unique constraint/index rejects the loser's insert,
 // and the loser re-selects the winner's row instead of failing.
 
 export async function findOrCreateCustomer(env, businessId, whatsappNumber, name) {
-  const filters = { business_id: businessId, whatsapp_number: whatsappNumber };
+  const filters = { business_id: businessId, whatsapp_number: normalizePhone(whatsappNumber) || whatsappNumber };
   const existing = await selectOne(env, "customers", filters);
   if (existing) return existing;
 
