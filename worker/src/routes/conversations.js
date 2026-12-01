@@ -230,3 +230,32 @@ async function sendOwnerImage(env, { businessId, conversation, params, body }) {
   }
   return json(message, 201);
 }
+
+// PATCH /api/conversations/:id/consent   { opt_in_status: "unknown" | "opted_in" | "opted_out" }
+// The owner sets the marketing consent of the customer in this conversation.
+export async function updateCustomerConsent(request, env, params) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid);
+
+  const conversation = await selectOne(env, "conversations", { id: params.id, business_id: businessId });
+  if (!conversation) throw new HttpError("Conversation not found", 404);
+
+  const body = await request.json().catch(() => ({}));
+  const status = body.opt_in_status;
+  if (!["unknown", "opted_in", "opted_out"].includes(status)) {
+    throw new HttpError("opt_in_status must be 'unknown', 'opted_in', or 'opted_out'", 422);
+  }
+
+  const now = new Date().toISOString();
+  const patch = { opt_in_status: status };
+  if (status === "opted_in") {
+    patch.opt_in_at = now;
+    patch.opt_in_source = "owner_manual";
+  }
+  if (status === "opted_out") {
+    patch.opted_out_at = now;
+  }
+
+  const updated = await updateOne(env, "customers", { id: conversation.customer_id, business_id: businessId }, patch);
+  return json(updated);
+}

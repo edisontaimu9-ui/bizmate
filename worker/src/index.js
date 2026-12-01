@@ -1,3 +1,4 @@
+import { updateCustomerConsent } from "./routes/conversations.js";
 import { json, errorResponse, HttpError } from "./lib/http.js";
 import { createProfile, getProfile, updateProfileName } from "./routes/auth.js";
 import { createBusiness, getBusiness, updateBusiness, updateBusinessSettings } from "./routes/business.js";
@@ -43,6 +44,7 @@ const routes = [
 
   ["GET", "/api/conversations", listConversations],
   ["GET", "/api/conversations/:id", getConversation],
+  ["PATCH", "/api/conversations/:id/consent", updateCustomerConsent],
   ["PATCH", "/api/conversations/:id", updateConversationStatus],
   ["POST", "/api/conversations/:id/messages", sendOwnerMessage],
 

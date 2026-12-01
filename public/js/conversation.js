@@ -40,6 +40,7 @@ function render(conv) {
   nameEl.textContent = name;
   badgeEl.textContent = conv.status;
   badgeEl.className = `status-badge ${conv.status}`;
+  renderConsent(conv.customer);
 
   renderControls(conv.status);
   renderMessages(conv.messages || []);
@@ -354,4 +355,28 @@ function hideError() {
 }
 function escapeHtml(str) {
   return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+
+// Marketing consent selector (owner can mark a customer opted in / opted out).
+const consentEl = document.getElementById("consent-select");
+function renderConsent(customer) {
+  if (!consentEl || !customer) return;
+  consentEl.value = customer.opt_in_status || "unknown";
+}
+if (consentEl) {
+  consentEl.addEventListener("change", async () => {
+    const value = consentEl.value;
+    consentEl.disabled = true;
+    try {
+      await apiFetch(`/api/conversations/${conversationId}/consent`, {
+        method: "PATCH",
+        body: { opt_in_status: value },
+      });
+    } catch (err) {
+      showError(err.message);
+      await loadConversation();
+    }
+    consentEl.disabled = false;
+  });
 }
