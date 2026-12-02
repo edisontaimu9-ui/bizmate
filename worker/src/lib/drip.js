@@ -36,11 +36,15 @@ async function runDripSteps(env, limit) {
   let rows;
   try {
     // Claim atomically so overlapping ticks never take the same enrollment.
+    // Round-robin per business (see CLAIM_SQL in scheduler.js): rn = 1 of every
+    // business before anyone's rn = 2.
     rows = await query(
       env,
       "UPDATE drip_enrollments SET status = 'sending', processed_at = now(), attempts = attempts + 1 WHERE id IN (" +
-        "SELECT id FROM drip_enrollments WHERE status = 'active' AND next_run_at <= now() " +
-        "ORDER BY next_run_at, id LIMIT " + n + " FOR UPDATE SKIP LOCKED) RETURNING *",
+        "SELECT id FROM drip_enrollments WHERE status = 'active' AND id IN (" +
+        "SELECT id FROM (SELECT id, next_run_at, row_number() OVER (PARTITION BY business_id ORDER BY next_run_at, id) AS rn " +
+        "FROM drip_enrollments WHERE status = 'active' AND next_run_at <= now()) q " +
+        "ORDER BY rn, next_run_at, id LIMIT " + n + ") FOR UPDATE SKIP LOCKED) RETURNING *",
       []
     );
   } catch (err) {

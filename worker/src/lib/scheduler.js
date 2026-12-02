@@ -7,10 +7,16 @@ import { sendToCustomer, parseVariables, storedHeaderMedia } from "../routes/tem
 const BATCH = 5;
 
 // Claim due rows atomically so two overlapping ticks never take the same row.
+// Fairness: the candidates are ranked per business (rn = 1 is a business's oldest
+// due row), and the batch takes rn = 1 of every business before anyone's rn = 2,
+// so one business with a long queue cannot starve the others. FOR UPDATE cannot be
+// combined with a window function at the same query level, hence the nesting.
 const CLAIM_SQL =
   "UPDATE scheduled_sends SET status = 'sending', processed_at = now(), attempts = attempts + 1 WHERE id IN (" +
-  "SELECT id FROM scheduled_sends WHERE status = 'scheduled' AND run_at <= now() " +
-  "ORDER BY run_at, id LIMIT " + BATCH + " FOR UPDATE SKIP LOCKED) RETURNING *";
+  "SELECT id FROM scheduled_sends WHERE status = 'scheduled' AND id IN (" +
+  "SELECT id FROM (SELECT id, run_at, row_number() OVER (PARTITION BY business_id ORDER BY run_at, id) AS rn " +
+  "FROM scheduled_sends WHERE status = 'scheduled' AND run_at <= now()) q " +
+  "ORDER BY rn, run_at, id LIMIT " + BATCH + ") FOR UPDATE SKIP LOCKED) RETURNING *";
 
 function msg(err) {
   return err instanceof Error ? err.message : String(err);
