@@ -1,5 +1,5 @@
 // BizMate service worker. Bump VERSION to force an update.
-const VERSION = "bizmate-20261202-221429";
+const VERSION = "bizmate-20261202-222235";
 const SHELL = ["/offline.html", "/css/style.css", "/css/responsive.css", "/css/landing.css", "/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
@@ -46,7 +46,7 @@ self.addEventListener("push", (e) => {
     self.registration.showNotification("BizMate", {
       body: "A customer is waiting for you.",
       icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      badge: "/icons/badge-96.png",
       tag: "waiting",
       renotify: true,
       data: { url: "/pages/conversations.html" },

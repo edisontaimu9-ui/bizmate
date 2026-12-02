@@ -107,7 +107,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
       without the leading 0), Read file, check the phone column is detected, Import, confirm the contact shows the
       full number (265...) and no duplicate is created. Also try a .xls file (expect the refusal message) and a CSV.
 
-- [ ] Push notifications (v1): Settings, Notifications card, Turn on (allow the prompt), Send test, expect "BizMate: A customer is waiting for you." in the phone's notification shelf within seconds. Tap it, expect the Chats page. Then put a test chat in human mode (Take over) and send a customer message, expect the push (and the owner WhatsApp forward as before). Turn off, Send test is gone and no push arrives.
+- [x] Push notifications (v1), verified live 2026-12-03: Settings, Notifications card, Turn on (allow the prompt), Send test, expect "BizMate: A customer is waiting for you." in the phone's notification shelf within seconds. Tap it, expect the Chats page. Then put a test chat in human mode (Take over) and send a customer message, expect the push (and the owner WhatsApp forward as before). Turn off, Send test is gone and no push arrives.
 
 ## Known issues and limits
 - Meta review pending, submitted 2 Dec: media_promo_test (22:13) and link_promo_test (23:30, Marketing, body "Hello {{1}}, here is the link to our test offer.", URL button https://trybizmate.online/?r={{1}}). Needed for the 7b live tests.
@@ -141,6 +141,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-03: notification small icon: public/icons/badge-96.png (white chat bubble on transparent) used as the push badge in sw.js. Push v1 verified live.
 - 2026-12-03: fix: the Settings page never started Firebase (error app/no-app on Turn on, and the bell showed nothing there). push-ui.js now initializes it (push-ui.js ?v=2).
 - 2026-12-03: push notifications v1: table push_subscriptions (SQL run first), secrets VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, worker/src/lib/webpush.js, routes GET /api/push/key, POST /api/push/subscribe, /unsubscribe, /test, push before the owner forward in whatsappWebhook.js, push and notificationclick handlers in sw.js, Notifications card on Settings (push-ui.js ?v=1). Empty payload for now.
 - 2026-12-03: bell shows "No problems in the last 7 days." or "Problems could not load: <reason>" instead of staying silent; bell.js ?v=2 on all 12 pages (the service worker serves stale scripts once after a deploy).
