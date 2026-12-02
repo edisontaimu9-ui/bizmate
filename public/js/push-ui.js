@@ -1,5 +1,9 @@
 // Settings page: turn push notifications on or off for this phone.
+import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { firebaseConfig } from "./firebase-config.js";
 import { apiFetch } from "./api.js";
+
+if (getApps().length === 0) initializeApp(firebaseConfig);
 
 (function () {
   const btn = document.getElementById("push-btn");

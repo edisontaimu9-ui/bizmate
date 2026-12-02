@@ -141,6 +141,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-03: fix: the Settings page never started Firebase (error app/no-app on Turn on, and the bell showed nothing there). push-ui.js now initializes it (push-ui.js ?v=2).
 - 2026-12-03: push notifications v1: table push_subscriptions (SQL run first), secrets VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, worker/src/lib/webpush.js, routes GET /api/push/key, POST /api/push/subscribe, /unsubscribe, /test, push before the owner forward in whatsappWebhook.js, push and notificationclick handlers in sw.js, Notifications card on Settings (push-ui.js ?v=1). Empty payload for now.
 - 2026-12-03: bell shows "No problems in the last 7 days." or "Problems could not load: <reason>" instead of staying silent; bell.js ?v=2 on all 12 pages (the service worker serves stale scripts once after a deploy).
 - 2026-12-02: failure alerts in the bell (GET /api/alerts built from template_sends, scheduled_sends and drip_enrollments, Problems section with Clear in bell.js). No DB change.
