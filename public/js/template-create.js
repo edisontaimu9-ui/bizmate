@@ -32,6 +32,42 @@ function syncExamples() {
 }
 bodyEl.addEventListener("input", syncExamples);
 
+// Live preview: a WhatsApp style bubble built from the form. Variables show the
+// example text when one is typed, otherwise the {{n}} marker. Text only.
+function renderPreview() {
+  const box = $("tc-preview");
+  if (!box) return;
+  const ex = [...exEl.querySelectorAll("input")].map((x) => x.value.trim());
+  const fill = (s) => String(s || "").replace(/\{\{(\d+)\}\}/g, (m, n) => ex[Number(n) - 1] || m);
+  const header = $("tc-header").value.trim();
+  const body = bodyEl.value;
+  const footer = $("tc-footer").value.trim();
+  const btns = [];
+  for (const id of ["tc-qr1", "tc-qr2", "tc-qr3"]) if ($(id).value.trim()) btns.push($(id).value.trim());
+  if ($("tc-url-text").value.trim()) btns.push("\u2197 " + $("tc-url-text").value.trim());
+  if ($("tc-phone-text").value.trim()) btns.push("\u260E " + $("tc-phone-text").value.trim());
+  box.textContent = "";
+  const add = (parent, cls, text) => {
+    const d = document.createElement("div");
+    d.className = cls;
+    d.textContent = text;
+    parent.appendChild(d);
+    return d;
+  };
+  if (!header && !body.trim() && !footer && btns.length === 0) {
+    add(box, "pv-count", "The preview appears here as you type.");
+    return;
+  }
+  const bubble = add(box, "pv-bubble", "");
+  if (header) add(bubble, "pv-h", header);
+  if (body.trim()) add(bubble, "pv-b", fill(body));
+  if (footer) add(bubble, "pv-f", footer);
+  for (const b of btns) add(bubble, "pv-btn", b);
+  add(box, "pv-count", `Body ${body.length}/1024 | Header ${header.length}/60 | Footer ${footer.length}/60`);
+}
+$("create-card").addEventListener("input", renderPreview);
+renderPreview();
+
 $("tc-name").addEventListener("blur", () => {
   const el = $("tc-name");
   if (el.disabled) return;
@@ -53,6 +89,7 @@ function setValues(v) {
   syncExamples();
   const ex = v.examples || [];
   [...exEl.querySelectorAll("input")].forEach((inp, i) => (inp.value = ex[i] || ""));
+  renderPreview();
 }
 
 function endEdit() {

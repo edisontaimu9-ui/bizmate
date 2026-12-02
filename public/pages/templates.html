@@ -60,6 +60,12 @@
     .res-failed { color: #d9503c; }
     .res-skipped { opacity: 0.75; }
     .preview-box { white-space: pre-wrap; padding: 8px; border-radius: 8px; background: rgba(127, 127, 127, 0.15); font-size: 0.9rem; margin: 8px 0; }
+    .pv-bubble { max-width: 320px; padding: 8px 10px; border-radius: 10px; background: rgba(15, 122, 110, 0.18); margin: 8px 0; font-size: 0.92rem; }
+    .pv-h { font-weight: 700; margin-bottom: 4px; }
+    .pv-b { white-space: pre-wrap; word-break: break-word; }
+    .pv-f { font-size: 0.75rem; opacity: 0.7; margin-top: 6px; }
+    .pv-btn { margin-top: 6px; padding: 6px; border-radius: 8px; text-align: center; border: 1px solid rgba(127, 127, 127, 0.45); font-size: 0.85rem; }
+    .pv-count { font-size: 0.75rem; opacity: 0.7; }
   </style>
 </head>
 <body>
@@ -195,6 +201,8 @@
         <label>Call button (optional)</label>
         <input id="tc-phone-text" type="text" maxlength="25" placeholder="Button text" />
         <input id="tc-phone" type="tel" placeholder="+265991234567" />
+        <label>Preview</label>
+        <div id="tc-preview"></div>
         <button type="button" id="tc-btn">Send to Meta for review</button>
         <button type="button" id="tc-cancel" style="display:none">Cancel edit</button>
         <div class="error-text" id="tc-error"></div>
@@ -231,7 +239,7 @@
   <script type="module" src="../js/sends.js?v=1"></script>
   <script type="module" src="../js/analytics.js?v=2"></script>
   <script type="module" src="../js/schedule.js?v=2"></script>
-  <script type="module" src="../js/template-create.js?v=3"></script>
+  <script type="module" src="../js/template-create.js?v=4"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>
