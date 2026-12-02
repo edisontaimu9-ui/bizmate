@@ -2,6 +2,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
+import { fetchSegments, matchesSegment, fillSegmentSelect } from "./segments.js?v=1";
 
 initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
@@ -25,6 +26,8 @@ const sendVarsEl = document.getElementById("send-vars");
 const sendPreviewEl = document.getElementById("send-preview");
 const sendTagEl = document.getElementById("send-tag");
 const sendSearchEl = document.getElementById("send-search");
+const sendSegEl = document.getElementById("send-segment");
+let segments = [];
 const sendCountEl = document.getElementById("send-count");
 const sendContactsEl = document.getElementById("send-contacts");
 const sendBtn = document.getElementById("send-btn");
@@ -54,6 +57,8 @@ async function loadContacts() {
     sendErrorEl.textContent = "Could not load contacts: " + (err && err.message ? err.message : err);
   }
   rebuildTagFilter();
+  segments = await fetchSegments();
+  fillSegmentSelect(sendSegEl, segments, contacts);
   renderPicker();
 }
 
@@ -228,9 +233,11 @@ function rebuildTagFilter() {
 
 function shownContacts() {
   const tag = sendTagEl.value;
+  const seg = sendSegEl.value ? segments.find((s) => s.id === sendSegEl.value) : null;
   const q = sendSearchEl.value.trim().toLowerCase();
   return contacts.filter((c) => {
     if (c.opt_in_status !== "opted_in") return false;
+    if (seg && !matchesSegment(c, seg)) return false;
     if (tag && !(c.tags || []).includes(tag)) return false;
     if (!q) return true;
     return ((c.name || "") + " " + c.whatsapp_number).toLowerCase().includes(q);
@@ -276,6 +283,7 @@ function updateCount(optedIn) {
 
 sendTplEl.addEventListener("change", onTemplateChange);
 sendTagEl.addEventListener("change", renderPicker);
+sendSegEl.addEventListener("change", renderPicker);
 sendSearchEl.addEventListener("input", renderPicker);
 document.getElementById("send-select-shown").addEventListener("click", () => {
   sendErrorEl.textContent = "";

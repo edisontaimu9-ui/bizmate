@@ -5,6 +5,7 @@ import { listTemplateSends } from "./routes/templateHistory.js";
 import { scheduleTemplate, listScheduled, cancelScheduled } from "./routes/scheduledSends.js";
 import { runDueWork } from "./lib/drip.js";
 import { createSequence, listSequences, enrollContacts, stopSequence, updateSequence, deleteSequence } from "./routes/sequences.js";
+import { listSegments, createSegment, deleteSegment } from "./routes/segments.js";
 import { runScheduledHttp } from "./routes/runScheduled.js";
 import { updateCustomerConsent } from "./routes/conversations.js";
 import { json, errorResponse, HttpError } from "./lib/http.js";
@@ -66,6 +67,9 @@ const routes = [
   ["POST", "/api/sequences/stop", stopSequence],
   ["POST", "/api/sequences/update", updateSequence],
   ["POST", "/api/sequences/delete", deleteSequence],
+  ["GET", "/api/segments", listSegments],
+  ["POST", "/api/segments", createSegment],
+  ["POST", "/api/segments/delete", deleteSegment],
   ["POST", "/api/internal/run-scheduled", runScheduledHttp],
   ["GET", "/api/conversations", listConversations],
   ["GET", "/api/conversations/:id", getConversation],

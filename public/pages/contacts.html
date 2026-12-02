@@ -89,6 +89,25 @@
         <div class="page-subtitle" id="import-status"></div>
       </div>
 
+      <div class="form-card">
+        <h3>Segments</h3>
+        <p class="simulate-note">Save a group of contacts you message often, for example everyone tagged vip in one city. When you pick a segment on the Templates or Sequences page, only opted-in contacts are listed. Saving a segment sends nothing.</p>
+        <label for="seg-name">Segment name</label>
+        <input id="seg-name" type="text" maxlength="60" placeholder="e.g. VIP in Zomba" />
+
+        <label for="seg-tags">Has all of these tags (optional, comma separated)</label>
+        <input id="seg-tags" type="text" placeholder="e.g. vip, bulk buyer" />
+
+        <label for="seg-field-key">Custom field (optional)</label>
+        <input id="seg-field-key" type="text" placeholder="Field name, e.g. city" />
+        <input id="seg-field-value" type="text" placeholder="Value, e.g. Zomba" />
+
+        <div class="page-subtitle" id="seg-preview"></div>
+        <button type="button" id="seg-save">Save segment</button>
+        <div class="error-text" id="seg-error"></div>
+        <div id="seg-list"></div>
+      </div>
+
       <div class="filter-row">
         <input id="search" type="search" placeholder="Search name or number" />
         <select id="consent-filter">
@@ -115,6 +134,7 @@
       status.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
     });
   </script>
+  <script type="module" src="../js/segments-ui.js?v=1"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js"></script>
 </body>

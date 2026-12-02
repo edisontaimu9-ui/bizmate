@@ -71,6 +71,8 @@
         <div id="send-vars"></div>
         <div class="preview-box" id="send-preview" style="display:none"></div>
 
+        <label for="send-segment">Recipients: segment</label>
+        <select id="send-segment"><option value="">All contacts</option></select>
         <label for="send-tag">Recipients: filter by tag</label>
         <select id="send-tag"><option value="">All tags</option></select>
         <input id="send-search" type="search" placeholder="Search name or number" />
@@ -132,7 +134,7 @@
     // Versioned address so a stale cached copy of templates.js cannot be used;
     // bump ?v= whenever templates.js changes. Errors are shown on the page.
     const countEl = document.getElementById("tpl-count");
-    import("../js/templates.js?v=3").catch((err) => {
+    import("../js/templates.js?v=4").catch((err) => {
       countEl.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
     });
   </script>

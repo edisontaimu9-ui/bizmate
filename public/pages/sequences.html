@@ -63,6 +63,8 @@
         <p class="simulate-note">Only opted-in contacts can be enrolled. The first step is sent after its wait, counted from now. A contact can be enrolled in a sequence once.</p>
         <label for="enroll-seq">Sequence</label>
         <select id="enroll-seq"><option value="">Loading...</option></select>
+        <label for="enroll-segment">Segment</label>
+        <select id="enroll-segment"><option value="">All contacts</option></select>
         <input id="enroll-search" type="search" placeholder="Search name or number" />
         <div class="btn-row">
           <button type="button" id="enroll-select-shown">Select all shown</button>
@@ -89,7 +91,7 @@
     // Versioned address so a stale cached copy cannot be used; bump ?v= whenever
     // sequences.js changes.
     const sumEl = document.getElementById("seqs-summary");
-    import("../js/sequences.js?v=2").catch((err) => {
+    import("../js/sequences.js?v=3").catch((err) => {
       sumEl.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
     });
   </script>

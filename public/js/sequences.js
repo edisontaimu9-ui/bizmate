@@ -2,6 +2,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
+import { fetchSegments, matchesSegment, fillSegmentSelect } from "./segments.js?v=1";
 
 const MAX_RECIPIENTS = 100;
 const MAX_STEPS = 10;
@@ -22,6 +23,8 @@ let editingId = null;
 let editingStop = true;
 const enrollSeq = document.getElementById("enroll-seq");
 const enrollSearch = document.getElementById("enroll-search");
+const enrollSegment = document.getElementById("enroll-segment");
+let segments = [];
 const enrollCount = document.getElementById("enroll-count");
 const enrollList = document.getElementById("enroll-contacts");
 const enrollBtn = document.getElementById("enroll-btn");
@@ -67,6 +70,8 @@ async function loadAll() {
     contacts = [];
     enrollErr.textContent = "Could not load contacts: " + errText(err);
   }
+  segments = await fetchSegments();
+  fillSegmentSelect(enrollSegment, segments, contacts);
   renderPicker();
   await loadSequences();
 }
@@ -276,8 +281,10 @@ function startEdit(q) {
 
 function shownContacts() {
   const q = enrollSearch.value.trim().toLowerCase();
+  const seg = enrollSegment.value ? segments.find((s) => s.id === enrollSegment.value) : null;
   return contacts.filter((c) => {
     if (c.opt_in_status !== "opted_in") return false;
+    if (seg && !matchesSegment(c, seg)) return false;
     if (!q) return true;
     return ((c.name || "") + " " + c.whatsapp_number).toLowerCase().includes(q);
   });
@@ -319,6 +326,7 @@ function renderPicker() {
 }
 
 enrollSearch.addEventListener("input", renderPicker);
+enrollSegment.addEventListener("change", renderPicker);
 document.getElementById("enroll-select-shown").addEventListener("click", () => {
   enrollErr.textContent = "";
   for (const c of shownContacts()) {
