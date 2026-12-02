@@ -86,6 +86,7 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
 - [~] 7b-2 Media header in scheduled sends and drip steps. Columns scheduled_sends.header_media and drip_steps.header_media (jsonb {url, filename}). Schedule and sequence steps accept media templates; the file is re-validated at send time.
 - [~] 7b-3 Link buttons with a variable: one {{1}} at the very end of a URL button. Its value is an extra entry after the body variables in the same variables list (totalVars = body + link variables), so no DB change. Other variable positions stay refused.
 - [x] 7c Analytics (GET /api/templates/analytics, Analytics card on the Templates page; totals, per template, per day, rates from template_sends; stat tiles, per-template funnel bars and a daily bar chart added)
+- [~] 7d Inbound button and list taps: a tapped quick-reply button (message type button) or reply button / list row (type interactive) is turned into its text by lib/inboundText.js and handled like a typed message (saved in the chat, assistant or human handoff, push, Stop/Start keywords). Before this they were dropped. Other types (documents, video, location, stickers, reactions) are still ignored. Worker only, no DB change.
 - [x] Excel import (verified live 2026-12-02): .xlsx (and .xlsm) on the Contacts import card, first visible sheet, own reader public/js/xlsx-reader.js loaded only for Excel files, same mapping screen as CSV. A 9 digit number cell in the phone column gets a leading 0 back. .xls and .xlsb are refused with a message.
 
 ## Live tests still to run
@@ -115,6 +116,8 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
       file, fill {{1}}, Schedule for the test contact 3 minutes ahead, expect file plus text. On Sequences make
       a 1 step sequence with that template and a file, enroll the test contact, expect file plus text, and
       Edit shows the saved link. Also schedule a plain text template to confirm nothing else changed.
+
+- [ ] Inbound button tap (7d): needs an approved template with a quick-reply button (create it in Meta, e.g. utility, body with one button named Yes please). Send it to the test contact, tap the button on the phone. Expect Chats to show a customer message Yes please and the assistant to answer (or, in human mode, a push and the owner forward). A drip with stop on reply stops. A button named Stop or Start changes consent like typing it. Also type a normal text message to confirm nothing else changed. Reply buttons and lists are covered by a mocked code test only (BizMate cannot send them yet).
 
 - [ ] Link button variable (7b-3): needs an approved template with a URL button like https://trybizmate.online/?r={{1}}
       (create it in Meta, add a sample value). On Templates it shows "2 variable(s)" if the body has one. Pick it,
@@ -152,6 +155,7 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
 - [ ] Send fairness (regression only, no SQL): schedule a send to the test contact 3 minutes ahead and enroll the test contact in a 2 step sequence. Both still go out as before (scheduled send sent, drip step 1 then step 2). The round-robin across several businesses is covered by a pglite code test only (needs more than one business with due rows).
 
 ## Known issues and limits
+- Only a tap whose text is exactly Stop / Stop all / Unsubscribe / Opt out (or Start / Subscribe / Opt in) changes consent. A button named Stop promotions does not. Name opt-out buttons Stop, or extend the word list in inboundMessage.js.
 - Meta review pending, submitted 2 Dec: media_promo_test (22:13) and link_promo_test (23:30, Marketing, body "Hello {{1}}, here is the link to our test offer.", URL button https://trybizmate.online/?r={{1}}). Needed for the 7b live tests.
 - Bell Problems: a delivery failure that Meta reports after you tapped Clear for an older send stays hidden (the row keeps its send time). Clearing is per device.
 - public/js/csv.js is unused: contacts.js has its own inline copy of the CSV code.
@@ -181,6 +185,7 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
   page.
 
 ## Change log (newest first)
+- 2026-12-03: inbound button and list taps (7d): new worker/src/lib/inboundText.js, used in whatsappWebhook.js instead of the text-only check. Worker only. Not verified live (needs a template with a quick-reply button).
 - 2026-12-03: connection modes doc: shared mode is interim until the operator's Meta business is verified (2 number cap and 250 conversation limit while unverified). Docs only.
 - 2026-12-03: documented the two ways tenants connect WhatsApp (shared operator account, now capped at 2 numbers, vs own Meta app) and the undocumented ALLOWED_PHONE_NUMBER_IDS var. Docs only.
 - 2026-12-03: upgraded wrangler to ~4.170.0 (worker/package.json), added worker/.node-version (22, wrangler 4 needs Node 22.12+). Wrangler 3 ignored [[ratelimits]], so RL_API (120/min per user), RL_CUSTOMER (8/min per customer number, over it the assistant stays silent and photos or voice notes are dropped) and RL_LLM (30/min per business) were probably never live. Wrangler 4 turns them on. Code fails open if a binding is missing. Bundle size unchanged (217 KiB). The traces setting is now honored; issue_detection still warns, harmless. If the build fails on Node, the live Worker is untouched.

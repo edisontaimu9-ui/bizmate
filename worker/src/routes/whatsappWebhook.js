@@ -7,6 +7,7 @@ import { isOwnerNumber, handleOwnerMessage, forwardToOwner, markOwnerActive } fr
 import { handleInboundMedia } from "../lib/inboundMedia.js";
 import { recordTemplateStatus, markTemplateReply } from "../lib/templateStatus.js";
 import { pushToBusiness } from "../lib/webpush.js";
+import { inboundText } from "../lib/inboundText.js";
 
 // GET /webhooks/whatsapp — Meta's verification handshake, called once when
 // you configure the webhook in Meta's dashboard. Public endpoint, no bearer
@@ -163,9 +164,8 @@ async function handleInboundMessage(env, account, message, contacts) {
     await handleInboundMedia(env, account, message, contacts);
     return;
   }
-  if (message.type !== "text") return;
-
-  const text = message.text?.body?.trim();
+  // Typed text, or the text of a tapped template button / reply button / list row.
+  const text = inboundText(message);
   if (!text) return;
 
   const whatsappNumber = message.from;
