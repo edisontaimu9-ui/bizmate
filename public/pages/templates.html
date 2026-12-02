@@ -33,6 +33,29 @@
     .pick-row input { width: auto; margin-top: 3px; }
     .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
     .res-row { padding: 6px 0; border-bottom: 1px solid rgba(127, 127, 127, 0.25); font-size: 0.88rem; }
+    .an-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; margin: 12px 0; }
+    .an-tile { padding: 10px 8px; border-radius: 10px; border: 1px solid rgba(127, 127, 127, 0.35); background: rgba(127, 127, 127, 0.1); text-align: center; }
+    .an-num { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+    .an-lbl { font-size: 0.8rem; margin-top: 2px; }
+    .an-sub { font-size: 0.72rem; opacity: 0.75; margin-top: 2px; }
+    .an-bad .an-num { color: #d9503c; }
+    .an-stage { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: 0.78rem; }
+    .an-st-l { flex: 0 0 62px; }
+    .an-track { flex: 1; height: 10px; border-radius: 5px; background: rgba(127, 127, 127, 0.22); overflow: hidden; }
+    .an-fill { display: block; height: 100%; border-radius: 5px; }
+    .an-st-v { flex: 0 0 78px; text-align: right; }
+    .f-sent { background: #6c8ebf; }
+    .f-delivered { background: #3a9d8f; }
+    .f-read { background: #0f7a6e; }
+    .f-replied { background: #e0a030; }
+    .f-failed { background: #d9503c; }
+    .an-chart { display: flex; align-items: flex-end; gap: 2px; height: 110px; margin-top: 8px; border-bottom: 1px solid rgba(127, 127, 127, 0.45); }
+    .an-col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; cursor: pointer; }
+    .an-col.sel { background: rgba(127, 127, 127, 0.22); }
+    .an-bar { width: 100%; background: #0f7a6e; border-radius: 2px 2px 0 0; display: flex; flex-direction: column; justify-content: flex-start; }
+    .an-bar-f { display: block; width: 100%; background: #d9503c; border-radius: 2px 2px 0 0; }
+    .an-axis { display: flex; justify-content: space-between; font-size: 0.72rem; opacity: 0.75; margin-top: 4px; }
+    .an-legend { font-size: 0.75rem; opacity: 0.8; margin-top: 6px; }
     .res-accepted { color: #1aa391; }
     .res-failed { color: #d9503c; }
     .res-skipped { opacity: 0.75; }
@@ -113,12 +136,20 @@
           </select>
           <button type="button" id="an-refresh">Refresh</button>
         </div>
-        <div class="page-subtitle" id="an-summary">Loading...</div>
         <div class="error-text" id="an-error"></div>
+        <div class="an-tiles" id="an-tiles"></div>
+        <div class="page-subtitle" id="an-summary">Loading...</div>
         <h3>By template</h3>
         <div id="an-templates"></div>
-        <h3>By day</h3>
-        <div id="an-days"></div>
+        <h3>Sends per day</h3>
+        <div class="an-chart" id="an-chart"></div>
+        <div class="an-axis" id="an-axis"></div>
+        <div class="an-legend">Green: send attempts. Red: failed.</div>
+        <div class="page-subtitle" id="an-day-detail"></div>
+        <details>
+          <summary>Day by day numbers</summary>
+          <div id="an-days"></div>
+        </details>
       </div>
 
       <div class="form-card" id="sends-card">
@@ -157,7 +188,7 @@
     });
   </script>
   <script type="module" src="../js/sends.js?v=1"></script>
-  <script type="module" src="../js/analytics.js?v=1"></script>
+  <script type="module" src="../js/analytics.js?v=2"></script>
   <script type="module" src="../js/schedule.js?v=1"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js"></script>
