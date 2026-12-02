@@ -133,7 +133,7 @@ function render() {
     if (t.editable) {
       const editBtn = document.createElement("button");
       editBtn.type = "button";
-      editBtn.textContent = "Edit";
+      editBtn.textContent = t.status === "REJECTED" ? "Fix and resubmit" : "Edit";
       editBtn.addEventListener("click", () => window.dispatchEvent(new CustomEvent("tpl-edit", { detail: t })));
       card.appendChild(editBtn);
     }

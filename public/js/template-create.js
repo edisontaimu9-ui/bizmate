@@ -82,11 +82,13 @@ window.addEventListener("tpl-edit", (e) => {
     lang.appendChild(o);
   }
   lang.value = t.language;
-  for (const id of LOCKED) $(id).disabled = true;
+  for (const id of LOCKED) $(id).disabled = !(id === "tc-category" && t.status !== "APPROVED");
   setValues(t.edit);
   btn.textContent = "Save changes to Meta";
   cancelBtn.style.display = "";
-  statusEl.textContent = "Saving replaces the whole template at Meta and it is reviewed again. Name, language and category cannot change.";
+  const why = t.rejectedReason ? `Meta rejected it (${t.rejectedReason}). Fix the text, or change the category if that was the reason, then save to resubmit. ` : "";
+  const catNote = t.status === "APPROVED" ? "Name, language and category cannot change." : "Name and language cannot change.";
+  statusEl.textContent = why + "Saving replaces the whole template at Meta and it is reviewed again. " + catNote;
   $("create-card").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 

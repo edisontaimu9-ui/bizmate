@@ -22,11 +22,11 @@ export function totalVarsOf(components) {
 }
 
 // Meta replaces ALL components with the ones sent.
-export async function postEdit(token, templateId, components) {
+export async function postEdit(token, templateId, components, category = null) {
   const res = await fetch(`${GRAPH}/${templateId}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ components }),
+    body: JSON.stringify(category ? { category, components } : { components }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.success === false) {
@@ -52,7 +52,13 @@ export async function editTemplate(request, env) {
   if (!tpl) throw new HttpError("Template not found in your WhatsApp Business Account", 404);
   if (!tpl.editable) throw new HttpError(tpl.editableReason || "This template cannot be edited here", 422);
 
-  const payload = buildTemplatePayload({ ...input, name: tpl.name, category: tpl.category, language: tpl.language });
+  // The category of an APPROVED template cannot be changed (Meta rule). A Rejected
+  // or Paused one can, which is the usual fix after a wrong-category rejection.
+  const wantCategory = String(input.category || tpl.category).toUpperCase();
+  if (wantCategory !== tpl.category && tpl.status === "APPROVED") {
+    throw new HttpError("The category of an approved template cannot be changed", 422);
+  }
+  const payload = buildTemplatePayload({ ...input, name: tpl.name, category: wantCategory, language: tpl.language });
 
   // If the number of variables changes, anything still waiting that fills the
   // old number would break. Refuse while such work exists (matched by name).
@@ -71,6 +77,6 @@ export async function editTemplate(request, env) {
     if (seqs > 0) throw new HttpError(`This changes the number of variables and ${seqs} sequence(s) with people still in them use it. Stop or edit them first.`, 409);
   }
 
-  await postEdit(accessToken, id, payload.components);
+  await postEdit(accessToken, id, payload.components, payload.category !== tpl.category ? payload.category : null);
   return json({ edited: true, name: tpl.name });
 }

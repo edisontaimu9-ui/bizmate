@@ -224,14 +224,14 @@
     // Versioned address so a stale cached copy of templates.js cannot be used;
     // bump ?v= whenever templates.js changes. Errors are shown on the page.
     const countEl = document.getElementById("tpl-count");
-    import("../js/templates.js?v=9").catch((err) => {
+    import("../js/templates.js?v=10").catch((err) => {
       countEl.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
     });
   </script>
   <script type="module" src="../js/sends.js?v=1"></script>
   <script type="module" src="../js/analytics.js?v=2"></script>
   <script type="module" src="../js/schedule.js?v=2"></script>
-  <script type="module" src="../js/template-create.js?v=2"></script>
+  <script type="module" src="../js/template-create.js?v=3"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>
