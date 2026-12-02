@@ -134,6 +134,7 @@ export async function sendToCustomer(env, opts, id) {
       Date.now() - new Date(last.created_at).getTime() < DUP_WINDOW_MS
     ) {
       result.detail = "Same template already sent to this contact in the last 10 minutes";
+      result.reason = "duplicate";
       return result;
     }
 

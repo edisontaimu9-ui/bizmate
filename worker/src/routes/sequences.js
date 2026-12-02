@@ -1,0 +1,166 @@
+import { requireAuth } from "../middleware/requireAuth.js";
+import { requireBusiness } from "../middleware/requireBusiness.js";
+import { query } from "../lib/db.js";
+import { json, HttpError } from "../lib/http.js";
+import { loadVerifiedTemplates } from "./templates.js";
+import { parseVariables } from "./templateSend.js";
+
+const MAX_STEPS = 10;
+const MAX_CONTACTS = 100;
+const MAX_DELAY_MIN = 60 * 24 * 60; // 60 days
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NAME_RE = /^[a-z0-9_]{1,512}$/;
+const LANG_RE = /^[A-Za-z]{2,3}(_[A-Za-z0-9]{2,4})?$/;
+
+// POST /api/sequences
+// { name, stopOnReply, steps: [{ templateName, language, delayMinutes, variables }] }
+export async function createSequence(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid);
+  const body = await request.json().catch(() => ({}));
+
+  const name = String(body.name || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (!name) throw new HttpError("Give the sequence a name", 422);
+  const rawSteps = Array.isArray(body.steps) ? body.steps : [];
+  if (rawSteps.length === 0) throw new HttpError("Add at least one step", 422);
+  if (rawSteps.length > MAX_STEPS) throw new HttpError(`At most ${MAX_STEPS} steps`, 422);
+
+  const { templates } = await loadVerifiedTemplates(env, businessId);
+  const steps = rawSteps.map((s, i) => {
+    const n = i + 1;
+    const templateName = String((s && s.templateName) || "");
+    const language = String((s && s.language) || "");
+    if (!NAME_RE.test(templateName) || !LANG_RE.test(language)) throw new HttpError(`Step ${n}: invalid template`, 422);
+    const delay = Number(s.delayMinutes);
+    if (!Number.isInteger(delay) || delay < 0 || delay > MAX_DELAY_MIN) {
+      throw new HttpError(`Step ${n}: delay must be 0 to 60 days`, 422);
+    }
+    const tpl = templates.find((t) => t.name === templateName && t.language === language);
+    if (!tpl) throw new HttpError(`Step ${n}: template not found`, 404);
+    if (tpl.status !== "APPROVED") throw new HttpError(`Step ${n}: template is ${tpl.status}, not APPROVED`, 422);
+    if (!tpl.sendable) throw new HttpError(`Step ${n}: template cannot be sent from BizMate yet`, 422);
+    let variables;
+    try {
+      variables = parseVariables(s.variables ?? [], tpl.paramCount);
+    } catch (err) {
+      throw new HttpError(`Step ${n}: ${err instanceof Error ? err.message : "invalid variables"}`, 422);
+    }
+    return { position: n, templateName, language, delayMinutes: delay, variables };
+  });
+
+  const seq = await query(
+    env,
+    "INSERT INTO drip_sequences (business_id, name, stop_on_reply) VALUES ($1::text, $2::text, $3::boolean) RETURNING id",
+    [businessId, name, body.stopOnReply === false ? "false" : "true"]
+  );
+  const sequenceId = seq[0] && seq[0].id;
+  if (!sequenceId) throw new Error("Could not create sequence");
+  try {
+    await query(
+      env,
+      "INSERT INTO drip_steps (sequence_id, business_id, position, template_name, language, variables, delay_minutes) " +
+        "SELECT $1::uuid, $2::text, (s->>'position')::int, s->>'templateName', s->>'language', s->'variables', (s->>'delayMinutes')::int " +
+        "FROM jsonb_array_elements($3::jsonb) AS s",
+      [sequenceId, businessId, JSON.stringify(steps)]
+    );
+  } catch (err) {
+    await query(env, "DELETE FROM drip_sequences WHERE id = $1::uuid", [sequenceId]).catch(() => {});
+    throw err;
+  }
+  return json({ id: sequenceId, steps: steps.length });
+}
+
+// GET /api/sequences : last 20 sequences with steps and enrollment counts.
+export async function listSequences(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid);
+  const seqs = await query(
+    env,
+    "SELECT id, name, stop_on_reply FROM drip_sequences WHERE business_id = $1 ORDER BY created_at DESC LIMIT 20",
+    [businessId]
+  );
+  const steps = await query(
+    env,
+    "SELECT sequence_id, position, template_name, delay_minutes FROM drip_steps WHERE business_id = $1 ORDER BY sequence_id, position",
+    [businessId]
+  );
+  const counts = await query(
+    env,
+    "SELECT sequence_id, status, count(*) AS n FROM drip_enrollments WHERE business_id = $1 GROUP BY sequence_id, status",
+    [businessId]
+  );
+  return json({
+    sequences: seqs.map((q) => {
+      const c = {};
+      for (const r of counts) if (r.sequence_id === q.id) c[r.status] = Number(r.n);
+      return {
+        id: q.id,
+        name: q.name,
+        stopOnReply: q.stop_on_reply === true || q.stop_on_reply === "t" || q.stop_on_reply === "true",
+        steps: steps
+          .filter((s) => s.sequence_id === q.id)
+          .map((s) => ({ position: Number(s.position), templateName: s.template_name, delayMinutes: Number(s.delay_minutes) })),
+        counts: c,
+      };
+    }),
+  });
+}
+
+// POST /api/sequences/enroll { sequenceId, contactIds }
+export async function enrollContacts(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid);
+  const body = await request.json().catch(() => ({}));
+  const sequenceId = String(body.sequenceId || "");
+  if (!UUID_RE.test(sequenceId)) throw new HttpError("Invalid sequence id", 422);
+  const ids = Array.isArray(body.contactIds) ? [...new Set(body.contactIds.map(String))] : [];
+  if (ids.length === 0) throw new HttpError("Choose at least one contact", 422);
+  if (ids.length > MAX_CONTACTS) throw new HttpError(`At most ${MAX_CONTACTS} contacts per enrollment`, 422);
+  if (!ids.every((id) => UUID_RE.test(id))) throw new HttpError("Invalid contact id", 422);
+
+  const first = await query(
+    env,
+    "SELECT s.delay_minutes FROM drip_sequences q JOIN drip_steps s ON s.sequence_id = q.id AND s.position = 1 " +
+      "WHERE q.id = $1::uuid AND q.business_id = $2 AND q.active = true",
+    [sequenceId, businessId]
+  );
+  if (!first.length) throw new HttpError("Sequence not found", 404);
+  const delay = Number(first[0].delay_minutes) || 0;
+
+  const ok = await query(
+    env,
+    "SELECT id::text AS id FROM customers WHERE business_id::text = $1 AND opt_in_status = 'opted_in' AND id::text = ANY($2::text[])",
+    [businessId, ids]
+  );
+  const okIds = ok.map((r) => r.id);
+  if (okIds.length === 0) throw new HttpError("None of the chosen contacts are opted in", 422);
+
+  const added = await query(
+    env,
+    "INSERT INTO drip_enrollments (business_id, sequence_id, customer_id, next_run_at) " +
+      "SELECT $1::text, $2::uuid, c, now() + ($3::int * interval '1 minute') FROM unnest($4::text[]) AS c " +
+      "ON CONFLICT (sequence_id, customer_id) DO NOTHING RETURNING id",
+    [businessId, sequenceId, String(delay), okIds]
+  );
+  return json({
+    enrolled: added.length,
+    notOptedIn: ids.length - okIds.length,
+    alreadyEnrolled: okIds.length - added.length,
+  });
+}
+
+// POST /api/sequences/stop { sequenceId } : stops every contact still waiting.
+export async function stopSequence(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid);
+  const body = await request.json().catch(() => ({}));
+  const sequenceId = String(body.sequenceId || "");
+  if (!UUID_RE.test(sequenceId)) throw new HttpError("Invalid sequence id", 422);
+  const rows = await query(
+    env,
+    "UPDATE drip_enrollments SET status = 'stopped', detail = 'Stopped by you', processed_at = now() " +
+      "WHERE business_id = $1 AND sequence_id = $2::uuid AND status = 'active' RETURNING id",
+    [businessId, sequenceId]
+  );
+  return json({ stopped: rows.length });
+}

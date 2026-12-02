@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sequences - BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <style>
+    .tpl-meta { font-size: 0.8rem; opacity: 0.8; margin-top: 4px; }
+    .tpl-reason { margin-top: 8px; font-size: 0.85rem; color: #d9503c; }
+    .var-row { display: grid; gap: 6px; margin: 10px 0; padding: 8px; border: 1px solid rgba(127, 127, 127, 0.35); border-radius: 8px; }
+    .pick-list { max-height: 260px; overflow-y: auto; border: 1px solid rgba(127, 127, 127, 0.35); border-radius: 8px; padding: 6px; margin: 8px 0; }
+    .pick-row { display: flex; gap: 8px; align-items: flex-start; padding: 6px 2px; font-size: 0.9rem; }
+    .pick-row input { width: auto; margin-top: 3px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+    .res-row { padding: 6px 0; border-bottom: 1px solid rgba(127, 127, 127, 0.25); font-size: 0.88rem; }
+    .preview-box { white-space: pre-wrap; padding: 8px; border-radius: 8px; background: rgba(127, 127, 127, 0.15); font-size: 0.9rem; margin: 8px 0; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html">Conversations</a>
+      <a href="contacts.html">Contacts</a>
+      <a href="templates.html">Templates</a>
+      <a href="sequences.html" class="active">Sequences</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="me.html">Me</a>
+      <a href="settings.html">Settings</a>
+    </nav>
+
+    <div class="content">
+      <div class="page-title">Sequences</div>
+      <div class="page-subtitle">A sequence sends approved templates one after another, with a wait between steps. It stops for a contact who replies, opts out, or whose send fails. Meta bills each message.</div>
+
+      <div class="form-card">
+        <h3>New sequence</h3>
+        <label for="seq-name">Name</label>
+        <input id="seq-name" type="text" maxlength="80" placeholder="e.g. Welcome series" />
+        <div id="steps-box"></div>
+        <div class="btn-row"><button type="button" id="add-step">Add step</button></div>
+        <button type="button" id="create-btn">Save sequence</button>
+        <div class="error-text" id="create-error"></div>
+        <div class="page-subtitle" id="create-status"></div>
+      </div>
+
+      <div class="form-card">
+        <h3>Enroll contacts</h3>
+        <p class="simulate-note">Only opted-in contacts can be enrolled. The first step is sent after its wait, counted from now. A contact can be enrolled in a sequence once.</p>
+        <label for="enroll-seq">Sequence</label>
+        <select id="enroll-seq"><option value="">Loading...</option></select>
+        <input id="enroll-search" type="search" placeholder="Search name or number" />
+        <div class="btn-row">
+          <button type="button" id="enroll-select-shown">Select all shown</button>
+          <button type="button" id="enroll-clear">Clear</button>
+        </div>
+        <div class="page-subtitle" id="enroll-count"></div>
+        <div class="pick-list" id="enroll-contacts"></div>
+        <button type="button" id="enroll-btn">Enroll</button>
+        <div class="error-text" id="enroll-error"></div>
+        <div class="page-subtitle" id="enroll-status"></div>
+      </div>
+
+      <div class="form-card">
+        <h3>Your sequences</h3>
+        <div class="btn-row"><button type="button" id="seqs-refresh">Refresh</button></div>
+        <div class="page-subtitle" id="seqs-summary">Loading...</div>
+        <div class="error-text" id="seqs-error"></div>
+        <div id="seqs-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    // Versioned address so a stale cached copy cannot be used; bump ?v= whenever
+    // sequences.js changes.
+    const sumEl = document.getElementById("seqs-summary");
+    import("../js/sequences.js?v=1").catch((err) => {
+      sumEl.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
+    });
+  </script>
+  <script src="../js/nav.js"></script>
+  <script type="module" src="../js/bell.js"></script>
+</body>
+</html>

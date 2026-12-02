@@ -1,0 +1,130 @@
+import { query, updateOne } from "./db.js";
+import { runScheduledSends } from "./scheduler.js";
+import { loadVerifiedTemplates } from "../routes/templates.js";
+import { sendToCustomer, parseVariables } from "../routes/templateSend.js";
+
+// Scheduled sends and drip steps share one budget per tick (Workers cap
+// subrequests), so a busy schedule can delay drips a little.
+const TICK_BUDGET = 5;
+const RETRY_MS = 15 * 60 * 1000;
+
+function msg(err) {
+  return err instanceof Error ? err.message : String(err);
+}
+
+export async function runDueWork(env) {
+  const used = Number(await runScheduledSends(env)) || 0;
+  const left = TICK_BUDGET - used;
+  if (left > 0) {
+    try {
+      await runDripSteps(env, left);
+    } catch (err) {
+      console.error("drip run failed", msg(err));
+    }
+  }
+}
+
+async function runDripSteps(env, limit) {
+  const n = Math.max(1, Math.min(TICK_BUDGET, Math.floor(limit)));
+  let rows;
+  try {
+    // Claim atomically so overlapping ticks never take the same enrollment.
+    rows = await query(
+      env,
+      "UPDATE drip_enrollments SET status = 'sending', processed_at = now() WHERE id IN (" +
+        "SELECT id FROM drip_enrollments WHERE status = 'active' AND next_run_at <= now() " +
+        "ORDER BY next_run_at, id LIMIT " + n + " FOR UPDATE SKIP LOCKED) RETURNING *",
+      []
+    );
+  } catch (err) {
+    console.error("drip claim failed", msg(err));
+    return;
+  }
+  if (!rows.length) return;
+
+  const enrollmentIds = rows.map((r) => r.id);
+  const seqIds = [...new Set(rows.map((r) => r.sequence_id))];
+  const seqs = await query(env, "SELECT id, stop_on_reply, active FROM drip_sequences WHERE id = ANY($1::uuid[])", [seqIds]);
+  const steps = await query(
+    env,
+    "SELECT sequence_id, position, template_name, language, variables, delay_minutes FROM drip_steps WHERE sequence_id = ANY($1::uuid[]) ORDER BY sequence_id, position",
+    [seqIds]
+  );
+  const repliedRows = await query(
+    env,
+    "SELECT e.id FROM drip_enrollments e WHERE e.id = ANY($1::uuid[]) AND EXISTS (" +
+      "SELECT 1 FROM messages m JOIN conversations c ON c.id = m.conversation_id " +
+      "WHERE c.customer_id::text = e.customer_id AND m.sender = 'customer' AND m.created_at > e.enrolled_at)",
+    [enrollmentIds]
+  );
+  const replied = new Set(repliedRows.map((r) => r.id));
+  const seqMap = new Map(seqs.map((q) => [q.id, q]));
+  const cache = new Map();
+
+  for (const row of rows) {
+    const out = await processEnrollment(env, row, seqMap, steps, replied, cache);
+    try {
+      await updateOne(env, "drip_enrollments", { id: row.id }, out);
+    } catch (err) {
+      console.error("drip_enrollments update failed", msg(err));
+    }
+  }
+}
+
+function isTrue(v) {
+  return v === true || v === "t" || v === "true";
+}
+
+async function processEnrollment(env, row, seqMap, steps, replied, cache) {
+  const pos = Number(row.next_position);
+  try {
+    const seq = seqMap.get(row.sequence_id);
+    if (!seq) return { status: "failed", detail: "Sequence no longer exists" };
+    if (isTrue(seq.stop_on_reply) && replied.has(row.id)) return { status: "stopped", detail: "Contact replied" };
+
+    const mine = steps.filter((s) => s.sequence_id === row.sequence_id);
+    const step = mine.find((s) => Number(s.position) === pos);
+    if (!step) return { status: "failed", detail: `Step ${pos} is missing` };
+
+    let info = cache.get(row.business_id);
+    if (!info) {
+      try {
+        info = { ok: await loadVerifiedTemplates(env, row.business_id) };
+      } catch (err) {
+        info = { error: msg(err) };
+      }
+      cache.set(row.business_id, info);
+    }
+    if (info.error) return { status: "failed", detail: ("Could not load templates: " + info.error).slice(0, 300) };
+    const { phoneNumberId, templates, accessToken } = info.ok;
+    const tpl = templates.find((t) => t.name === step.template_name && t.language === step.language);
+    if (!tpl) return { status: "failed", detail: "Template no longer found" };
+    if (tpl.status !== "APPROVED" || !tpl.sendable) return { status: "failed", detail: `Template is ${tpl.status} or not sendable now` };
+
+    const specs = parseVariables(step.variables, tpl.paramCount);
+    const r = await sendToCustomer(
+      env,
+      { businessId: row.business_id, templateName: step.template_name, language: step.language, tpl, specs, accessToken, phoneNumberId },
+      row.customer_id
+    );
+
+    if (r.outcome === "accepted") {
+      const next = mine.find((s) => Number(s.position) === pos + 1);
+      if (!next) return { status: "completed", detail: `Step ${pos} sent (last step)` };
+      return {
+        status: "active",
+        next_position: pos + 1,
+        next_run_at: new Date(Date.now() + (Number(next.delay_minutes) || 0) * 60000).toISOString(),
+        detail: `Step ${pos} sent`,
+      };
+    }
+    if (r.outcome === "failed") return { status: "failed", detail: String(r.detail || "").slice(0, 300) };
+    if (r.reason === "duplicate") {
+      return { status: "active", next_run_at: new Date(Date.now() + RETRY_MS).toISOString(), detail: "Waiting: same template sent very recently" };
+    }
+    return { status: "stopped", detail: String(r.detail || "").slice(0, 300) };
+  } catch (err) {
+    console.error("drip enrollment error", msg(err));
+    return { status: "failed", detail: "Unexpected error" };
+  }
+}

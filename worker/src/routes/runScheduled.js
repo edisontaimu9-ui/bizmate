@@ -1,5 +1,5 @@
 import { json, HttpError } from "../lib/http.js";
-import { runScheduledSends } from "../lib/scheduler.js";
+import { runDueWork } from "../lib/drip.js";
 
 function safeEqual(a, b) {
   if (a.length !== b.length) return false;
@@ -17,6 +17,6 @@ export async function runScheduledHttp(request, env) {
   const header = request.headers.get("Authorization") || "";
   const given = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (!safeEqual(given, expected)) throw new HttpError("Unauthorized", 401);
-  await runScheduledSends(env);
+  await runDueWork(env);
   return json({ ok: true });
 }

@@ -54,9 +54,9 @@ export async function runScheduledSends(env) {
     rows = await query(env, CLAIM_SQL, []);
   } catch (err) {
     console.error("scheduler claim failed", msg(err));
-    return;
+    return 0;
   }
-  if (!rows.length) return;
+  if (!rows.length) return 0;
   const cache = new Map();
   for (const row of rows) {
     const out = await processRow(env, row, cache);
@@ -66,4 +66,5 @@ export async function runScheduledSends(env) {
       console.error("scheduled_sends update failed", msg(err));
     }
   }
+  return rows.length;
 }

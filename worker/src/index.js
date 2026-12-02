@@ -3,7 +3,8 @@ import { listTemplates } from "./routes/templates.js";
 import { sendTemplate } from "./routes/templateSend.js";
 import { listTemplateSends } from "./routes/templateHistory.js";
 import { scheduleTemplate, listScheduled, cancelScheduled } from "./routes/scheduledSends.js";
-import { runScheduledSends } from "./lib/scheduler.js";
+import { runDueWork } from "./lib/drip.js";
+import { createSequence, listSequences, enrollContacts, stopSequence } from "./routes/sequences.js";
 import { runScheduledHttp } from "./routes/runScheduled.js";
 import { updateCustomerConsent } from "./routes/conversations.js";
 import { json, errorResponse, HttpError } from "./lib/http.js";
@@ -59,6 +60,10 @@ const routes = [
   ["POST", "/api/templates/schedule", scheduleTemplate],
   ["GET", "/api/templates/scheduled", listScheduled],
   ["POST", "/api/templates/scheduled/cancel", cancelScheduled],
+  ["POST", "/api/sequences", createSequence],
+  ["GET", "/api/sequences", listSequences],
+  ["POST", "/api/sequences/enroll", enrollContacts],
+  ["POST", "/api/sequences/stop", stopSequence],
   ["POST", "/api/internal/run-scheduled", runScheduledHttp],
   ["GET", "/api/conversations", listConversations],
   ["GET", "/api/conversations/:id", getConversation],
@@ -154,7 +159,7 @@ function allowedOrigin(request, env) {
 
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runScheduledSends(env));
+    ctx.waitUntil(runDueWork(env));
   },
   async fetch(request, env, ctx) {
     const res = await handler.fetch(request, env, ctx);
