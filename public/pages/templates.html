@@ -161,7 +161,7 @@
       </div>
 
       <div class="form-card" id="create-card">
-        <h3>Create a template</h3>
+        <h3 id="tc-title">Create a template</h3>
         <p class="simulate-note">Sent to Meta for review. Text header, body, footer and up to 5 buttons. Image, video and document headers are not created here yet. A deleted or rejected name may stay locked for a while, so pick a new one if Meta refuses it.</p>
         <label for="tc-name">Name (lowercase, numbers, underscores)</label>
         <input id="tc-name" type="text" maxlength="512" placeholder="spring_offer_1" />
@@ -196,6 +196,7 @@
         <input id="tc-phone-text" type="text" maxlength="25" placeholder="Button text" />
         <input id="tc-phone" type="tel" placeholder="+265991234567" />
         <button type="button" id="tc-btn">Send to Meta for review</button>
+        <button type="button" id="tc-cancel" style="display:none">Cancel edit</button>
         <div class="error-text" id="tc-error"></div>
         <div class="page-subtitle" id="tc-status"></div>
       </div>
@@ -223,14 +224,14 @@
     // Versioned address so a stale cached copy of templates.js cannot be used;
     // bump ?v= whenever templates.js changes. Errors are shown on the page.
     const countEl = document.getElementById("tpl-count");
-    import("../js/templates.js?v=8").catch((err) => {
+    import("../js/templates.js?v=9").catch((err) => {
       countEl.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
     });
   </script>
   <script type="module" src="../js/sends.js?v=1"></script>
   <script type="module" src="../js/analytics.js?v=2"></script>
   <script type="module" src="../js/schedule.js?v=2"></script>
-  <script type="module" src="../js/template-create.js?v=1"></script>
+  <script type="module" src="../js/template-create.js?v=2"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>

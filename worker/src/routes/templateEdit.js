@@ -1,0 +1,76 @@
+import { requireAuth } from "../middleware/requireAuth.js";
+import { requireBusiness } from "../middleware/requireBusiness.js";
+import { query } from "../lib/db.js";
+import { HttpError, json } from "../lib/http.js";
+import { loadVerifiedTemplates } from "./templates.js";
+import { buildTemplatePayload } from "./templateCreate.js";
+
+const GRAPH = "https://graph.facebook.com/v21.0";
+const ID_RE = /^\d{5,32}$/;
+
+// Variables a sender must fill: distinct {{n}} in the body, plus one if a link
+// button ends in {{1}}. Same count as totalVars in shapeTemplate.
+export function totalVarsOf(components) {
+  let n = 0;
+  for (const c of components || []) {
+    if (c.type === "BODY") n += new Set(String(c.text || "").match(/\{\{\d+\}\}/g) || []).size;
+    if (c.type === "BUTTONS") {
+      for (const b of c.buttons || []) if (b.type === "URL" && String(b.url || "").endsWith("{{1}}")) n += 1;
+    }
+  }
+  return n;
+}
+
+// Meta replaces ALL components with the ones sent.
+export async function postEdit(token, templateId, components) {
+  const res = await fetch(`${GRAPH}/${templateId}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ components }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) {
+    const e = (data && data.error) || {};
+    const msg = e.error_user_msg || e.message || `request failed (${res.status})`;
+    console.error(`Meta Graph POST template edit failed: ${res.status} ${e.message || ""}`);
+    throw new HttpError(`Meta says: ${msg}`, 502);
+  }
+  return data;
+}
+
+// POST /api/templates/edit   { id, header, body, examples, footer, quickReplies, url, phone }
+// Name, language and category come from the live template, never from the client.
+export async function editTemplate(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid);
+  const input = await request.json().catch(() => ({}));
+  const id = String((input && input.id) ?? "").trim();
+  if (!ID_RE.test(id)) throw new HttpError("Template id looks wrong", 422);
+
+  const { templates, accessToken } = await loadVerifiedTemplates(env, businessId);
+  const tpl = templates.find((t) => t.id === id);
+  if (!tpl) throw new HttpError("Template not found in your WhatsApp Business Account", 404);
+  if (!tpl.editable) throw new HttpError(tpl.editableReason || "This template cannot be edited here", 422);
+
+  const payload = buildTemplatePayload({ ...input, name: tpl.name, category: tpl.category, language: tpl.language });
+
+  // If the number of variables changes, anything still waiting that fills the
+  // old number would break. Refuse while such work exists (matched by name).
+  if (totalVarsOf(payload.components) !== tpl.totalVars) {
+    const rows = await query(
+      env,
+      "SELECT " +
+        "(SELECT count(*) FROM scheduled_sends WHERE business_id = $1 AND template_name = $2 AND status IN ('scheduled', 'sending')) AS sched, " +
+        "(SELECT count(DISTINCT s.sequence_id) FROM drip_steps s JOIN drip_enrollments e ON e.sequence_id = s.sequence_id " +
+        "WHERE s.business_id = $1 AND s.template_name = $2 AND e.status IN ('active', 'sending')) AS seqs",
+      [businessId, tpl.name]
+    );
+    const sched = Number((rows[0] && rows[0].sched) || 0);
+    const seqs = Number((rows[0] && rows[0].seqs) || 0);
+    if (sched > 0) throw new HttpError(`This changes the number of variables and ${sched} scheduled send(s) still use it. Cancel them first.`, 409);
+    if (seqs > 0) throw new HttpError(`This changes the number of variables and ${seqs} sequence(s) with people still in them use it. Stop or edit them first.`, 409);
+  }
+
+  await postEdit(accessToken, id, payload.components);
+  return json({ edited: true, name: tpl.name });
+}

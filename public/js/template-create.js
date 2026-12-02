@@ -10,6 +10,9 @@ const exEl = $("tc-examples");
 const errEl = $("tc-error");
 const statusEl = $("tc-status");
 const btn = $("tc-btn");
+const cancelBtn = $("tc-cancel");
+const LOCKED = ["tc-name", "tc-category", "tc-lang"];
+let editId = null;
 
 // One example box per variable found in the body, keeping what was typed.
 function syncExamples() {
@@ -31,7 +34,66 @@ bodyEl.addEventListener("input", syncExamples);
 
 $("tc-name").addEventListener("blur", () => {
   const el = $("tc-name");
+  if (el.disabled) return;
   el.value = el.value.trim().toLowerCase().replace(/[\s-]+/g, "_");
+});
+
+function setValues(v) {
+  $("tc-header").value = v.header || "";
+  bodyEl.value = v.body || "";
+  $("tc-footer").value = v.footer || "";
+  const q = v.quickReplies || [];
+  ["tc-qr1", "tc-qr2", "tc-qr3"].forEach((id, i) => ($(id).value = q[i] || ""));
+  $("tc-url-text").value = (v.url && v.url.text) || "";
+  $("tc-url").value = (v.url && v.url.url) || "";
+  $("tc-url-ex").value = (v.url && v.url.example) || "";
+  $("tc-phone-text").value = (v.phone && v.phone.text) || "";
+  $("tc-phone").value = (v.phone && v.phone.number) || "";
+  exEl.textContent = "";
+  syncExamples();
+  const ex = v.examples || [];
+  [...exEl.querySelectorAll("input")].forEach((inp, i) => (inp.value = ex[i] || ""));
+}
+
+function endEdit() {
+  editId = null;
+  $("tc-title").textContent = "Create a template";
+  btn.textContent = "Send to Meta for review";
+  cancelBtn.style.display = "none";
+  for (const id of LOCKED) $(id).disabled = false;
+  $("tc-name").value = "";
+  setValues({});
+}
+
+// The Templates page asks for an edit by firing this event with the shaped template.
+window.addEventListener("tpl-edit", (e) => {
+  const t = e.detail;
+  if (!t || !t.editable || !t.edit || !t.id) return;
+  editId = t.id;
+  errEl.textContent = "";
+  $("tc-title").textContent = `Edit ${t.name}`;
+  $("tc-name").value = t.name;
+  $("tc-category").value = t.category;
+  const lang = $("tc-lang");
+  if (![...lang.options].some((o) => o.value === t.language)) {
+    const o = document.createElement("option");
+    o.value = t.language;
+    o.textContent = t.language;
+    lang.appendChild(o);
+  }
+  lang.value = t.language;
+  for (const id of LOCKED) $(id).disabled = true;
+  setValues(t.edit);
+  btn.textContent = "Save changes to Meta";
+  cancelBtn.style.display = "";
+  statusEl.textContent = "Saving replaces the whole template at Meta and it is reviewed again. Name, language and category cannot change.";
+  $("create-card").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+cancelBtn.addEventListener("click", () => {
+  errEl.textContent = "";
+  statusEl.textContent = "";
+  endEdit();
 });
 
 btn.addEventListener("click", async () => {
@@ -52,8 +114,14 @@ btn.addEventListener("click", async () => {
   };
   btn.disabled = true;
   try {
-    const r = await apiFetch("/api/templates/create", { method: "POST", body: payload });
-    statusEl.textContent = `Sent to Meta as ${r.name} (${r.status}, ${r.category}). Approval can take minutes to a day. Refresh the list below to see it.`;
+    if (editId) {
+      const r = await apiFetch("/api/templates/edit", { method: "POST", body: { ...payload, id: editId } });
+      endEdit();
+      statusEl.textContent = `Saved ${r.name}. Meta reviews it again, so refresh the list in a minute to see its status.`;
+    } else {
+      const r = await apiFetch("/api/templates/create", { method: "POST", body: payload });
+      statusEl.textContent = `Sent to Meta as ${r.name} (${r.status}, ${r.category}). Approval can take minutes to a day. Refresh the list below to see it.`;
+    }
     const refresh = $("refresh-btn");
     if (refresh) refresh.click();
   } catch (err) {

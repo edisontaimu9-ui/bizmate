@@ -122,6 +122,7 @@ function render() {
       ${t.footer ? `<div class="tpl-meta">${escapeHtml(t.footer)}</div>` : ""}
       ${buttons ? `<div class="tpl-buttons">${buttons}</div>` : ""}
       ${note}
+      ${!t.editable && ["APPROVED", "REJECTED", "PAUSED"].includes(t.status) && t.editableReason ? `<div class="tpl-meta">Edit in Meta: ${escapeHtml(t.editableReason)}</div>` : ""}
       ${t.rejectedReason ? `<div class="tpl-reason">Rejected: ${escapeHtml(t.rejectedReason)}</div>` : ""}
     `;
     const delBtn = document.createElement("button");
@@ -129,6 +130,13 @@ function render() {
     delBtn.textContent = "Delete";
     delBtn.addEventListener("click", () => deleteTemplate(t, delBtn));
     card.appendChild(delBtn);
+    if (t.editable) {
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.textContent = "Edit";
+      editBtn.addEventListener("click", () => window.dispatchEvent(new CustomEvent("tpl-edit", { detail: t })));
+      card.appendChild(editBtn);
+    }
     listEl.appendChild(card);
   }
 }

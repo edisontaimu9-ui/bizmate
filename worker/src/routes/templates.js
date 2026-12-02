@@ -53,6 +53,45 @@ function placeholders(text) {
 
 const KNOWN_COMPONENTS = new Set(["HEADER", "BODY", "FOOTER", "BUTTONS"]);
 
+// Can this template be rebuilt exactly by the Create form? Meta replaces ALL
+// components on an edit, so anything the form cannot hold must be edited in Meta.
+function editInfoOf(t, comps) {
+  const no = (reason) => ({ editable: false, reason, edit: null });
+  const status = t.status || "";
+  if (!["APPROVED", "REJECTED", "PAUSED"].includes(status)) return no("Only approved, rejected or paused templates can be edited");
+  if (!["MARKETING", "UTILITY"].includes(t.category)) return no("Only marketing and utility templates can be edited here");
+  const header = comps.find((c) => c && c.type === "HEADER");
+  const body = comps.find((c) => c && c.type === "BODY");
+  const footer = comps.find((c) => c && c.type === "FOOTER");
+  const btnComp = comps.find((c) => c && c.type === "BUTTONS");
+  for (const c of comps) if (c && !KNOWN_COMPONENTS.has(c.type)) return no(`Uses a ${c.type} component, edit it in Meta`);
+  if (!body || !body.text) return no("Has no body text, edit it in Meta");
+  if (header && header.format !== "TEXT") return no("Has a media header, edit it in Meta");
+  if (header && /\{\{/.test(header.text || "")) return no("Has a variable in the header, edit it in Meta");
+  if (/\{\{[^}]*\}\}/.test(body.text) && (body.text.match(/\{\{[^}]*\}\}/g) || []).some((p) => !/^\{\{\d+\}\}$/.test(p))) {
+    return no("Uses named variables, edit it in Meta");
+  }
+  const quick = [];
+  let url = null;
+  let phone = null;
+  for (const b of (btnComp && btnComp.buttons) || []) {
+    if (b.type === "QUICK_REPLY") quick.push(b.text || "");
+    else if (b.type === "URL" && !url) {
+      const u = String(b.url || "");
+      if (u.includes("{{") && !/^https?:\/\/[^{}\s]+\{\{1\}\}$/.test(u)) return no("Has a link variable the form cannot hold, edit it in Meta");
+      url = { text: b.text || "", url: u, example: Array.isArray(b.example) && b.example[0] ? String(b.example[0]) : "" };
+    } else if (b.type === "PHONE_NUMBER" && !phone) phone = { text: b.text || "", number: b.phone_number || "" };
+    else return no(`Has a ${b.type} button the form cannot hold, edit it in Meta`);
+  }
+  if (quick.length > 3) return no("Has more than 3 quick reply buttons, edit it in Meta");
+  const ex = body.example && Array.isArray(body.example.body_text) && Array.isArray(body.example.body_text[0]) ? body.example.body_text[0].map(String) : [];
+  return {
+    editable: true,
+    reason: null,
+    edit: { header: header ? header.text || "" : "", body: body.text, footer: footer ? footer.text || "" : "", examples: ex, quickReplies: quick, url, phone },
+  };
+}
+
 export function shapeTemplate(t) {
   const comps = Array.isArray(t.components) ? t.components : [];
   const find = (type) => comps.find((c) => c && c.type === type);
@@ -101,6 +140,7 @@ export function shapeTemplate(t) {
   });
 
   const status = t.status || "UNKNOWN";
+  const editInfo = editInfoOf(t, comps);
   return {
     id: t.id ? String(t.id) : null,
     name: t.name || "",
@@ -120,6 +160,9 @@ export function shapeTemplate(t) {
     paramCount: ph.count,
     buttonVars,
     totalVars: ph.count + buttonVars.length,
+    editable: editInfo.editable,
+    editableReason: editInfo.reason,
+    edit: editInfo.edit,
     sendable: status === "APPROVED" && !unsupported,
     unsupportedReason: unsupported,
     mediaHeader,

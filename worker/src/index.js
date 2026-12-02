@@ -2,6 +2,7 @@ import { listContacts, createContact, updateContact, importContacts } from "./ro
 import { listTemplates } from "./routes/templates.js";
 import { sendTemplate } from "./routes/templateSend.js";
 import { createTemplate } from "./routes/templateCreate.js";
+import { editTemplate } from "./routes/templateEdit.js";
 import { deleteTemplate } from "./routes/templateDelete.js";
 import { listTemplateSends } from "./routes/templateHistory.js";
 import { templateAnalytics } from "./routes/templateAnalytics.js";
@@ -63,6 +64,7 @@ const routes = [
   ["GET", "/api/templates", listTemplates],
   ["POST", "/api/templates/send", sendTemplate],
   ["POST", "/api/templates/create", createTemplate],
+  ["POST", "/api/templates/edit", editTemplate],
   ["POST", "/api/templates/delete", deleteTemplate],
   ["GET", "/api/templates/sends", listTemplateSends],
   ["GET", "/api/templates/analytics", templateAnalytics],
