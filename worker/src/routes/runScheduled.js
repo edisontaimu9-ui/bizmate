@@ -9,8 +9,8 @@ function safeEqual(a, b) {
 }
 
 // POST /api/internal/run-scheduled  (header: Authorization: Bearer <SCHEDULER_TOKEN>)
-// Called every 5 minutes by an external pinger, because the Workers Free plan
-// cron limit is used up. Sends due scheduled template messages (max 5 per call).
+// Called every minute or two by an external pinger, because the Workers Free plan
+// cron limit is used up. Sends due scheduled template messages (up to TICK_BUDGET per call, default 5).
 export async function runScheduledHttp(request, env) {
   const expected = String(env.SCHEDULER_TOKEN || "");
   if (expected.length < 20) throw new HttpError("Scheduler is not configured", 503);

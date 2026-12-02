@@ -5,6 +5,10 @@ compatibility_date = "2024-11-01"
 # Non-secret config (safe to commit)
 [vars]
 FIREBASE_PROJECT_ID = "bizmate-3a18b"
+# Messages per scheduler tick (scheduled sends and sequence steps, all businesses).
+# Keep 5 on the Workers Free plan: 50 subrequests per request, one send uses about 6.
+# On Workers Paid raise it, for example "40" (max 100). New chunks stop after 20 s.
+TICK_BUDGET = "5"
 # Frontend origins allowed to call the API from a browser (comma-separated).
 ALLOWED_ORIGINS = "https://bizmate-544.pages.dev,https://trybizmate.online"
 # Optional — only needed if you're not using Groq's default model/endpoint.

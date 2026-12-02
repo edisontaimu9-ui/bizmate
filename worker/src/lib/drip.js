@@ -1,13 +1,13 @@
 import { query, updateOne } from "./db.js";
 import { noteFailure, pushFailures } from "./webpush.js";
 import { recoverStuck } from "./recover.js";
-import { runScheduledSends } from "./scheduler.js";
+import { runScheduledSends, tickBudget, CHUNK } from "./scheduler.js";
 import { loadVerifiedTemplates } from "../routes/templates.js";
 import { sendToCustomer, parseVariables, storedHeaderMedia } from "../routes/templateSend.js";
 
 // Scheduled sends and drip steps share one budget per tick (Workers cap
 // subrequests), so a busy schedule can delay drips a little.
-const TICK_BUDGET = 5;
+const TICK_SECONDS = 20; // no new chunk starts after this long (the pinger gives up at about 30 s)
 const RETRY_MS = 15 * 60 * 1000;
 
 function msg(err) {
@@ -20,19 +20,26 @@ export async function runDueWork(env) {
   } catch (err) {
     console.error("recover failed", msg(err));
   }
-  const used = Number(await runScheduledSends(env)) || 0;
-  const left = TICK_BUDGET - used;
-  if (left > 0) {
-    try {
-      await runDripSteps(env, left);
-    } catch (err) {
-      console.error("drip run failed", msg(err));
+  const budget = tickBudget(env);
+  const deadline = Date.now() + TICK_SECONDS * 1000;
+  const used = Number(await runScheduledSends(env, budget, deadline)) || 0;
+  const ctx = { cache: new Map(), failed: new Map() };
+  let left = budget - used;
+  try {
+    while (left > 0 && Date.now() < deadline) {
+      const n = Math.min(CHUNK, left);
+      const got = await runDripSteps(env, n, ctx);
+      left -= got;
+      if (got < n) break; // nothing more is due
     }
+  } catch (err) {
+    console.error("drip run failed", msg(err));
   }
+  await pushFailures(env, ctx.failed, "seq", "Sequence", "/pages/sequences.html"); // never throws
 }
 
-async function runDripSteps(env, limit) {
-  const n = Math.max(1, Math.min(TICK_BUDGET, Math.floor(limit)));
+async function runDripSteps(env, limit, ctx) {
+  const n = Math.max(1, Math.min(CHUNK, Math.floor(limit)));
   let rows;
   try {
     // Claim atomically so overlapping ticks never take the same enrollment.
@@ -49,9 +56,9 @@ async function runDripSteps(env, limit) {
     );
   } catch (err) {
     console.error("drip claim failed", msg(err));
-    return;
+    return 0;
   }
-  if (!rows.length) return;
+  if (!rows.length) return 0;
 
   const enrollmentIds = rows.map((r) => r.id);
   const seqIds = [...new Set(rows.map((r) => r.sequence_id))];
@@ -70,8 +77,7 @@ async function runDripSteps(env, limit) {
   );
   const replied = new Set(repliedRows.map((r) => r.id));
   const seqMap = new Map(seqs.map((q) => [q.id, q]));
-  const cache = new Map();
-  const failed = new Map();
+  const { cache, failed } = ctx;
 
   for (const row of rows) {
     const out = await processEnrollment(env, row, seqMap, steps, replied, cache);
@@ -82,7 +88,7 @@ async function runDripSteps(env, limit) {
     }
     if (out.status === "failed") noteFailure(failed, row.business_id, (seqMap.get(row.sequence_id) || {}).name);
   }
-  await pushFailures(env, failed, "seq", "Sequence", "/pages/sequences.html"); // never throws
+  return rows.length;
 }
 
 // What the enrollment becomes once step `pos` went out. Shared with recover.js.

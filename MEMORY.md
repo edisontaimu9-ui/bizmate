@@ -36,7 +36,8 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - Scheduling: no Cloudflare cron (free plan limit). cron-job.org calls
   POST /api/internal/run-scheduled every 5 minutes with a bearer token
   (secret SCHEDULER_TOKEN). It runs runDueWork in worker/src/lib/drip.js:
-  scheduled sends first, then drip steps, max 5 messages per tick in total.
+  scheduled sends first, then drip steps, up to TICK_BUDGET messages per tick in total
+  (var in wrangler.toml, default 5), claimed 5 at a time, no new chunk after 20 s.
 - Owner relay: a customer message is forwarded to the owner only while the
   chat is in human mode (Take over, or the bot hands off). Free-form inside
   the owner's 24h window, approved template customer_message_alert outside.
@@ -119,6 +120,8 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
 
 - [ ] Inbound button tap (7d): needs an approved template with a quick-reply button (create it in Meta, e.g. utility, body with one button named Yes please). Send it to the test contact, tap the button on the phone. Expect Chats to show a customer message Yes please and the assistant to answer (or, in human mode, a push and the owner forward). A drip with stop on reply stops. A button named Stop or Start changes consent like typing it. Also type a normal text message to confirm nothing else changed. Reply buttons and lists are covered by a mocked code test only (BizMate cannot send them yet).
 
+- [ ] Send rate (TICK_BUDGET): set the cron-job.org job to every 1 minute. With 6 or more opted-in test contacts, schedule one approved template to all of them for the same minute (the 10 minute duplicate guard stops repeats to one contact). Expect about 5 sent in the first minute and the rest in the next, none twice, no row left on sending in Recent scheduled. Failure pushes still come once per business per tick.
+
 - [ ] Link button variable (7b-3): needs an approved template with a URL button like https://trybizmate.online/?r={{1}}
       (create it in Meta, add a sample value). On Templates it shows "2 variable(s)" if the body has one. Pick it,
       the last row is the link button value (use Fixed text, e.g. test1), send to the test contact, tap the button
@@ -160,6 +163,7 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
 - Bell Problems: a delivery failure that Meta reports after you tapped Clear for an older send stays hidden (the row keeps its send time). Clearing is per device.
 - public/js/csv.js is unused: contacts.js has its own inline copy of the CSV code.
 - Stuck "sending" rows (older than 15 minutes) are settled every tick by lib/recover.js: nothing sent yet gets requeued (3 claims max), a send that Meta accepted is marked sent, an unknown outcome (pending) is marked failed and NOT resent, so no double messages. Costs one extra DB query per tick.
+- Send speed: Workers Free allows 50 subrequests per request and one send uses about 6, so TICK_BUDGET must stay 5 there. Speed comes from the pinger interval (cron-job.org, every 1 minute = 5 per minute, about 300 an hour). On Workers Paid (10,000 subrequests) set TICK_BUDGET higher in wrangler.toml, for example 40. Meta limits still apply (unverified: 250 business-initiated conversations a day).
 - The per-tick send budget (5) is still shared across tenants, but rows are now claimed round-robin per business (each business's oldest due row first, then the second, and so on). Scheduled sends still use the budget before drip steps, so a long scheduled queue can delay drips (no reserved slot).
 - Seen once: customer chat got the bot fallback "Sorry, I'm having trouble
   right now". Cause not investigated.
@@ -171,6 +175,7 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
 - The Worker has an unused scheduled() handler.
 
 ## Pending, not started
+- Set the cron-job.org pinger to every 1 minute (was 5). Safe: claims cannot overlap. Do this after the send rate patch is deployed.
 - Meta business verification (add business address, currently unverified, 250
   business-initiated conversation limit) Verification also lifts the 2 number cap on shared mode.
 - Renew the domain trybizmate.online (around Nov 2027) and the card on the
@@ -185,6 +190,7 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
   page.
 
 ## Change log (newest first)
+- 2026-12-03: send rate: TICK_BUDGET var (wrangler.toml, default 5 so nothing changes on Free), chunked claims of 5 with a 20 s deadline in scheduler.js and drip.js, one failure push per business per tick kept. Pinger to every 1 minute is the Free-plan speedup. Not verified live.
 - 2026-12-03: consent keywords extended (a tapped Stop promotions button now opts the customer out). Exact match only, Worker only, no DB change. Not verified live.
 - 2026-12-03: inbound button and list taps (7d): new worker/src/lib/inboundText.js, used in whatsappWebhook.js instead of the text-only check. Worker only. Not verified live (needs a template with a quick-reply button).
 - 2026-12-03: connection modes doc: shared mode is interim until the operator's Meta business is verified (2 number cap and 250 conversation limit while unverified). Docs only.
