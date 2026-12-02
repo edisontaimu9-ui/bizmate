@@ -11,8 +11,12 @@ const STALE_MS = 90_000; // an in-flight first attempt gets this long before a r
 
 // Marketing consent keywords. Exact match only (after trimming and removing
 // punctuation) so ordinary chat like "please don't stop" never triggers it.
-const OPT_OUT_WORDS = new Set(["stop", "stop all", "stopall", "unsubscribe", "opt out", "optout"]);
-const OPT_IN_WORDS = new Set(["start", "subscribe", "opt in", "optin"]);
+const OPT_OUT_WORDS = new Set([
+  "stop", "stop all", "stopall", "unsubscribe", "opt out", "optout",
+  // Common opt-out button wordings (Meta suggests "Stop promotions").
+  "stop promotions", "stop promotion", "stop marketing", "stop messages",
+]);
+const OPT_IN_WORDS = new Set(["start", "subscribe", "opt in", "optin", "start promotions"]);
 function parseConsentKeyword(text) {
   const t = String(text || "").toLowerCase().replace(/[^a-z\s]/g, "").replace(/\s+/g, " ").trim();
   if (OPT_OUT_WORDS.has(t)) return "opted_out";

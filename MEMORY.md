@@ -155,7 +155,7 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
 - [ ] Send fairness (regression only, no SQL): schedule a send to the test contact 3 minutes ahead and enroll the test contact in a 2 step sequence. Both still go out as before (scheduled send sent, drip step 1 then step 2). The round-robin across several businesses is covered by a pglite code test only (needs more than one business with due rows).
 
 ## Known issues and limits
-- Only a tap whose text is exactly Stop / Stop all / Unsubscribe / Opt out (or Start / Subscribe / Opt in) changes consent. A button named Stop promotions does not. Name opt-out buttons Stop, or extend the word list in inboundMessage.js.
+- Consent keywords match the WHOLE message or tapped button text exactly (case and punctuation ignored). Out: stop, stop all, stopall, unsubscribe, opt out, optout, stop promotions, stop promotion, stop marketing, stop messages. In: start, subscribe, opt in, optin, start promotions. Any other wording (for example Stop sending me this) is NOT a keyword. List is OPT_OUT_WORDS / OPT_IN_WORDS in inboundMessage.js.
 - Meta review pending, submitted 2 Dec: media_promo_test (22:13) and link_promo_test (23:30, Marketing, body "Hello {{1}}, here is the link to our test offer.", URL button https://trybizmate.online/?r={{1}}). Needed for the 7b live tests.
 - Bell Problems: a delivery failure that Meta reports after you tapped Clear for an older send stays hidden (the row keeps its send time). Clearing is per device.
 - public/js/csv.js is unused: contacts.js has its own inline copy of the CSV code.
@@ -185,6 +185,7 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
   page.
 
 ## Change log (newest first)
+- 2026-12-03: consent keywords extended (a tapped Stop promotions button now opts the customer out). Exact match only, Worker only, no DB change. Not verified live.
 - 2026-12-03: inbound button and list taps (7d): new worker/src/lib/inboundText.js, used in whatsappWebhook.js instead of the text-only check. Worker only. Not verified live (needs a template with a quick-reply button).
 - 2026-12-03: connection modes doc: shared mode is interim until the operator's Meta business is verified (2 number cap and 250 conversation limit while unverified). Docs only.
 - 2026-12-03: documented the two ways tenants connect WhatsApp (shared operator account, now capped at 2 numbers, vs own Meta app) and the undocumented ALLOWED_PHONE_NUMBER_IDS var. Docs only.
