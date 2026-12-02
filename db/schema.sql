@@ -21,6 +21,7 @@ create table businesses (
   phone text not null default '',
   owner_uid text not null references users(id),
   owner_whatsapp_number text,
+  owner_last_message_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

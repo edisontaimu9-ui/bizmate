@@ -3,7 +3,7 @@ import { processInboundMessage } from "../lib/inboundMessage.js";
 import { sendWhatsAppMessage } from "../lib/whatsapp.js";
 import { verifyWhatsAppSignature } from "../lib/whatsappSignature.js";
 import { decryptSecret, secretContext } from "../lib/credentials.js";
-import { isOwnerNumber, handleOwnerMessage, forwardToOwner } from "../lib/ownerRelay.js";
+import { isOwnerNumber, handleOwnerMessage, forwardToOwner, markOwnerActive } from "../lib/ownerRelay.js";
 import { handleInboundMedia } from "../lib/inboundMedia.js";
 import { recordTemplateStatus, markTemplateReply } from "../lib/templateStatus.js";
 
@@ -148,6 +148,7 @@ async function handleInboundMessage(env, account, message, contacts) {
   // customer messages, not customer chats. No-op unless OWNER_WHATSAPP_NUMBER
   // is set.
   if (await isOwnerNumber(env, businessId, message.from)) {
+    await markOwnerActive(env, businessId);
     await handleOwnerMessage(env, account, message);
     return;
   }

@@ -36,18 +36,47 @@ function digits(value) {
   return String(value || "").replace(/\D/g, "");
 }
 
-// Owner number for one business: its own column first, then the global
-// secret. Returns digits only, or "" if none is configured.
-async function getOwnerNumber(env, businessId) {
+// Owner number for one business (its own column first, then the global
+// secret) plus when the owner last messaged the business number. number is
+// digits only, or "" if none is configured.
+async function getOwnerInfo(env, businessId) {
   let own = "";
+  let lastAt = null;
   try {
     const business = await selectOne(env, "businesses", { id: businessId });
     own = digits(business?.owner_whatsapp_number);
+    lastAt = business?.owner_last_message_at || null;
   } catch (err) {
     console.error("Owner relay: owner lookup failed:", err instanceof Error ? err.message : String(err));
-    return ""; // on a lookup error do not guess another owner
+    return { number: "", lastAt: null }; // on a lookup error do not guess another owner
   }
-  return own || digits(env.OWNER_WHATSAPP_NUMBER);
+  return { number: own || digits(env.OWNER_WHATSAPP_NUMBER), lastAt };
+}
+
+async function getOwnerNumber(env, businessId) {
+  return (await getOwnerInfo(env, businessId)).number;
+}
+
+// Meta accepts a free-form message to a number outside its 24 hour window
+// (HTTP 200) and only fails it later (error 131047), so the send call never
+// throws and the template fallback never runs. We track the window ourselves:
+// free-form only if the owner messaged the business number within the last
+// 23 hours, otherwise send the approved template straight away.
+const OWNER_WINDOW_MS = 23 * 60 * 60 * 1000;
+
+export function ownerWindowOpen(lastAt, now = Date.now()) {
+  if (!lastAt) return false;
+  const t = new Date(lastAt).getTime();
+  return Number.isFinite(t) && t <= now + 60 * 1000 && now - t < OWNER_WINDOW_MS;
+}
+
+// Call for every inbound message from the owner's number. Never throws.
+export async function markOwnerActive(env, businessId) {
+  try {
+    await updateOne(env, "businesses", { id: businessId }, { owner_last_message_at: new Date().toISOString() });
+  } catch (err) {
+    console.error("Owner relay: could not record owner activity:", err instanceof Error ? err.message : String(err));
+  }
 }
 
 export async function isOwnerNumber(env, businessId, from) {
@@ -117,7 +146,7 @@ async function hintOwner(env, account, ownerNumber, text) {
 // conversation. Never throws: a failed forward must not break the webhook.
 export async function forwardToOwner(env, account, { conversation, whatsappNumber, customerName, text }) {
   try {
-    const ownerNumber = await getOwnerNumber(env, account.business_id);
+    const { number: ownerNumber, lastAt } = await getOwnerInfo(env, account.business_id);
     if (!ownerNumber) return;
     const name = customerName
       ? String(customerName).replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, MAX_NAME_CHARS)
@@ -125,13 +154,17 @@ export async function forwardToOwner(env, account, { conversation, whatsappNumbe
     const who = name ? `${name} (+${whatsappNumber})` : `+${whatsappNumber}`;
     const body = `${who}:\n${text.slice(0, MAX_FORWARD_TEXT_CHARS)}\n\nSwipe-reply to this message to answer.`;
     let wamid;
-    try {
-      wamid = await sendToOwner(env, account, ownerNumber, body);
-    } catch (err) {
-      console.error(
-        "Owner relay free-form forward failed, trying template:",
-        err instanceof Error ? err.message : String(err)
-      );
+    if (ownerWindowOpen(lastAt)) {
+      try {
+        wamid = await sendToOwner(env, account, ownerNumber, body);
+      } catch (err) {
+        console.error(
+          "Owner relay free-form forward failed, trying template:",
+          err instanceof Error ? err.message : String(err)
+        );
+        wamid = await sendTemplateToOwner(env, account, ownerNumber, who, text);
+      }
+    } else {
       wamid = await sendTemplateToOwner(env, account, ownerNumber, who, text);
     }
     if (wamid) {
@@ -257,8 +290,11 @@ async function relayOwnerReply(env, account, message) {
 // Never throws.
 export async function forwardMediaToOwner(env, account, { conversation, kind, url, caption }) {
   try {
-    const ownerNumber = await getOwnerNumber(env, account.business_id);
+    const { number: ownerNumber, lastAt } = await getOwnerInfo(env, account.business_id);
     if (!ownerNumber) return;
+    // Media cannot use a template. Outside the owner's 24 hour window skip it;
+    // the text alert already tells the owner to open the dashboard.
+    if (!ownerWindowOpen(lastAt)) return;
     const from = String(account.phone_number_id || "").trim();
     const token = await getAccessToken(env, from);
     const media = { link: url };

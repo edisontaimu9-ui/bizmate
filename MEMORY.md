@@ -36,6 +36,9 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   POST /api/internal/run-scheduled every 5 minutes with a bearer token
   (secret SCHEDULER_TOKEN). It runs runDueWork in worker/src/lib/drip.js:
   scheduled sends first, then drip steps, max 5 messages per tick in total.
+- Owner relay: a customer message is forwarded to the owner only while the
+  chat is in human mode (Take over, or the bot hands off). Free-form inside
+  the owner's 24h window, approved template customer_message_alert outside.
 
 ## Build plan A: WhatsApp marketing and campaigns
 - [x] 1 Contacts and opt-in/opt-out
@@ -46,7 +49,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - [x] 6a Scheduling (verified with a 1-contact batch)
 - [x] 6b Drip sequences (verified live)
 - [x] 6c Edit and delete drip sequences (verified live)
-- [~] 6d App-wide button feedback (commit 9e4d90b)
+- [x] 6d App-wide button feedback (verified live)
 - [x] 7a Saved segments by tags and custom fields (verified live)
 - [ ] 7b Media and buttons in templates
 - [ ] 7c Analytics
@@ -61,9 +64,14 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
       multi-contact batch (5 per tick).
 - [x] Edit and delete sequence.
 - [x] Saved segments: create, apply on contacts, templates and sequences pages.
-- [ ] Owner-relay template fallback (only if the owner's phone has not messaged
-      the business number since). If nothing arrives, check Worker logs for
-      "Owner relay free-form forward failed, trying template".
+- [~] Owner-relay template fallback. Bug found 2026-12-02: with the owner's 24h
+      window closed, Meta accepted the free-form forward and failed it later
+      (131047), so the template fallback never ran. Fix: businesses.owner_last_message_at
+      is set on every owner message; forwards use free-form only inside 23h,
+      otherwise the template. Re-test: owner silent over 23h, put a chat in human
+      mode (Take over), message the business number from the test phone, expect
+      the template on the owner's phone, swipe-reply, expect it at the customer.
+      Then message again and expect a normal free-form forward.
 
 ## Known issues and limits
 - A row can stay on "sending" if the Worker dies mid-tick (no retry).
@@ -94,6 +102,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-02: owner relay now tracks the owner's 24h window and sends the template when it is closed.
 - 2026-12-02: post-refactor re-tests (manual send, scheduled Cancel, multi-contact batch) passed.
 - 2026-12-02: marked drip, stop on reply, Stop N waiting, edit/delete sequence and saved segments as verified live.
 - 2026-12-02: added MEMORY.md.
