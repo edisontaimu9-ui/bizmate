@@ -86,6 +86,8 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
 - [~] 7b-1 Media header (image, PDF, video link) on manual template sends.
 - [~] 7b-2 Media header in scheduled sends and drip steps. Columns scheduled_sends.header_media and drip_steps.header_media (jsonb {url, filename}). Schedule and sequence steps accept media templates; the file is re-validated at send time.
 - [~] 7b-3 Link buttons with a variable: one {{1}} at the very end of a URL button. Its value is an extra entry after the body variables in the same variables list (totalVars = body + link variables), so no DB change. Other variable positions stay refused.
+- [~] 8a Create template from the Templates page (POST /api/templates/create, routes/templateCreate.js, public/js/template-create.js). Text header, body with {{n}} variables and examples, footer, up to 3 quick replies, 1 link button (static or {{1}} at the end), 1 call button. Media headers and named variables are not created here. Marketing or Utility only.
+- [ ] 8b Delete template (by name) with confirm.
 - [x] 7c Analytics (GET /api/templates/analytics, Analytics card on the Templates page; totals, per template, per day, rates from template_sends; stat tiles, per-template funnel bars and a daily bar chart added)
 - [~] 7d Inbound button and list taps: a tapped quick-reply button (message type button) or reply button / list row (type interactive) is turned into its text by lib/inboundText.js and handled like a typed message (saved in the chat, assistant or human handoff, push, Stop/Start keywords). Before this they were dropped. Other types (documents, video, location, stickers, reactions) are still ignored. Worker only, no DB change.
 - [x] Excel import (verified live 2026-12-02): .xlsx (and .xlsm) on the Contacts import card, first visible sheet, own reader public/js/xlsx-reader.js loaded only for Excel files, same mapping screen as CSV. A 9 digit number cell in the phone column gets a leading 0 back. .xls and .xlsb are refused with a message.
@@ -155,6 +157,7 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
 - [x] Retry for stuck "sending", verified live 2026-12-03: SQL attempts columns must exist first. Schedule a send to the test contact 3 minutes ahead (Templates, Schedule), note its id from Recent scheduled (or run: python ~/sql.py "SELECT id, status FROM scheduled_sends ORDER BY created_at DESC LIMIT 3"). Before it runs, fake a dead Worker: python ~/sql.py "UPDATE scheduled_sends SET status = 'sending', processed_at = now() - interval '20 minutes' WHERE id = '<id>'". Within 5 minutes the tick requeues it and sends it: expect the message on the phone, status sent, detail starting "Step"/"Accepted". Nothing is sent twice. The other outcomes (sent already accepted, pending, failed, 3 attempts, sequences) are covered by a pglite code test only.
 
 - [~] Wrangler 4 and rate limits: after the deploy, Cloudflare, Workers, bizmate, Settings, Bindings must list RL_API, RL_CUSTOMER and RL_LLM. The build log must show wrangler 4.170.0 and no Node error. Then send 9 messages in a minute from the test customer number: expect the assistant silent after the 8th. Normal use of the app must still work (RL_API is 120 requests a minute per user).
+- [ ] Template create (8a): Templates page, Create a template. Try a bad name (capital letters) and a body starting with {{1}}, expect a clear message, nothing sent to Meta. Then create utility template create_test_1 with body "Hello {{1}}, your order is ready today.", example Ben, one quick reply button "Thanks". Expect "Sent to Meta as create_test_1 (PENDING...)" and it in the list as Pending, then Approved in Meta's review. Then make a marketing one with a link button https://trybizmate.online/?r={{1}} and full sample link https://trybizmate.online/?r=test1 (this is the link_promo_test replacement if that one is rejected).
 - [ ] Send fairness (regression only, no SQL): schedule a send to the test contact 3 minutes ahead and enroll the test contact in a 2 step sequence. Both still go out as before (scheduled send sent, drip step 1 then step 2). The round-robin across several businesses is covered by a pglite code test only (needs more than one business with due rows).
 
 ## Known issues and limits
@@ -175,7 +178,9 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
 - The Worker has an unused scheduled() handler.
 
 ## Pending, not started
-- Set the cron-job.org pinger to every 1 minute (was 5). Safe: claims cannot overlap. Do this after the send rate patch is deployed.
+- Set the cron-job.org pinger to every 1 minute (was 5). Safe: claims cannot overlap. Do this after the send rate patch is deployed. Operator task (dashboard only, not done yet).
+- Check the deploy in Cloudflare (operator task): build log shows wrangler 4.170.0 with no errors; Settings, Bindings lists RL_API, RL_CUSTOMER, RL_LLM; Variables shows TICK_BUDGET = 5.
+- Review whether RL_CUSTOMER (8 per minute per customer number) can cut off a real customer who sends several photos or voice notes in a row. It silently drops them past 8. Consider a higher limit or not dropping media.
 - Meta business verification (add business address, currently unverified, 250
   business-initiated conversation limit) Verification also lifts the 2 number cap on shared mode.
 - Renew the domain trybizmate.online (around Nov 2027) and the card on the
@@ -190,6 +195,8 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
   page.
 
 ## Change log (newest first)
+- 2026-12-03: open tests (rate limits 9 in a minute, send rate with 6+ contacts, media header, link button, inbound tap, Stop promotions) wait on Meta template approval and are for the operator to run. Docs only.
+- 2026-12-03: template create (8a): new routes/templateCreate.js (buildTemplatePayload validates, postTemplate calls Meta), verifyWaba added to routes/templates.js, route /api/templates/create, Create card and public/js/template-create.js on the Templates page. No DB change. Not verified live.
 - 2026-12-03: send rate: TICK_BUDGET var (wrangler.toml, default 5 so nothing changes on Free), chunked claims of 5 with a 20 s deadline in scheduler.js and drip.js, one failure push per business per tick kept. Pinger to every 1 minute is the Free-plan speedup. Not verified live.
 - 2026-12-03: consent keywords extended (a tapped Stop promotions button now opts the customer out). Exact match only, Worker only, no DB change. Not verified live.
 - 2026-12-03: inbound button and list taps (7d): new worker/src/lib/inboundText.js, used in whatsappWebhook.js instead of the text-only check. Worker only. Not verified live (needs a template with a quick-reply button).

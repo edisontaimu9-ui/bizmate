@@ -160,6 +160,46 @@
         <div id="sends-list"></div>
       </div>
 
+      <div class="form-card" id="create-card">
+        <h3>Create a template</h3>
+        <p class="simulate-note">Sent to Meta for review. Text header, body, footer and up to 5 buttons. Image, video and document headers are not created here yet. A deleted or rejected name may stay locked for a while, so pick a new one if Meta refuses it.</p>
+        <label for="tc-name">Name (lowercase, numbers, underscores)</label>
+        <input id="tc-name" type="text" maxlength="512" placeholder="spring_offer_1" />
+        <label for="tc-category">Category</label>
+        <select id="tc-category"><option value="MARKETING">Marketing</option><option value="UTILITY">Utility</option></select>
+        <label for="tc-lang">Language</label>
+        <select id="tc-lang">
+          <option value="en_US">English (US)</option>
+          <option value="en_GB">English (UK)</option>
+          <option value="en">English</option>
+          <option value="sw">Swahili</option>
+          <option value="fr">French</option>
+          <option value="pt_BR">Portuguese (BR)</option>
+          <option value="es">Spanish</option>
+        </select>
+        <label for="tc-header">Header text (optional, no variables)</label>
+        <input id="tc-header" type="text" maxlength="60" />
+        <label for="tc-body">Body (use {{1}}, {{2}} for variables, not at the very start or end)</label>
+        <textarea id="tc-body" rows="5" maxlength="1024" placeholder="Hello {{1}}, here is our offer for this week."></textarea>
+        <div id="tc-examples"></div>
+        <label for="tc-footer">Footer (optional)</label>
+        <input id="tc-footer" type="text" maxlength="60" />
+        <label>Quick reply buttons (optional, up to 3)</label>
+        <input id="tc-qr1" type="text" maxlength="25" placeholder="Yes please" />
+        <input id="tc-qr2" type="text" maxlength="25" placeholder="Button 2" />
+        <input id="tc-qr3" type="text" maxlength="25" placeholder="Button 3" />
+        <label>Link button (optional)</label>
+        <input id="tc-url-text" type="text" maxlength="25" placeholder="Button text" />
+        <input id="tc-url" type="url" placeholder="https://example.com/?r={{1}}  ({{1}} only at the very end)" />
+        <input id="tc-url-ex" type="url" placeholder="Full sample link, only if the link has {{1}}" />
+        <label>Call button (optional)</label>
+        <input id="tc-phone-text" type="text" maxlength="25" placeholder="Button text" />
+        <input id="tc-phone" type="tel" placeholder="+265991234567" />
+        <button type="button" id="tc-btn">Send to Meta for review</button>
+        <div class="error-text" id="tc-error"></div>
+        <div class="page-subtitle" id="tc-status"></div>
+      </div>
+
       <div class="filter-row">
         <input id="search" type="search" placeholder="Search templates" />
         <select id="status-filter">
@@ -190,6 +230,7 @@
   <script type="module" src="../js/sends.js?v=1"></script>
   <script type="module" src="../js/analytics.js?v=2"></script>
   <script type="module" src="../js/schedule.js?v=2"></script>
+  <script type="module" src="../js/template-create.js?v=1"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>

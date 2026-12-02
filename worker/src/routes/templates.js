@@ -157,6 +157,27 @@ export async function loadVerifiedTemplates(env, businessId) {
   return { phoneNumberId, templates, accessToken: token };
 }
 
+// Same checks as loadVerifiedTemplates but without listing templates. Used by
+// create. Returns the token and the WABA id that was proven to own this number.
+export async function verifyWaba(env, businessId) {
+  const account = await selectOne(env, "whatsapp_accounts", { business_id: businessId });
+  const phoneNumberId = String((account && account.phone_number_id) || "").trim();
+  const wabaId = String((account && account.waba_id) || "").trim();
+  if (!ID_RE.test(phoneNumberId)) throw new HttpError("Connect a WhatsApp number first", 422);
+  if (!ID_RE.test(wabaId)) throw new HttpError("No WhatsApp Business Account ID is saved for this business yet", 422);
+  let token;
+  try {
+    token = await getAccessToken(env, phoneNumberId);
+  } catch {
+    throw new HttpError("Your WhatsApp connection has no valid credentials. Reconnect on the WhatsApp page.", 403);
+  }
+  const phones = await graphGetAll(token, `${wabaId}/phone_numbers`, { fields: "id", limit: "100" });
+  if (!phones.some((p) => String(p.id) === phoneNumberId)) {
+    throw new HttpError("The saved WhatsApp Business Account does not contain your connected phone number", 403);
+  }
+  return { phoneNumberId, wabaId, accessToken: token };
+}
+
 // GET /api/templates   (read-only)
 export async function listTemplates(request, env) {
   const { uid } = await requireAuth(request, env);
