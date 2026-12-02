@@ -193,3 +193,27 @@ alter table whatsapp_accounts
 create unique index if not exists whatsapp_accounts_webhook_key_uniq
   on whatsapp_accounts (webhook_key)
   where webhook_key is not null;
+
+-- template_sends: one row per template message attempt (manual, scheduled and
+-- drip sends). Documented from the live database after the fact; the column
+-- names and types were checked live, constraints and defaults below are not.
+-- status: pending, accepted, failed. delivery_status: sent, delivered, read,
+-- failed (set from Meta status webhooks, see worker/src/lib/templateStatus.js).
+create table if not exists template_sends (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null,
+  customer_id uuid,
+  template_name text not null,
+  language text,
+  status text,
+  wamid text,
+  error text,
+  created_at timestamptz not null default now(),
+  delivery_status text,
+  sent_at timestamptz,
+  delivered_at timestamptz,
+  read_at timestamptz,
+  replied_at timestamptz,
+  billable boolean,
+  pricing_category text
+);

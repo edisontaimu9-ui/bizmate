@@ -103,6 +103,24 @@
         <div id="scheduled-list"></div>
       </div>
 
+      <div class="form-card" id="analytics-card">
+        <h3>Analytics</h3>
+        <div class="btn-row">
+          <select id="an-range">
+            <option value="7">Last 7 days</option>
+            <option value="30" selected>Last 30 days</option>
+            <option value="90">Last 90 days</option>
+          </select>
+          <button type="button" id="an-refresh">Refresh</button>
+        </div>
+        <div class="page-subtitle" id="an-summary">Loading...</div>
+        <div class="error-text" id="an-error"></div>
+        <h3>By template</h3>
+        <div id="an-templates"></div>
+        <h3>By day</h3>
+        <div id="an-days"></div>
+      </div>
+
       <div class="form-card" id="sends-card">
         <h3>Recent sends</h3>
         <div class="btn-row"><button type="button" id="sends-refresh">Refresh</button></div>
@@ -139,6 +157,7 @@
     });
   </script>
   <script type="module" src="../js/sends.js?v=1"></script>
+  <script type="module" src="../js/analytics.js?v=1"></script>
   <script type="module" src="../js/schedule.js?v=1"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js"></script>

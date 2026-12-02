@@ -54,7 +54,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - [~] 7b-1 Media header (image, PDF, video link) on manual template sends. Scheduling and sequences still reject media templates.
 - [ ] 7b-2 Media header in scheduled sends and drip steps (needs a DB column)
 - [ ] 7b-3 Link buttons with a variable
-- [ ] 7c Analytics
+- [~] 7c Analytics (GET /api/templates/analytics, Analytics card on the Templates page; totals, per template, per day, rates from template_sends)
 
 ## Live tests still to run
 - [x] Drip: create "Test drip" (2 steps, step 2 wait 15 min, must be over the
@@ -78,6 +78,9 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
       (create it in Meta). On the Templates page pick it, upload a JPEG, PNG or PDF (or
       paste an https link), send to the test contact, expect the file plus text on the phone.
       Also check Schedule on that template shows the "media header" refusal.
+
+- [ ] Analytics (7c): open Templates page, Analytics card shows counts matching Recent sends; 7, 30 and 90 day
+      pickers reload; a template with no sends in range is absent; per-day rows use Malawi time.
 
 ## Known issues and limits
 - A row can stay on "sending" if the Worker dies mid-tick (no retry).
@@ -108,6 +111,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-02: template analytics (7c): GET /api/templates/analytics and Analytics card on the Templates page. template_sends DDL added to db/schema.sql.
 - 2026-12-02: media header support on manual template sends (7b-1).
 - 2026-12-02: owner relay now tracks the owner's 24h window and sends the template when it is closed.
 - 2026-12-02: post-refactor re-tests (manual send, scheduled Cancel, multi-contact batch) passed.
