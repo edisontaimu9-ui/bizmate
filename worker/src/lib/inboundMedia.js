@@ -149,7 +149,10 @@ export async function handleInboundMedia(env, account, message, contacts) {
   const note = media
     ? `Sent ${kind === "image" ? "an image" : "a voice note"}${caption ? `: ${caption}` : ""}. Open the dashboard to view it.`
     : `Sent ${kind === "image" ? "an image" : "a voice note"} that could not be saved (too large or unsupported).`;
-  await pushToBusiness(env, businessId); // never throws
+  await pushToBusiness(env, businessId, {
+    body: `${contactName || whatsappNumber} sent ${kind === "image" ? "a photo" : "a voice note"}.`,
+    conversationId: conversation.id,
+  }); // never throws
   await forwardToOwner(env, account, {
     conversation: { ...conversation, ...convUpdates },
     whatsappNumber,

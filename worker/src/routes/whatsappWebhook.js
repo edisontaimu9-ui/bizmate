@@ -193,7 +193,10 @@ async function handleInboundMessage(env, account, message, contacts) {
   // Human handoff: pass the customer's message on to the owner's WhatsApp.
   // Duplicates come back with no conversation, so they are not forwarded twice.
   if (result.conversation?.status === "human" && !result.duplicate) {
-    await pushToBusiness(env, businessId); // never throws
+    await pushToBusiness(env, businessId, {
+      body: `${contactName || whatsappNumber} is waiting for you.`,
+      conversationId: result.conversation.id,
+    }); // never throws
     await forwardToOwner(env, account, {
       conversation: result.conversation,
       whatsappNumber,

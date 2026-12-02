@@ -64,6 +64,6 @@ export async function testPush(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
   if (!pushConfigured(env)) throw new HttpError("Push is not set up on the server", 400);
-  const r = await pushToBusiness(env, businessId);
+  const r = await pushToBusiness(env, businessId, { body: "Test notification. Push is working." });
   return json({ sent: r.sent, removed: r.removed, failed: r.failed });
 }

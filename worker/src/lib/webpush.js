@@ -73,25 +73,96 @@ export async function vapidHeader(env, endpoint) {
   return `vapid t=${header}.${payload}.${bytesToB64u(sig)}, k=${String(env.VAPID_PUBLIC_KEY).trim()}`;
 }
 
-// Returns the HTTP status of the push service. 201 means accepted,
-// 404 or 410 means the subscription is gone.
-async function sendOne(env, endpoint) {
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      Authorization: await vapidHeader(env, endpoint),
-      TTL: "3600",
-      Urgency: "high",
-      Topic: "waiting",
+function concat(...arrs) {
+  const out = new Uint8Array(arrs.reduce((n, a) => n + a.length, 0));
+  let o = 0;
+  for (const a of arrs) {
+    out.set(a, o);
+    o += a.length;
+  }
+  return out;
+}
+
+async function hkdf(salt, ikm, info, bytes) {
+  const k = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, k, bytes * 8));
+}
+
+// RFC 8291 message encryption (aes128gcm, one record, no padding).
+// p256dh and authSecret are the base64url values from the browser subscription.
+// opts.asKeyPair and opts.salt exist only so tests can use the RFC vector.
+export async function encryptPayload(plain, p256dh, authSecret, opts = {}) {
+  const uaPublic = b64uToBytes(p256dh);
+  const auth = b64uToBytes(authSecret);
+  if (uaPublic.length !== 65 || uaPublic[0] !== 4) throw new Error("bad p256dh");
+  if (auth.length !== 16) throw new Error("bad auth secret");
+  const asPair =
+    opts.asKeyPair || (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]));
+  const asPublic = new Uint8Array(await crypto.subtle.exportKey("raw", asPair.publicKey));
+  const uaKey = await crypto.subtle.importKey("raw", uaPublic, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, asPair.privateKey, 256));
+  const ikm = await hkdf(auth, shared, concat(enc.encode("WebPush: info\0"), uaPublic, asPublic), 32);
+  const salt = opts.salt || crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(salt, ikm, enc.encode("Content-Encoding: aes128gcm\0"), 16);
+  const nonce = await hkdf(salt, ikm, enc.encode("Content-Encoding: nonce\0"), 12);
+  const data = concat(typeof plain === "string" ? enc.encode(plain) : plain, new Uint8Array([2]));
+  if (data.length > 3000) throw new Error("payload too large");
+  const aes = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, aes, data));
+  // header: salt (16), record size 4096 (4 bytes), key id length (1), key id = sender public key (65)
+  return concat(salt, new Uint8Array([0, 0, 0x10, 0]), new Uint8Array([65]), asPublic, cipher);
+}
+
+function clip(s, n) {
+  return String(s ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+}
+
+// opts: { body, conversationId }. Returns null for a plain empty push.
+function buildMessage(opts) {
+  if (!opts) return null;
+  const id = String(opts.conversationId || "").replace(/[^A-Za-z0-9-]/g, "");
+  return {
+    topic: id.replace(/-/g, "").slice(0, 32) || "waiting",
+    data: {
+      title: "BizMate",
+      body: clip(opts.body, 140) || "A customer is waiting for you.",
+      url: id ? `/pages/conversation.html?id=${id}` : "/pages/conversations.html",
+      tag: id ? `chat-${id}` : "waiting",
     },
-  });
+  };
+}
+
+// Returns the HTTP status of the push service. 201 means accepted,
+// 404 or 410 means the subscription is gone. If encryption fails the device
+// still gets an empty push (the service worker then shows the fixed text).
+async function sendOne(env, sub, message) {
+  const headers = {
+    Authorization: await vapidHeader(env, sub.endpoint),
+    TTL: "3600",
+    Urgency: "high",
+    Topic: message ? message.topic : "waiting",
+  };
+  let body;
+  if (message) {
+    try {
+      body = await encryptPayload(JSON.stringify(message.data), sub.p256dh, sub.auth);
+      headers["Content-Encoding"] = "aes128gcm";
+      headers["Content-Type"] = "application/octet-stream";
+    } catch (err) {
+      console.error("push: encryption failed, sending empty push", err instanceof Error ? err.message : String(err));
+      body = undefined;
+    }
+  }
+  const res = await fetch(sub.endpoint, { method: "POST", headers, body });
   return res.status;
 }
 
 // Push to every device of one business. Never throws.
-export async function pushToBusiness(env, businessId) {
+// opts (optional): { body, conversationId } for a push with text.
+export async function pushToBusiness(env, businessId, opts) {
   const out = { configured: pushConfigured(env), sent: 0, removed: 0, failed: 0 };
   if (!out.configured) return out;
+  const message = buildMessage(opts);
   let subs = [];
   try {
     subs = await selectMany(env, "push_subscriptions", { business_id: businessId }, { limit: 20 });
@@ -102,7 +173,7 @@ export async function pushToBusiness(env, businessId) {
   await Promise.all(
     subs.map(async (s) => {
       try {
-        const status = await sendOne(env, s.endpoint);
+        const status = await sendOne(env, s, message);
         if (status === 404 || status === 410) {
           await deleteOne(env, "push_subscriptions", { id: s.id });
           out.removed++;

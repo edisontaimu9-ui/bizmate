@@ -109,7 +109,9 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 
 - [x] Push notifications (v1), verified live 2026-12-03: Settings, Notifications card, Turn on (allow the prompt), Send test, expect "BizMate: A customer is waiting for you." in the phone's notification shelf within seconds. Tap it, expect the Chats page. Then put a test chat in human mode (Take over) and send a customer message, expect the push (and the owner WhatsApp forward as before). Turn off, Send test is gone and no push arrives.
 
-- [ ] Push for photos and voice notes: with notifications on, send a photo (then a voice note) from the test customer number. Expect the push "A customer is waiting for you." plus the WhatsApp forward as before.
+- [x] Push for photos and voice notes, verified live 2026-12-03: with notifications on, send a photo (then a voice note) from the test customer number. Expect the push "A customer is waiting for you." plus the WhatsApp forward as before.
+
+- [ ] Push with the customer name: Settings, Send test shows "Test notification. Push is working." (proves encryption). Then a customer message in a human chat shows "<name> is waiting for you.", a photo shows "<name> sent a photo." and a voice note "<name> sent a voice note.". Tapping opens that chat directly. If a push shows the old fixed text, encryption fell back to an empty push (check Worker logs for "encryption failed").
 
 ## Known issues and limits
 - Meta review pending, submitted 2 Dec: media_promo_test (22:13) and link_promo_test (23:30, Marketing, body "Hello {{1}}, here is the link to our test offer.", URL button https://trybizmate.online/?r={{1}}). Needed for the 7b live tests.
@@ -133,7 +135,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - Renew the domain trybizmate.online (around Nov 2027) and the card on the
   WhatsApp account (expires 4/2027).
 - Automate DB backups to Drive (Termux cron 02:00, ~/backup.log).
-- Real push notifications: v1 deployed (empty push, fixed text), see the live test. Later: encrypted payload with the customer name, failure alerts and scheduled problems.
+- Real push notifications: deployed with an encrypted payload (RFC 8291, customer name, tap opens that chat), see the live tests. Later: failure alerts and scheduled problems.
 - Failure alerts: Worker exceptions that are not stored in the DB are still not covered (see Problems in the bell below). Turn on failure emails in the cron-job.org job so a dead scheduler is noticed.
 - Upgrade wrangler (build log warns 3.114.17 is out of date).
 - Per-business send fairness, sequence-level pause, retry for stuck "sending".
@@ -143,6 +145,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-03: push with the customer name: RFC 8291 encrypted payload in webpush.js (encryptPayload, falls back to an empty push on error), per chat Topic and tag, notification opens conversation.html?id=..., sw.js parses the JSON payload. Test route sends a text push.
 - 2026-12-03: push for inbound photos and voice notes (pushToBusiness in inboundMedia.js before the owner forward).
 - 2026-12-03: notification small icon: public/icons/badge-96.png (white chat bubble on transparent) used as the push badge in sw.js. Push v1 verified live.
 - 2026-12-03: fix: the Settings page never started Firebase (error app/no-app on Turn on, and the bell showed nothing there). push-ui.js now initializes it (push-ui.js ?v=2).

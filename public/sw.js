@@ -1,5 +1,5 @@
 // BizMate service worker. Bump VERSION to force an update.
-const VERSION = "bizmate-20261202-222235";
+const VERSION = "bizmate-20261203-013000";
 const SHELL = ["/offline.html", "/css/style.css", "/css/responsive.css", "/css/landing.css", "/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
@@ -40,16 +40,24 @@ self.addEventListener("fetch", (e) => {
   );
 });
 
-// Web Push: the Worker sends an empty push, so the text is fixed here.
+// Web Push: the Worker sends an encrypted JSON payload { title, body, url, tag }.
+// An empty push (no payload) shows the fixed text.
 self.addEventListener("push", (e) => {
+  let d = {};
+  try {
+    d = e.data ? e.data.json() : {};
+  } catch (err) {
+    d = {};
+  }
+  const url = typeof d.url === "string" && d.url.charAt(0) === "/" ? d.url : "/pages/conversations.html";
   e.waitUntil(
-    self.registration.showNotification("BizMate", {
-      body: "A customer is waiting for you.",
+    self.registration.showNotification(String(d.title || "BizMate"), {
+      body: String(d.body || "A customer is waiting for you."),
       icon: "/icons/icon-192.png",
       badge: "/icons/badge-96.png",
-      tag: "waiting",
+      tag: String(d.tag || "waiting"),
       renotify: true,
-      data: { url: "/pages/conversations.html" },
+      data: { url },
     })
   );
 });
