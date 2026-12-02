@@ -46,12 +46,13 @@
       <div class="page-subtitle">A sequence sends approved templates one after another, with a wait between steps. It stops for a contact who replies, opts out, or whose send fails. Meta bills each message.</div>
 
       <div class="form-card">
-        <h3>New sequence</h3>
+        <h3 id="form-title">New sequence</h3>
         <label for="seq-name">Name</label>
         <input id="seq-name" type="text" maxlength="80" placeholder="e.g. Welcome series" />
         <div id="steps-box"></div>
         <div class="btn-row"><button type="button" id="add-step">Add step</button></div>
         <button type="button" id="create-btn">Save sequence</button>
+        <button type="button" id="cancel-edit" style="display:none">Cancel edit</button>
         <div class="error-text" id="create-error"></div>
         <div class="page-subtitle" id="create-status"></div>
       </div>
@@ -87,7 +88,7 @@
     // Versioned address so a stale cached copy cannot be used; bump ?v= whenever
     // sequences.js changes.
     const sumEl = document.getElementById("seqs-summary");
-    import("../js/sequences.js?v=1").catch((err) => {
+    import("../js/sequences.js?v=2").catch((err) => {
       sumEl.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
     });
   </script>

@@ -80,6 +80,7 @@ async function processEnrollment(env, row, seqMap, steps, replied, cache) {
   try {
     const seq = seqMap.get(row.sequence_id);
     if (!seq) return { status: "failed", detail: "Sequence no longer exists" };
+    if (!isTrue(seq.active)) return { status: "stopped", detail: "Sequence was deleted" };
     if (isTrue(seq.stop_on_reply) && replied.has(row.id)) return { status: "stopped", detail: "Contact replied" };
 
     const mine = steps.filter((s) => s.sequence_id === row.sequence_id);

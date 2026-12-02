@@ -16,6 +16,10 @@ const nameEl = document.getElementById("seq-name");
 const createBtn = document.getElementById("create-btn");
 const createErr = document.getElementById("create-error");
 const createStatus = document.getElementById("create-status");
+const formTitle = document.getElementById("form-title");
+const cancelEditBtn = document.getElementById("cancel-edit");
+let editingId = null;
+let editingStop = true;
 const enrollSeq = document.getElementById("enroll-seq");
 const enrollSearch = document.getElementById("enroll-search");
 const enrollCount = document.getElementById("enroll-count");
@@ -195,11 +199,14 @@ createBtn.addEventListener("click", async () => {
   }
   createBtn.disabled = true;
   try {
-    await apiFetch("/api/sequences", { method: "POST", body: { name, stopOnReply: true, steps } });
-    createStatus.textContent = `Saved "${name}" with ${steps.length} step(s).`;
-    nameEl.value = "";
-    stepsBox.innerHTML = "";
-    addStep();
+    if (editingId) {
+      await apiFetch("/api/sequences/update", { method: "POST", body: { sequenceId: editingId, name, stopOnReply: editingStop, steps } });
+      createStatus.textContent = `Updated "${name}".`;
+    } else {
+      await apiFetch("/api/sequences", { method: "POST", body: { name, stopOnReply: true, steps } });
+      createStatus.textContent = `Saved "${name}" with ${steps.length} step(s).`;
+    }
+    resetForm();
     await loadSequences();
   } catch (err) {
     createErr.textContent = errText(err);
@@ -207,6 +214,63 @@ createBtn.addEventListener("click", async () => {
     createBtn.disabled = false;
   }
 });
+
+function resetForm() {
+  editingId = null;
+  editingStop = true;
+  nameEl.value = "";
+  stepsBox.innerHTML = "";
+  addStep();
+  formTitle.textContent = "New sequence";
+  createBtn.textContent = "Save sequence";
+  cancelEditBtn.style.display = "none";
+}
+
+cancelEditBtn.addEventListener("click", () => {
+  createErr.textContent = "";
+  createStatus.textContent = "";
+  resetForm();
+});
+
+function startEdit(q) {
+  createErr.textContent = "";
+  createStatus.textContent = "";
+  editingId = q.id;
+  editingStop = q.stopOnReply !== false;
+  nameEl.value = q.name;
+  stepsBox.innerHTML = "";
+  const missing = [];
+  for (const s of q.steps) {
+    addStep();
+    const box = stepsBox.lastElementChild;
+    const idx = templates.findIndex((t) => t.name === s.templateName && t.language === s.language);
+    if (idx < 0) {
+      missing.push(s.templateName);
+    } else {
+      box.querySelector(".st-tpl").value = String(idx);
+      rebuildVars(box);
+      const rows = box.querySelectorAll(".st-vars .var-row");
+      (s.variables || []).forEach((v, i) => {
+        const row = rows[i];
+        if (!row || !v) return;
+        const mode = row.querySelector(".var-mode");
+        mode.value = v.mode;
+        mode.dispatchEvent(new Event("change"));
+        row.querySelector(".var-value").value = v.value || "";
+        row.querySelector(".var-fallback").value = v.fallback || "";
+      });
+    }
+    const m = Number(s.delayMinutes) || 0;
+    const unit = m > 0 && m % 1440 === 0 ? 1440 : m > 0 && m % 60 === 0 ? 60 : 1;
+    box.querySelector(".st-delay").value = String(m / unit);
+    box.querySelector(".st-unit").value = String(unit);
+  }
+  formTitle.textContent = "Edit sequence";
+  createBtn.textContent = "Save changes";
+  cancelEditBtn.style.display = "";
+  if (missing.length) createErr.textContent = `Template not found, choose another for: ${missing.join(", ")}`;
+  formTitle.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 // ---------- Enroll ----------
 
@@ -334,6 +398,19 @@ async function loadSequences() {
         b.addEventListener("click", () => stopSeq(q));
         div.appendChild(b);
       }
+      const row = document.createElement("div");
+      row.className = "btn-row";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.textContent = "Edit";
+      edit.addEventListener("click", () => startEdit(q));
+      const del = document.createElement("button");
+      del.type = "button";
+      del.textContent = "Delete";
+      del.addEventListener("click", () => deleteSeq(q));
+      row.appendChild(edit);
+      row.appendChild(del);
+      div.appendChild(row);
       seqsList.appendChild(div);
     }
   } catch (err) {
@@ -349,6 +426,20 @@ async function stopSeq(q) {
   seqsErr.textContent = "";
   try {
     await apiFetch("/api/sequences/stop", { method: "POST", body: { sequenceId: q.id } });
+  } catch (err) {
+    seqsErr.textContent = errText(err);
+  }
+  loadSequences();
+}
+
+async function deleteSeq(q) {
+  const waiting = (q.counts && q.counts.active) || 0;
+  const extra = waiting ? `\n\n${waiting} waiting contact(s) will be stopped.` : "";
+  if (!window.confirm(`Delete "${q.name}"?${extra}\n\nThis cannot be undone.`)) return;
+  seqsErr.textContent = "";
+  try {
+    await apiFetch("/api/sequences/delete", { method: "POST", body: { sequenceId: q.id } });
+    if (editingId === q.id) resetForm();
   } catch (err) {
     seqsErr.textContent = errText(err);
   }

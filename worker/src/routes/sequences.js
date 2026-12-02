@@ -12,21 +12,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const NAME_RE = /^[a-z0-9_]{1,512}$/;
 const LANG_RE = /^[A-Za-z]{2,3}(_[A-Za-z0-9]{2,4})?$/;
 
-// POST /api/sequences
-// { name, stopOnReply, steps: [{ templateName, language, delayMinutes, variables }] }
-export async function createSequence(request, env) {
-  const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
-  const body = await request.json().catch(() => ({}));
-
-  const name = String(body.name || "").replace(/\s+/g, " ").trim().slice(0, 80);
-  if (!name) throw new HttpError("Give the sequence a name", 422);
-  const rawSteps = Array.isArray(body.steps) ? body.steps : [];
-  if (rawSteps.length === 0) throw new HttpError("Add at least one step", 422);
-  if (rawSteps.length > MAX_STEPS) throw new HttpError(`At most ${MAX_STEPS} steps`, 422);
-
+async function validateSteps(env, businessId, rawSteps) {
   const { templates } = await loadVerifiedTemplates(env, businessId);
-  const steps = rawSteps.map((s, i) => {
+  return rawSteps.map((s, i) => {
     const n = i + 1;
     const templateName = String((s && s.templateName) || "");
     const language = String((s && s.language) || "");
@@ -47,6 +35,32 @@ export async function createSequence(request, env) {
     }
     return { position: n, templateName, language, delayMinutes: delay, variables };
   });
+}
+
+async function insertSteps(env, businessId, sequenceId, steps) {
+  await query(
+    env,
+    "INSERT INTO drip_steps (sequence_id, business_id, position, template_name, language, variables, delay_minutes) " +
+      "SELECT $1::uuid, $2::text, (s->>'position')::int, s->>'templateName', s->>'language', s->'variables', (s->>'delayMinutes')::int " +
+      "FROM jsonb_array_elements($3::jsonb) AS s",
+    [sequenceId, businessId, JSON.stringify(steps)]
+  );
+}
+
+// POST /api/sequences
+// { name, stopOnReply, steps: [{ templateName, language, delayMinutes, variables }] }
+export async function createSequence(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid);
+  const body = await request.json().catch(() => ({}));
+
+  const name = String(body.name || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (!name) throw new HttpError("Give the sequence a name", 422);
+  const rawSteps = Array.isArray(body.steps) ? body.steps : [];
+  if (rawSteps.length === 0) throw new HttpError("Add at least one step", 422);
+  if (rawSteps.length > MAX_STEPS) throw new HttpError(`At most ${MAX_STEPS} steps`, 422);
+
+  const steps = await validateSteps(env, businessId, rawSteps);
 
   const seq = await query(
     env,
@@ -70,18 +84,29 @@ export async function createSequence(request, env) {
   return json({ id: sequenceId, steps: steps.length });
 }
 
+function parseStoredVariables(v) {
+  if (typeof v === "string") {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      return [];
+    }
+  }
+  return Array.isArray(v) ? v : [];
+}
+
 // GET /api/sequences : last 20 sequences with steps and enrollment counts.
 export async function listSequences(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
   const seqs = await query(
     env,
-    "SELECT id, name, stop_on_reply FROM drip_sequences WHERE business_id = $1 ORDER BY created_at DESC LIMIT 20",
+    "SELECT id, name, stop_on_reply FROM drip_sequences WHERE business_id = $1 AND active = true ORDER BY created_at DESC LIMIT 20",
     [businessId]
   );
   const steps = await query(
     env,
-    "SELECT sequence_id, position, template_name, delay_minutes FROM drip_steps WHERE business_id = $1 ORDER BY sequence_id, position",
+    "SELECT sequence_id, position, template_name, language, variables, delay_minutes FROM drip_steps WHERE business_id = $1 ORDER BY sequence_id, position",
     [businessId]
   );
   const counts = await query(
@@ -99,7 +124,13 @@ export async function listSequences(request, env) {
         stopOnReply: q.stop_on_reply === true || q.stop_on_reply === "t" || q.stop_on_reply === "true",
         steps: steps
           .filter((s) => s.sequence_id === q.id)
-          .map((s) => ({ position: Number(s.position), templateName: s.template_name, delayMinutes: Number(s.delay_minutes) })),
+          .map((s) => ({
+            position: Number(s.position),
+            templateName: s.template_name,
+            language: s.language,
+            variables: parseStoredVariables(s.variables),
+            delayMinutes: Number(s.delay_minutes),
+          })),
         counts: c,
       };
     }),
@@ -163,4 +194,72 @@ export async function stopSequence(request, env) {
     [businessId, sequenceId]
   );
   return json({ stopped: rows.length });
+}
+
+// POST /api/sequences/update { sequenceId, name, stopOnReply, steps }
+// Replaces name, stop-on-reply and all steps. Refused while any contact is
+// still waiting (active or sending), so running enrollments never point at
+// steps that changed underneath them.
+export async function updateSequence(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid);
+  const body = await request.json().catch(() => ({}));
+  const sequenceId = String(body.sequenceId || "");
+  if (!UUID_RE.test(sequenceId)) throw new HttpError("Invalid sequence id", 422);
+  const name = String(body.name || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (!name) throw new HttpError("Give the sequence a name", 422);
+  const rawSteps = Array.isArray(body.steps) ? body.steps : [];
+  if (rawSteps.length === 0) throw new HttpError("Add at least one step", 422);
+  if (rawSteps.length > MAX_STEPS) throw new HttpError(`At most ${MAX_STEPS} steps`, 422);
+
+  const found = await query(
+    env,
+    "SELECT id FROM drip_sequences WHERE id = $1::uuid AND business_id = $2 AND active = true",
+    [sequenceId, businessId]
+  );
+  if (!found.length) throw new HttpError("Sequence not found", 404);
+  const busy = await query(
+    env,
+    "SELECT count(*) AS n FROM drip_enrollments WHERE sequence_id = $1::uuid AND business_id = $2 AND status IN ('active', 'sending')",
+    [sequenceId, businessId]
+  );
+  if (Number(busy[0] && busy[0].n) > 0) {
+    throw new HttpError("Contacts are still waiting in this sequence. Stop them first, then edit.", 409);
+  }
+
+  // Validate everything before changing anything.
+  const steps = await validateSteps(env, businessId, rawSteps);
+
+  await query(
+    env,
+    "UPDATE drip_sequences SET name = $1::text, stop_on_reply = $2::boolean WHERE id = $3::uuid AND business_id = $4",
+    [name, body.stopOnReply === false ? "false" : "true", sequenceId, businessId]
+  );
+  await query(env, "DELETE FROM drip_steps WHERE sequence_id = $1::uuid AND business_id = $2", [sequenceId, businessId]);
+  await insertSteps(env, businessId, sequenceId, steps);
+  return json({ id: sequenceId, steps: steps.length });
+}
+
+// POST /api/sequences/delete { sequenceId }
+// Soft delete: the sequence disappears from the list and can no longer be
+// used, waiting contacts are stopped, and history rows are kept.
+export async function deleteSequence(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid);
+  const body = await request.json().catch(() => ({}));
+  const sequenceId = String(body.sequenceId || "");
+  if (!UUID_RE.test(sequenceId)) throw new HttpError("Invalid sequence id", 422);
+  const gone = await query(
+    env,
+    "UPDATE drip_sequences SET active = false WHERE id = $1::uuid AND business_id = $2 AND active = true RETURNING id",
+    [sequenceId, businessId]
+  );
+  if (!gone.length) throw new HttpError("Sequence not found", 404);
+  const stopped = await query(
+    env,
+    "UPDATE drip_enrollments SET status = 'stopped', detail = 'Sequence deleted', processed_at = now() " +
+      "WHERE business_id = $1 AND sequence_id = $2::uuid AND status = 'active' RETURNING id",
+    [businessId, sequenceId]
+  );
+  return json({ deleted: true, stopped: stopped.length });
 }
