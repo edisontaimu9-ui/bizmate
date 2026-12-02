@@ -81,11 +81,24 @@ export function shapeTemplate(t) {
   if (!body || !bodyText) flag("has no body text");
   if (ph.named) flag("uses named variables");
   if (!ph.contiguous) flag("has variables that are not numbered 1, 2, 3...");
-  for (const b of (buttons && buttons.buttons) || []) {
-    if (b.type === "QUICK_REPLY" || b.type === "PHONE_NUMBER") continue;
-    if (b.type === "URL" && !String(b.url || "").includes("{{")) continue;
-    flag(b.type === "URL" ? "has a link button with a variable" : `has a ${b.type} button`);
-  }
+  // Link buttons may carry one variable, at the very end of the link
+  // (https://shop.example.com/p/{{1}}). Its value is sent after the body
+  // variables, see buttonVars and totalVars below.
+  const buttonVars = [];
+  ((buttons && buttons.buttons) || []).forEach((b, index) => {
+    if (b.type === "QUICK_REPLY" || b.type === "PHONE_NUMBER") return;
+    if (b.type === "URL") {
+      const url = String(b.url || "");
+      if (!url.includes("{{")) return;
+      if (/^https?:\/\/[^{}\s]+\{\{1\}\}$/.test(url)) {
+        buttonVars.push({ index, text: b.text || "", url });
+        return;
+      }
+      flag("has a link button variable that is not a single {{1}} at the end of the link");
+      return;
+    }
+    flag(`has a ${b.type} button`);
+  });
 
   const status = t.status || "UNKNOWN";
   return {
@@ -104,6 +117,8 @@ export function shapeTemplate(t) {
     })),
     rejectedReason: t.rejected_reason && t.rejected_reason !== "NONE" ? t.rejected_reason : null,
     paramCount: ph.count,
+    buttonVars,
+    totalVars: ph.count + buttonVars.length,
     sendable: status === "APPROVED" && !unsupported,
     unsupportedReason: unsupported,
     mediaHeader,

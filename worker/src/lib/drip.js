@@ -102,7 +102,7 @@ async function processEnrollment(env, row, seqMap, steps, replied, cache) {
     if (!tpl) return { status: "failed", detail: "Template no longer found" };
     if (tpl.status !== "APPROVED" || !tpl.manualSendable) return { status: "failed", detail: `Template is ${tpl.status} or not sendable now` };
 
-    const specs = parseVariables(step.variables, tpl.paramCount);
+    const specs = parseVariables(step.variables, tpl.totalVars);
     let headerMedia = null;
     try {
       headerMedia = storedHeaderMedia(step.header_media, tpl);

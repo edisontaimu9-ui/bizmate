@@ -108,6 +108,11 @@ export function storedHeaderMedia(raw, tpl) {
   return parseHeaderMedia(v && typeof v === "object" ? v : null, tpl);
 }
 
+// A link button variable is appended to the end of the link, so it must be URL safe.
+function urlSuffix(v) {
+  return String(v).split("/").map(encodeURIComponent).join("/").slice(0, 500);
+}
+
 // The "template" object Meta expects, with an optional media header.
 export function buildTemplate(tpl, params, headerMedia) {
   const template = { name: tpl.name, language: { code: tpl.language } };
@@ -118,9 +123,16 @@ export function buildTemplate(tpl, params, headerMedia) {
     if (kind === "document" && headerMedia.filename) file.filename = headerMedia.filename;
     components.push({ type: "header", parameters: [{ type: kind, [kind]: file }] });
   }
-  if (params.length) {
-    components.push({ type: "body", parameters: params.map((text) => ({ type: "text", text })) });
+  const bodyParams = params.slice(0, tpl.paramCount);
+  if (bodyParams.length) {
+    components.push({ type: "body", parameters: bodyParams.map((text) => ({ type: "text", text })) });
   }
+  // Link button variables follow the body variables in the same list.
+  (tpl.buttonVars || []).forEach((b, k) => {
+    const v = params[tpl.paramCount + k];
+    if (v === undefined) return;
+    components.push({ type: "button", sub_type: "url", index: String(b.index), parameters: [{ type: "text", text: urlSuffix(v) }] });
+  });
   if (components.length) template.components = components;
   return template;
 }
@@ -171,7 +183,7 @@ export async function sendToCustomer(env, opts, id) {
     const params = specs.map((s) => resolveParam(s, customer));
     const missing = params.findIndex((p) => !p);
     if (missing !== -1) {
-      result.detail = `No value for {{${missing + 1}}} and no fallback`;
+      result.detail = missing < tpl.paramCount ? `No value for {{${missing + 1}}} and no fallback` : "No value for the link button variable and no fallback";
       return result;
     }
 
@@ -259,7 +271,7 @@ export async function sendTemplate(request, env) {
   if (tpl.status !== "APPROVED") throw new HttpError(`Template is ${tpl.status}, not APPROVED`, 422);
   if (!tpl.manualSendable) throw new HttpError(`This template cannot be sent from BizMate yet: it ${tpl.manualUnsupportedReason}`, 422);
 
-  const specs = parseVariables(body.variables ?? [], tpl.paramCount);
+  const specs = parseVariables(body.variables ?? [], tpl.totalVars);
   const headerMedia = parseHeaderMedia(body.headerMedia, tpl);
 
   const opts = { businessId, templateName, language, tpl, specs, accessToken, phoneNumberId, headerMedia };

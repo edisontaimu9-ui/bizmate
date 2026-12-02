@@ -116,7 +116,7 @@ function render() {
         <div class="tpl-name">${escapeHtml(t.name)}</div>
         <span class="chip st-${escapeHtml(t.status)}">${escapeHtml(t.status)}</span>
       </div>
-      <div class="tpl-meta">${escapeHtml(t.category)} | ${escapeHtml(t.language)} | ${t.paramCount} variable(s)</div>
+      <div class="tpl-meta">${escapeHtml(t.category)} | ${escapeHtml(t.language)} | ${t.totalVars} variable(s)</div>
       ${t.header ? `<div class="tpl-body"><strong>${escapeHtml(t.header)}</strong></div>` : ""}
       <div class="tpl-body">${escapeHtml(t.body)}</div>
       ${t.footer ? `<div class="tpl-meta">${escapeHtml(t.footer)}</div>` : ""}
@@ -203,12 +203,12 @@ function onTemplateChange() {
       });
     }
   }
-  for (let i = 1; i <= t.paramCount; i++) {
+  for (let i = 1; i <= t.totalVars; i++) {
     const row = document.createElement("div");
     row.className = "var-row";
     row.dataset.i = String(i);
     row.innerHTML = `
-      <strong>{{${i}}}</strong>
+      <strong>${escapeHtml(varLabel(t, i))}</strong>
       <select class="var-mode">
         <option value="name">Contact name</option>
         <option value="field">Custom field</option>
@@ -233,6 +233,12 @@ function onTemplateChange() {
     sync();
   }
   updatePreview();
+}
+
+function varLabel(t, i) {
+  if (i <= t.paramCount) return `{{${i}}}`;
+  const b = (t.buttonVars || [])[i - t.paramCount - 1];
+  return b ? `Link button "${b.text}" (end of ${b.url.replace("{{1}}", "")})` : `{{${i}}}`;
 }
 
 function readVars() {

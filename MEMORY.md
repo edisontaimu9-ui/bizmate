@@ -53,7 +53,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - [x] 7a Saved segments by tags and custom fields (verified live)
 - [~] 7b-1 Media header (image, PDF, video link) on manual template sends.
 - [~] 7b-2 Media header in scheduled sends and drip steps. Columns scheduled_sends.header_media and drip_steps.header_media (jsonb {url, filename}). Schedule and sequence steps accept media templates; the file is re-validated at send time.
-- [ ] 7b-3 Link buttons with a variable
+- [~] 7b-3 Link buttons with a variable: one {{1}} at the very end of a URL button. Its value is an extra entry after the body variables in the same variables list (totalVars = body + link variables), so no DB change. Other variable positions stay refused.
 - [x] 7c Analytics (GET /api/templates/analytics, Analytics card on the Templates page; totals, per template, per day, rates from template_sends; stat tiles, per-template funnel bars and a daily bar chart added)
 - [x] Excel import (verified live 2026-12-02): .xlsx (and .xlsm) on the Contacts import card, first visible sheet, own reader public/js/xlsx-reader.js loaded only for Excel files, same mapping screen as CSV. A 9 digit number cell in the phone column gets a leading 0 back. .xls and .xlsb are refused with a message.
 
@@ -84,6 +84,11 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
       file, fill {{1}}, Schedule for the test contact 3 minutes ahead, expect file plus text. On Sequences make
       a 1 step sequence with that template and a file, enroll the test contact, expect file plus text, and
       Edit shows the saved link. Also schedule a plain text template to confirm nothing else changed.
+
+- [ ] Link button variable (7b-3): needs an approved template with a URL button like https://trybizmate.online/?r={{1}}
+      (create it in Meta, add a sample value). On Templates it shows "2 variable(s)" if the body has one. Pick it,
+      the last row is the link button value (use Fixed text, e.g. test1), send to the test contact, tap the button
+      on the phone and check the opened link ends with test1. Then try Schedule and a sequence step the same way.
 
 - [x] Analytics (7c): open Templates page, Analytics card shows counts matching Recent sends; 7, 30 and 90 day
       pickers reload; a template with no sends in range is absent; per-day rows use Malawi time.
@@ -126,6 +131,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-02: link button variable support (7b-3): worker shape adds buttonVars and totalVars, send adds the button component, forms show one extra row per link variable (templates.js ?v=7, sequences.js ?v=5).
 - 2026-12-02: media header in scheduled sends and drip steps (7b-2). SQL run first: ALTER TABLE scheduled_sends ADD COLUMN IF NOT EXISTS header_media jsonb; ALTER TABLE drip_steps ADD COLUMN IF NOT EXISTS header_media jsonb; (templates.js ?v=6, schedule.js ?v=2, sequences.js ?v=4).
 - 2026-12-02: Excel import verified live (one contact for the 3 number formats, .xls refusal, CSV ok).
 - 2026-12-02: Excel (.xlsx) import on the Contacts page (xlsx-reader.js, contacts.js ?v=3).

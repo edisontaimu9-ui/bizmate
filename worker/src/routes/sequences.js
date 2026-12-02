@@ -29,7 +29,7 @@ async function validateSteps(env, businessId, rawSteps) {
     if (!tpl.manualSendable) throw new HttpError(`Step ${n}: template cannot be sent from BizMate yet`, 422);
     let variables;
     try {
-      variables = parseVariables(s.variables ?? [], tpl.paramCount);
+      variables = parseVariables(s.variables ?? [], tpl.totalVars);
     } catch (err) {
       throw new HttpError(`Step ${n}: ${err instanceof Error ? err.message : "invalid variables"}`, 422);
     }

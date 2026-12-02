@@ -42,7 +42,7 @@ export async function scheduleTemplate(request, env) {
   if (!tpl) throw new HttpError("Template not found in your WhatsApp Business Account", 404);
   if (tpl.status !== "APPROVED") throw new HttpError(`Template is ${tpl.status}, not APPROVED`, 422);
   if (!tpl.manualSendable) throw new HttpError(`This template cannot be sent from BizMate yet: it ${tpl.manualUnsupportedReason}`, 422);
-  const specs = parseVariables(body.variables ?? [], tpl.paramCount);
+  const specs = parseVariables(body.variables ?? [], tpl.totalVars);
   const headerMedia = parseHeaderMedia(body.headerMedia, tpl);
 
   const ok = await query(

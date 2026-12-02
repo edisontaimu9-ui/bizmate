@@ -95,6 +95,12 @@ function fillTemplateSelect(box) {
   rebuildVars(box);
 }
 
+function varLabel(t, i) {
+  if (i <= t.paramCount) return `{{${i}}}`;
+  const b = (t.buttonVars || [])[i - t.paramCount - 1];
+  return b ? `Link button "${b.text}" (end of ${b.url.replace("{{1}}", "")})` : `{{${i}}}`;
+}
+
 function rebuildVars(box) {
   const t = templates[Number(box.querySelector(".st-tpl").value)];
   const vars = box.querySelector(".st-vars");
@@ -135,11 +141,11 @@ function rebuildVars(box) {
       });
     }
   }
-  for (let i = 1; i <= t.paramCount; i++) {
+  for (let i = 1; i <= t.totalVars; i++) {
     const row = document.createElement("div");
     row.className = "var-row";
     row.innerHTML = `
-      <strong>{{${i}}}</strong>
+      <strong>${escapeHtml(varLabel(t, i))}</strong>
       <select class="var-mode">
         <option value="name">Contact name</option>
         <option value="field">Custom field</option>

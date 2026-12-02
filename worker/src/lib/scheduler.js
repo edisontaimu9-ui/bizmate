@@ -33,7 +33,7 @@ async function processRow(env, row, cache) {
     if (tpl.status !== "APPROVED" || !tpl.manualSendable) {
       return { status: "failed", detail: `Template is ${tpl.status} or not sendable now` };
     }
-    const specs = parseVariables(row.variables, tpl.paramCount);
+    const specs = parseVariables(row.variables, tpl.totalVars);
     let headerMedia = null;
     try {
       headerMedia = storedHeaderMedia(row.header_media, tpl);
