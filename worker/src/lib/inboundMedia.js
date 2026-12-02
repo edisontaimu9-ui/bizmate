@@ -5,6 +5,7 @@ import { sendWhatsAppMessage } from "./whatsapp.js";
 import { getAccessTokenForBusiness } from "./credentials.js";
 import { forwardToOwner, forwardMediaToOwner } from "./ownerRelay.js";
 import { withinLimit } from "./rateLimit.js";
+import { pushToBusiness } from "./webpush.js";
 
 // Inbound images and voice notes (v1). The bot cannot understand media, so
 // the message is saved, the chat is switched to human handoff, the customer
@@ -148,6 +149,7 @@ export async function handleInboundMedia(env, account, message, contacts) {
   const note = media
     ? `Sent ${kind === "image" ? "an image" : "a voice note"}${caption ? `: ${caption}` : ""}. Open the dashboard to view it.`
     : `Sent ${kind === "image" ? "an image" : "a voice note"} that could not be saved (too large or unsupported).`;
+  await pushToBusiness(env, businessId); // never throws
   await forwardToOwner(env, account, {
     conversation: { ...conversation, ...convUpdates },
     whatsappNumber,

@@ -109,6 +109,8 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 
 - [x] Push notifications (v1), verified live 2026-12-03: Settings, Notifications card, Turn on (allow the prompt), Send test, expect "BizMate: A customer is waiting for you." in the phone's notification shelf within seconds. Tap it, expect the Chats page. Then put a test chat in human mode (Take over) and send a customer message, expect the push (and the owner WhatsApp forward as before). Turn off, Send test is gone and no push arrives.
 
+- [ ] Push for photos and voice notes: with notifications on, send a photo (then a voice note) from the test customer number. Expect the push "A customer is waiting for you." plus the WhatsApp forward as before.
+
 ## Known issues and limits
 - Meta review pending, submitted 2 Dec: media_promo_test (22:13) and link_promo_test (23:30, Marketing, body "Hello {{1}}, here is the link to our test offer.", URL button https://trybizmate.online/?r={{1}}). Needed for the 7b live tests.
 - Bell Problems: a delivery failure that Meta reports after you tapped Clear for an older send stays hidden (the row keeps its send time). Clearing is per device.
@@ -131,7 +133,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - Renew the domain trybizmate.online (around Nov 2027) and the card on the
   WhatsApp account (expires 4/2027).
 - Automate DB backups to Drive (Termux cron 02:00, ~/backup.log).
-- Real push notifications: v1 deployed (empty push, fixed text), see the live test. Later: encrypted payload with the customer name, push for image messages, failure alerts and scheduled problems.
+- Real push notifications: v1 deployed (empty push, fixed text), see the live test. Later: encrypted payload with the customer name, failure alerts and scheduled problems.
 - Failure alerts: Worker exceptions that are not stored in the DB are still not covered (see Problems in the bell below). Turn on failure emails in the cron-job.org job so a dead scheduler is noticed.
 - Upgrade wrangler (build log warns 3.114.17 is out of date).
 - Per-business send fairness, sequence-level pause, retry for stuck "sending".
@@ -141,6 +143,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-03: push for inbound photos and voice notes (pushToBusiness in inboundMedia.js before the owner forward).
 - 2026-12-03: notification small icon: public/icons/badge-96.png (white chat bubble on transparent) used as the push badge in sw.js. Push v1 verified live.
 - 2026-12-03: fix: the Settings page never started Firebase (error app/no-app on Turn on, and the bell showed nothing there). push-ui.js now initializes it (push-ui.js ?v=2).
 - 2026-12-03: push notifications v1: table push_subscriptions (SQL run first), secrets VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, worker/src/lib/webpush.js, routes GET /api/push/key, POST /api/push/subscribe, /unsubscribe, /test, push before the owner forward in whatsappWebhook.js, push and notificationclick handlers in sw.js, Notifications card on Settings (push-ui.js ?v=1). Empty payload for now.
