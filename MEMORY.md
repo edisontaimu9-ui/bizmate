@@ -117,6 +117,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 
 - [x] Retry for stuck "sending", verified live 2026-12-03: SQL attempts columns must exist first. Schedule a send to the test contact 3 minutes ahead (Templates, Schedule), note its id from Recent scheduled (or run: python ~/sql.py "SELECT id, status FROM scheduled_sends ORDER BY created_at DESC LIMIT 3"). Before it runs, fake a dead Worker: python ~/sql.py "UPDATE scheduled_sends SET status = 'sending', processed_at = now() - interval '20 minutes' WHERE id = '<id>'". Within 5 minutes the tick requeues it and sends it: expect the message on the phone, status sent, detail starting "Step"/"Accepted". Nothing is sent twice. The other outcomes (sent already accepted, pending, failed, 3 attempts, sequences) are covered by a pglite code test only.
 
+- [~] Wrangler 4 and rate limits: after the deploy, Cloudflare, Workers, bizmate, Settings, Bindings must list RL_API, RL_CUSTOMER and RL_LLM. The build log must show wrangler 4.170.0 and no Node error. Then send 9 messages in a minute from the test customer number: expect the assistant silent after the 8th. Normal use of the app must still work (RL_API is 120 requests a minute per user).
 - [ ] Send fairness (regression only, no SQL): schedule a send to the test contact 3 minutes ahead and enroll the test contact in a 2 step sequence. Both still go out as before (scheduled send sent, drip step 1 then step 2). The round-robin across several businesses is covered by a pglite code test only (needs more than one business with due rows).
 
 ## Known issues and limits
@@ -142,7 +143,6 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - Automate DB backups to Drive (Termux cron 02:00, ~/backup.log).
 - Real push notifications: deployed with an encrypted payload (RFC 8291, customer name, tap opens that chat), see the live tests. Failure pushes for scheduled sends, sequences and late delivery failures added 2026-12-03.
 - Failure alerts: Worker exceptions that are not stored in the DB are still not covered (see Problems in the bell below). cron-job.org failure emails are on (done 2026-12-03).
-- Upgrade wrangler (build log warns 3.114.17 is out of date).
 - Sequence-level pause.
 
 ## Skipped on purpose
@@ -150,6 +150,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-03: upgraded wrangler to ~4.170.0 (worker/package.json), added worker/.node-version (22, wrangler 4 needs Node 22.12+). Wrangler 3 ignored [[ratelimits]], so RL_API (120/min per user), RL_CUSTOMER (8/min per customer number, over it the assistant stays silent and photos or voice notes are dropped) and RL_LLM (30/min per business) were probably never live. Wrangler 4 turns them on. Code fails open if a binding is missing. Bundle size unchanged (217 KiB). The traces setting is now honored; issue_detection still warns, harmless. If the build fails on Node, the live Worker is untouched.
 - 2026-12-03: per-business send fairness: CLAIM_SQL in scheduler.js and the drip claim in drip.js rank due rows per business with row_number() and take rn = 1 of every business first. No DB change. Retry for stuck "sending" verified live.
 - 2026-12-03: retry for stuck "sending": new worker/src/lib/recover.js (recoverStuck, runs first in runDueWork), attempts counted at claim time, afterAccepted shared in drip.js. SQL run first: ALTER TABLE scheduled_sends ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0; ALTER TABLE drip_enrollments ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0;
 - 2026-12-03: failed send push verified live (delivery failure path); wording shortened to 'Template "<name>" could not be delivered. See Problems in the bell.'
