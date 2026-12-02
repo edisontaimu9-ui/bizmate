@@ -1,0 +1,97 @@
+# BizMate MEMORY (progress log)
+
+Single source of truth for what is done and what is next. Update this file in
+the same commit as every change. A new chat must read this file and agent.md
+before doing anything. Never put secrets, tokens or personal phone numbers here
+(the repo is public).
+
+Legend: [x] done and verified live, [~] code deployed but not verified live,
+[ ] not started.
+
+## Working rules
+- Terse English, no em dashes, one small step at a time, direct links.
+- Cloudflare via the dashboard only. No wrangler locally.
+- Code changes: ZIP with a python patch script that asserts all anchors before
+  writing. Test on a copy of the real repo first. Then unzip, run from
+  ~/bizmate, `git add`, commit, push to main, chained with &&. Use
+  `git --no-pager`. Zip name = change name.
+- No co-author or trailer lines in commit messages.
+- Do not touch the WhatsApp account "Thanzi coach" or system user thanzicoachbot.
+- SQL: `python ~/sql.py "<SQL>"` (exits 0 on SQL errors, read each output).
+  owner_relay_messages.conversation_id is text.
+- Bump ?v= on any page script import whose JS file changes.
+- Review: after major changes, run Sonnet on Termux (`python ~/ask.py <file>
+  "<question>"`) and triage the answer.
+- Handoff: at about 90 percent of a chat's quota, write a concise handoff prompt
+  and make sure this file is current first.
+
+## Architecture (short)
+- Worker (plain JS, worker/src) at api.trybizmate.online, auto-deploys on push to
+  main. Pages frontend (public/) at trybizmate.online. Neon Postgres, Firebase
+  Auth, WhatsApp Cloud API (Graph v21.0).
+- business_id is resolved server-side (requireBusiness), never from the client.
+- WhatsApp credentials: Worker-wide secrets for the owner's own numbers, or
+  per-business encrypted credentials (webhook /webhooks/whatsapp/:key).
+- Scheduling: no Cloudflare cron (free plan limit). cron-job.org calls
+  POST /api/internal/run-scheduled every 5 minutes with a bearer token
+  (secret SCHEDULER_TOKEN). It runs runDueWork in worker/src/lib/drip.js:
+  scheduled sends first, then drip steps, max 5 messages per tick in total.
+
+## Build plan A: WhatsApp marketing and campaigns
+- [x] 1 Contacts and opt-in/opt-out
+- [x] 2 CSV import, tags, custom fields
+- [x] 3 Template listing
+- [x] 4 One-off template send to opted-in contacts (max 5 per request)
+- [x] 5 Delivery, read and reply tracking
+- [x] 6a Scheduling (verified with a 1-contact batch)
+- [~] 6b Drip sequences (live test pending)
+- [~] 6c Edit and delete drip sequences (commit 31d9f53, not verified live)
+- [~] 6d App-wide button feedback (commit 9e4d90b)
+- [~] 7a Saved segments by tags and custom fields (commit 7cfbe3c)
+- [ ] 7b Media and buttons in templates
+- [ ] 7c Analytics
+
+## Live tests still to run
+- [ ] Drip: create "Test drip" (2 steps, step 2 wait 15 min, must be over the
+      10 minute duplicate guard), enroll only the test contact, confirm step 1
+      within 5 min, status active, then step 2 and completed.
+- [ ] Drip stop on reply (reply before step 2, expect stopped: Contact replied).
+- [ ] "Stop N waiting" button.
+- [ ] After refactors: one plain manual send, scheduled Cancel button,
+      multi-contact batch (5 per tick).
+- [ ] Edit and delete sequence.
+- [ ] Saved segments: create, apply on contacts, templates and sequences pages.
+- [ ] Owner-relay template fallback (only if the owner's phone has not messaged
+      the business number since). If nothing arrives, check Worker logs for
+      "Owner relay free-form forward failed, trying template".
+
+## Known issues and limits
+- A row can stay on "sending" if the Worker dies mid-tick (no retry).
+- The per-tick send budget is global across tenants (fairness per business is a
+  future item).
+- Seen once: customer chat got the bot fallback "Sorry, I'm having trouble
+  right now". Cause not investigated.
+- Templates page search placeholder is cut off on a small phone.
+- No marketing template exists yet (only utility). hello_world cannot be sent
+  from the test number (error 131058).
+- Actual Meta charges for utility sends not checked (card only shows billed).
+- cron-job.org still has an inactive job "BizMate scheduler (Copy)" to delete.
+- The Worker has an unused scheduled() handler.
+
+## Pending, not started
+- Meta business verification (add business address, currently unverified, 250
+  business-initiated conversation limit).
+- Renew the domain trybizmate.online (around Nov 2027) and the card on the
+  WhatsApp account (expires 4/2027).
+- Automate DB backups to Drive (Termux cron 02:00, ~/backup.log).
+- Real push notifications (VAPID, push_subscriptions table).
+- Failure alerts for Worker errors and WhatsApp delivery failures.
+- Upgrade wrangler (build log warns 3.114.17 is out of date).
+- Per-business send fairness, sequence-level pause, retry for stuck "sending".
+
+## Skipped on purpose
+- Duplicate-send guard for media sends, rate limiting on uploads, in-app admin
+  page.
+
+## Change log (newest first)
+- 2026-12-02: added MEMORY.md.

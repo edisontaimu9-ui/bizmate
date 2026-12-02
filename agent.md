@@ -1,6 +1,7 @@
 # BizMate — Agent Context
 
 Read this file first in every session before touching code.
+Then read MEMORY.md for current progress and next steps, and update it in every commit.
 
 ## What this is
 BizMate: "Your business. Your knowledge. Your assistant." A WhatsApp business
