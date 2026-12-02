@@ -64,6 +64,7 @@ import { apiFetch } from "./api.js";
 
   let waiting = [];
   let alertsAll = [];
+  let alertsErr = "";
   let updateReady = !!window.__updateReady;
   let loadedAt = 0;
   let loading = false;
@@ -150,6 +151,15 @@ import { apiFetch } from "./api.js";
       panel.appendChild(clear);
     }
 
+    if (alertsErr || !problems.length) {
+      const note = document.createElement("div");
+      note.className = "bell-empty";
+      note.textContent = alertsErr
+        ? "Problems could not load: " + alertsErr
+        : "No problems in the last 7 days.";
+      panel.appendChild(note);
+    }
+
     const head = document.createElement("div");
     head.className = "bell-head";
     head.textContent = "Waiting for you";
@@ -191,8 +201,10 @@ import { apiFetch } from "./api.js";
       try {
         const al = await apiFetch("/api/alerts");
         alertsAll = al && Array.isArray(al.alerts) ? al.alerts : [];
+        alertsErr = "";
       } catch (e) {
         alertsAll = [];
+        alertsErr = (e && e.message) || "unknown error";
       }
       human = (Array.isArray(list) ? list : []).filter((c) => c.status === "human");
       seen = readSeen();

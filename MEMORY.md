@@ -139,6 +139,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-03: bell shows "No problems in the last 7 days." or "Problems could not load: <reason>" instead of staying silent; bell.js ?v=2 on all 12 pages (the service worker serves stale scripts once after a deploy).
 - 2026-12-02: failure alerts in the bell (GET /api/alerts built from template_sends, scheduled_sends and drip_enrollments, Problems section with Clear in bell.js). No DB change.
 - 2026-12-02: link button variable support (7b-3): worker shape adds buttonVars and totalVars, send adds the button component, forms show one extra row per link variable (templates.js ?v=7, sequences.js ?v=5).
 - 2026-12-02: media header in scheduled sends and drip steps (7b-2). SQL run first: ALTER TABLE scheduled_sends ADD COLUMN IF NOT EXISTS header_media jsonb; ALTER TABLE drip_steps ADD COLUMN IF NOT EXISTS header_media jsonb; (templates.js ?v=6, schedule.js ?v=2, sequences.js ?v=4).
