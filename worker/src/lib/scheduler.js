@@ -8,7 +8,7 @@ const BATCH = 5;
 
 // Claim due rows atomically so two overlapping ticks never take the same row.
 const CLAIM_SQL =
-  "UPDATE scheduled_sends SET status = 'sending', processed_at = now() WHERE id IN (" +
+  "UPDATE scheduled_sends SET status = 'sending', processed_at = now(), attempts = attempts + 1 WHERE id IN (" +
   "SELECT id FROM scheduled_sends WHERE status = 'scheduled' AND run_at <= now() " +
   "ORDER BY run_at, id LIMIT " + BATCH + " FOR UPDATE SKIP LOCKED) RETURNING *";
 

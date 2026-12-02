@@ -1,5 +1,6 @@
 import { query, updateOne } from "./db.js";
 import { noteFailure, pushFailures } from "./webpush.js";
+import { recoverStuck } from "./recover.js";
 import { runScheduledSends } from "./scheduler.js";
 import { loadVerifiedTemplates } from "../routes/templates.js";
 import { sendToCustomer, parseVariables, storedHeaderMedia } from "../routes/templateSend.js";
@@ -14,6 +15,11 @@ function msg(err) {
 }
 
 export async function runDueWork(env) {
+  try {
+    await recoverStuck(env, { afterAccepted }); // settle rows stuck on 'sending', never throws
+  } catch (err) {
+    console.error("recover failed", msg(err));
+  }
   const used = Number(await runScheduledSends(env)) || 0;
   const left = TICK_BUDGET - used;
   if (left > 0) {
@@ -32,7 +38,7 @@ async function runDripSteps(env, limit) {
     // Claim atomically so overlapping ticks never take the same enrollment.
     rows = await query(
       env,
-      "UPDATE drip_enrollments SET status = 'sending', processed_at = now() WHERE id IN (" +
+      "UPDATE drip_enrollments SET status = 'sending', processed_at = now(), attempts = attempts + 1 WHERE id IN (" +
         "SELECT id FROM drip_enrollments WHERE status = 'active' AND next_run_at <= now() " +
         "ORDER BY next_run_at, id LIMIT " + n + " FOR UPDATE SKIP LOCKED) RETURNING *",
       []
@@ -66,13 +72,25 @@ async function runDripSteps(env, limit) {
   for (const row of rows) {
     const out = await processEnrollment(env, row, seqMap, steps, replied, cache);
     try {
-      await updateOne(env, "drip_enrollments", { id: row.id }, out);
+      await updateOne(env, "drip_enrollments", { id: row.id }, { ...out, attempts: 0 }); // finished normally: reset the retry count
     } catch (err) {
       console.error("drip_enrollments update failed", msg(err));
     }
     if (out.status === "failed") noteFailure(failed, row.business_id, (seqMap.get(row.sequence_id) || {}).name);
   }
   await pushFailures(env, failed, "seq", "Sequence", "/pages/sequences.html"); // never throws
+}
+
+// What the enrollment becomes once step `pos` went out. Shared with recover.js.
+export function afterAccepted(mine, pos) {
+  const next = mine.find((s) => Number(s.position) === pos + 1);
+  if (!next) return { status: "completed", detail: `Step ${pos} sent (last step)` };
+  return {
+    status: "active",
+    next_position: pos + 1,
+    next_run_at: new Date(Date.now() + (Number(next.delay_minutes) || 0) * 60000).toISOString(),
+    detail: `Step ${pos} sent`,
+  };
 }
 
 function isTrue(v) {
@@ -119,16 +137,7 @@ async function processEnrollment(env, row, seqMap, steps, replied, cache) {
       row.customer_id
     );
 
-    if (r.outcome === "accepted") {
-      const next = mine.find((s) => Number(s.position) === pos + 1);
-      if (!next) return { status: "completed", detail: `Step ${pos} sent (last step)` };
-      return {
-        status: "active",
-        next_position: pos + 1,
-        next_run_at: new Date(Date.now() + (Number(next.delay_minutes) || 0) * 60000).toISOString(),
-        detail: `Step ${pos} sent`,
-      };
-    }
+    if (r.outcome === "accepted") return afterAccepted(mine, pos);
     if (r.outcome === "failed") return { status: "failed", detail: String(r.detail || "").slice(0, 300) };
     if (r.reason === "duplicate") {
       return { status: "active", next_run_at: new Date(Date.now() + RETRY_MS).toISOString(), detail: "Waiting: same template sent very recently" };

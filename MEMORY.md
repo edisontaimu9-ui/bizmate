@@ -115,11 +115,13 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 
 - [x] Push for failed sends, delivery failure path verified live 2026-12-03: with notifications on, opt in the fake contact Ben on Contacts, send an approved utility template to Ben only (Templates page), wait about a minute. Expect a push 'Template "<name>" could not be delivered. See Problems in the bell.' and the same row under Problems in the bell. Tapping the push opens Templates. Then set Ben back to Unknown. The scheduled send and sequence step pushes (failures before Meta, one push per business per tick, tags problem-sched and problem-seq) are covered by a mocked code test only.
 
+- [ ] Retry for stuck "sending": SQL attempts columns must exist first. Schedule a send to the test contact 3 minutes ahead (Templates, Schedule), note its id from Recent scheduled (or run: python ~/sql.py "SELECT id, status FROM scheduled_sends ORDER BY created_at DESC LIMIT 3"). Before it runs, fake a dead Worker: python ~/sql.py "UPDATE scheduled_sends SET status = 'sending', processed_at = now() - interval '20 minutes' WHERE id = '<id>'". Within 5 minutes the tick requeues it and sends it: expect the message on the phone, status sent, detail starting "Step"/"Accepted". Nothing is sent twice. The other outcomes (sent already accepted, pending, failed, 3 attempts, sequences) are covered by a pglite code test only.
+
 ## Known issues and limits
 - Meta review pending, submitted 2 Dec: media_promo_test (22:13) and link_promo_test (23:30, Marketing, body "Hello {{1}}, here is the link to our test offer.", URL button https://trybizmate.online/?r={{1}}). Needed for the 7b live tests.
 - Bell Problems: a delivery failure that Meta reports after you tapped Clear for an older send stays hidden (the row keeps its send time). Clearing is per device.
 - public/js/csv.js is unused: contacts.js has its own inline copy of the CSV code.
-- A row can stay on "sending" if the Worker dies mid-tick (no retry).
+- Stuck "sending" rows (older than 15 minutes) are settled every tick by lib/recover.js: nothing sent yet gets requeued (3 claims max), a send that Meta accepted is marked sent, an unknown outcome (pending) is marked failed and NOT resent, so no double messages. Costs one extra DB query per tick.
 - The per-tick send budget is global across tenants (fairness per business is a
   future item).
 - Seen once: customer chat got the bot fallback "Sorry, I'm having trouble
@@ -140,13 +142,14 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - Real push notifications: deployed with an encrypted payload (RFC 8291, customer name, tap opens that chat), see the live tests. Failure pushes for scheduled sends, sequences and late delivery failures added 2026-12-03.
 - Failure alerts: Worker exceptions that are not stored in the DB are still not covered (see Problems in the bell below). cron-job.org failure emails are on (done 2026-12-03).
 - Upgrade wrangler (build log warns 3.114.17 is out of date).
-- Per-business send fairness, sequence-level pause, retry for stuck "sending".
+- Per-business send fairness, sequence-level pause.
 
 ## Skipped on purpose
 - Duplicate-send guard for media sends, rate limiting on uploads, in-app admin
   page.
 
 ## Change log (newest first)
+- 2026-12-03: retry for stuck "sending": new worker/src/lib/recover.js (recoverStuck, runs first in runDueWork), attempts counted at claim time, afterAccepted shared in drip.js. SQL run first: ALTER TABLE scheduled_sends ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0; ALTER TABLE drip_enrollments ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0;
 - 2026-12-03: failed send push verified live (delivery failure path); wording shortened to 'Template "<name>" could not be delivered. See Problems in the bell.'
 - 2026-12-03: push for failed sends: pushProblem, noteFailure and pushFailures in webpush.js (one push per business per tick for failed scheduled sends and sequence steps, one push per late Meta delivery failure in recordTemplateStatus), buildMessage takes tag and url. Worker only, no DB change, no page script change. Push with the customer name verified live. Housekeeping done: Ben back to Unknown, cron-job.org failure emails on, inactive scheduler copy job deleted.
 - 2026-12-03: push with the customer name: RFC 8291 encrypted payload in webpush.js (encryptPayload, falls back to an empty push on error), per chat Topic and tag, notification opens conversation.html?id=..., sw.js parses the JSON payload. Test route sends a text push.
