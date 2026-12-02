@@ -102,6 +102,7 @@ export function shapeTemplate(t) {
 
   const status = t.status || "UNKNOWN";
   return {
+    id: t.id ? String(t.id) : null,
     name: t.name || "",
     status,
     category: t.category || "",
@@ -150,7 +151,7 @@ export async function loadVerifiedTemplates(env, businessId) {
   }
 
   const raw = await graphGetAll(token, `${wabaId}/message_templates`, {
-    fields: "name,status,category,language,components,rejected_reason",
+    fields: "id,name,status,category,language,components,rejected_reason",
     limit: "100",
   });
   const templates = raw.map(shapeTemplate).sort((a, b) => a.name.localeCompare(b.name));

@@ -124,7 +124,27 @@ function render() {
       ${note}
       ${t.rejectedReason ? `<div class="tpl-reason">Rejected: ${escapeHtml(t.rejectedReason)}</div>` : ""}
     `;
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.textContent = "Delete";
+    delBtn.addEventListener("click", () => deleteTemplate(t, delBtn));
+    card.appendChild(delBtn);
     listEl.appendChild(card);
+  }
+}
+
+// Deletes this one language of the template at Meta. The server refuses while a
+// scheduled send or a running sequence still uses the name.
+async function deleteTemplate(t, btn) {
+  if (!window.confirm(`Delete "${t.name}" (${t.language})? This removes it at Meta and cannot be undone. The name may stay locked for a while.`)) return;
+  errorEl.textContent = "";
+  btn.disabled = true;
+  try {
+    await apiFetch("/api/templates/delete", { method: "POST", body: { name: t.name, id: t.id } });
+    await loadAll();
+  } catch (err) {
+    errorEl.textContent = err && err.message ? err.message : String(err);
+    btn.disabled = false;
   }
 }
 
