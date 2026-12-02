@@ -45,17 +45,18 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 Two ways. Both end up as one row in whatsapp_accounts (phone_number_id is unique
 across businesses, so a number can belong to only one tenant).
 1. Shared (the operator's Meta account, "mode: shared" in GET /api/whatsapp-account).
-   The number belongs to the operator's WABA and sends with the Worker-wide secret
-   WHATSAPP_ACCESS_TOKEN. Inbound comes in on the shared webhook /webhooks/whatsapp,
-   verified with WHATSAPP_APP_SECRET and WHATSAPP_WEBHOOK_VERIFY_TOKEN. A number
-   counts as shared only if its id is WHATSAPP_PHONE_NUMBER_ID or listed in the
-   ALLOWED_PHONE_NUMBER_IDS var (comma-separated; read in credentials.js, add it to
-   wrangler.toml [vars] or the dashboard). The tenant only saves the Phone Number
-   ID on the WhatsApp page; no token is stored. LIMIT: the operator's Meta account
-   is now capped at 2 numbers, so at most 2 tenants can use this mode. The operator's
-   Meta limits (unverified business, 250 business-initiated conversations) are
-   shared by all tenants on it. Treat it as for the operator's own numbers or a
-   hand-picked tenant, not for general onboarding.
+   INTERIM: used until the operator's Meta business is verified. The number belongs
+   to the operator's WABA and sends with the Worker-wide secret WHATSAPP_ACCESS_TOKEN.
+   Inbound comes in on the shared webhook /webhooks/whatsapp, verified with
+   WHATSAPP_APP_SECRET and WHATSAPP_WEBHOOK_VERIFY_TOKEN. A number counts as shared
+   only if its id is WHATSAPP_PHONE_NUMBER_ID or listed in the ALLOWED_PHONE_NUMBER_IDS
+   var (comma-separated; read in credentials.js, set it in wrangler.toml [vars]).
+   The tenant only saves the Phone Number ID on the WhatsApp page; no token is
+   stored. LIMITS while unverified: the operator's account is capped at 2 phone
+   numbers, so at most 2 tenants fit here, and the 250 business-initiated
+   conversation limit is shared by every tenant on it. Verification is the way out
+   (see Pending); after it Meta raises these limits and shared mode can take more
+   tenants if wanted. Check the new limits in Meta then, none are assumed here.
 2. Own Meta app (default for everyone else, "mode: own"). The tenant brings their
    own Meta app and number. They enter Phone Number ID, access token and app secret
    on the WhatsApp page. The token is checked against Meta, then both are stored
@@ -67,9 +68,8 @@ across businesses, so a number can belong to only one tenant).
    tenants. A blank token or secret on a later save keeps the stored one.
 Rule in the code: a number that is not shared must have its own stored token, or
 sending throws. Disconnecting clears the stored credentials and webhook key.
-Not verified live (written from the code): the 2-number cap itself comes from
-Meta, nothing in BizMate enforces it. Nothing stops a third tenant from being
-pointed at shared mode, it would just fail at Meta.
+Written from the code, not verified live. The 2-number cap is enforced by Meta, not
+by BizMate: a third tenant pointed at shared mode would only fail at Meta.
 
 ## Build plan A: WhatsApp marketing and campaigns
 - [x] 1 Contacts and opt-in/opt-out
@@ -168,7 +168,7 @@ pointed at shared mode, it would just fail at Meta.
 
 ## Pending, not started
 - Meta business verification (add business address, currently unverified, 250
-  business-initiated conversation limit).
+  business-initiated conversation limit) Verification also lifts the 2 number cap on shared mode.
 - Renew the domain trybizmate.online (around Nov 2027) and the card on the
   WhatsApp account (expires 4/2027).
 - Automate DB backups to Drive (Termux cron 02:00, ~/backup.log).
@@ -181,6 +181,7 @@ pointed at shared mode, it would just fail at Meta.
   page.
 
 ## Change log (newest first)
+- 2026-12-03: connection modes doc: shared mode is interim until the operator's Meta business is verified (2 number cap and 250 conversation limit while unverified). Docs only.
 - 2026-12-03: documented the two ways tenants connect WhatsApp (shared operator account, now capped at 2 numbers, vs own Meta app) and the undocumented ALLOWED_PHONE_NUMBER_IDS var. Docs only.
 - 2026-12-03: upgraded wrangler to ~4.170.0 (worker/package.json), added worker/.node-version (22, wrangler 4 needs Node 22.12+). Wrangler 3 ignored [[ratelimits]], so RL_API (120/min per user), RL_CUSTOMER (8/min per customer number, over it the assistant stays silent and photos or voice notes are dropped) and RL_LLM (30/min per business) were probably never live. Wrangler 4 turns them on. Code fails open if a binding is missing. Bundle size unchanged (217 KiB). The traces setting is now honored; issue_detection still warns, harmless. If the build fails on Node, the live Worker is untouched.
 - 2026-12-03: per-business send fairness: CLAIM_SQL in scheduler.js and the drip claim in drip.js rank due rows per business with row_number() and take rn = 1 of every business first. No DB change. Retry for stuck "sending" verified live.
