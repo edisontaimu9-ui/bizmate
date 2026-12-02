@@ -1,4 +1,5 @@
 import { selectOne, selectMany, updateOne } from "./db.js";
+import { pushProblem } from "./webpush.js";
 
 const RANK = { sent: 1, delivered: 2, read: 3 };
 const REPLY_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
@@ -40,6 +41,17 @@ export async function recordTemplateStatus(env, st) {
 
     if (Object.keys(patch).length === 0) return;
     await updateOne(env, "template_sends", { id: row.id }, patch);
+    // A new delivery failure (Meta reports it after accepting the send): tell the
+    // owner once. A repeated failed webhook for the same message does not push again.
+    if (patch.delivery_status === "failed" && row.delivery_status !== "failed") {
+      await pushProblem(
+        env,
+        row.business_id,
+        "send",
+        `Template "${row.template_name || "message"}" could not be delivered to a contact. See Problems in the bell.`,
+        "/pages/templates.html"
+      ); // never throws
+    }
   } catch (err) {
     console.error("recordTemplateStatus failed", err instanceof Error ? err.message : String(err));
   }

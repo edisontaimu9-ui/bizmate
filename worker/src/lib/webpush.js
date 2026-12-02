@@ -117,17 +117,20 @@ function clip(s, n) {
   return String(s ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 }
 
-// opts: { body, conversationId }. Returns null for a plain empty push.
-function buildMessage(opts) {
+// opts: { body, conversationId, tag, url }. Returns null for a plain empty push.
+// tag and url are for pushes that are not about one chat (problems).
+export function buildMessage(opts) {
   if (!opts) return null;
   const id = String(opts.conversationId || "").replace(/[^A-Za-z0-9-]/g, "");
+  const tag = String(opts.tag || "").replace(/[^A-Za-z0-9-]/g, "").slice(0, 32);
+  const page = /^\/pages\/[a-z-]+\.html$/.test(String(opts.url || "")) ? String(opts.url) : "";
   return {
-    topic: id.replace(/-/g, "").slice(0, 32) || "waiting",
+    topic: id.replace(/-/g, "").slice(0, 32) || tag.replace(/-/g, "") || "waiting",
     data: {
       title: "BizMate",
       body: clip(opts.body, 140) || "A customer is waiting for you.",
-      url: id ? `/pages/conversation.html?id=${id}` : "/pages/conversations.html",
-      tag: id ? `chat-${id}` : "waiting",
+      url: id ? `/pages/conversation.html?id=${id}` : page || "/pages/conversations.html",
+      tag: id ? `chat-${id}` : tag || "waiting",
     },
   };
 }
@@ -194,4 +197,26 @@ export async function pushToBusiness(env, businessId, opts) {
     })
   );
   return out;
+}
+
+// Push about a failed automated send. kind: "send", "sched" or "seq" (one
+// notification tag per kind, a newer one replaces the older on the device).
+// page: "/pages/templates.html" or "/pages/sequences.html". Never throws.
+export async function pushProblem(env, businessId, kind, body, page) {
+  return pushToBusiness(env, businessId, { body, tag: `problem-${kind}`, url: page });
+}
+
+// Collect failures during one scheduler run, then send ONE push per business.
+export function noteFailure(map, businessId, name) {
+  const e = map.get(businessId) || { n: 0, names: new Set() };
+  e.n++;
+  if (name) e.names.add(String(name));
+  map.set(businessId, e);
+}
+
+export async function pushFailures(env, map, kind, label, page) {
+  for (const [businessId, e] of map) {
+    const one = e.names.size === 1 ? ` "${[...e.names][0]}"` : "";
+    await pushProblem(env, businessId, kind, `${label}${one} failed for ${e.n} contact(s). See Problems in the bell.`, page);
+  }
 }

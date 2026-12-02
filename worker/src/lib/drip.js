@@ -1,4 +1,5 @@
 import { query, updateOne } from "./db.js";
+import { noteFailure, pushFailures } from "./webpush.js";
 import { runScheduledSends } from "./scheduler.js";
 import { loadVerifiedTemplates } from "../routes/templates.js";
 import { sendToCustomer, parseVariables, storedHeaderMedia } from "../routes/templateSend.js";
@@ -44,7 +45,7 @@ async function runDripSteps(env, limit) {
 
   const enrollmentIds = rows.map((r) => r.id);
   const seqIds = [...new Set(rows.map((r) => r.sequence_id))];
-  const seqs = await query(env, "SELECT id, stop_on_reply, active FROM drip_sequences WHERE id = ANY($1::uuid[])", [seqIds]);
+  const seqs = await query(env, "SELECT id, name, stop_on_reply, active FROM drip_sequences WHERE id = ANY($1::uuid[])", [seqIds]);
   const steps = await query(
     env,
     "SELECT sequence_id, position, template_name, language, variables, delay_minutes, header_media FROM drip_steps WHERE sequence_id = ANY($1::uuid[]) ORDER BY sequence_id, position",
@@ -60,6 +61,7 @@ async function runDripSteps(env, limit) {
   const replied = new Set(repliedRows.map((r) => r.id));
   const seqMap = new Map(seqs.map((q) => [q.id, q]));
   const cache = new Map();
+  const failed = new Map();
 
   for (const row of rows) {
     const out = await processEnrollment(env, row, seqMap, steps, replied, cache);
@@ -68,7 +70,9 @@ async function runDripSteps(env, limit) {
     } catch (err) {
       console.error("drip_enrollments update failed", msg(err));
     }
+    if (out.status === "failed") noteFailure(failed, row.business_id, (seqMap.get(row.sequence_id) || {}).name);
   }
+  await pushFailures(env, failed, "seq", "Sequence", "/pages/sequences.html"); // never throws
 }
 
 function isTrue(v) {

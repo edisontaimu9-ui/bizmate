@@ -1,4 +1,5 @@
 import { query, updateOne } from "./db.js";
+import { noteFailure, pushFailures } from "./webpush.js";
 import { loadVerifiedTemplates } from "../routes/templates.js";
 import { sendToCustomer, parseVariables, storedHeaderMedia } from "../routes/templateSend.js";
 
@@ -64,6 +65,7 @@ export async function runScheduledSends(env) {
   }
   if (!rows.length) return 0;
   const cache = new Map();
+  const failed = new Map();
   for (const row of rows) {
     const out = await processRow(env, row, cache);
     try {
@@ -71,6 +73,8 @@ export async function runScheduledSends(env) {
     } catch (err) {
       console.error("scheduled_sends update failed", msg(err));
     }
+    if (out.status === "failed") noteFailure(failed, row.business_id, row.template_name);
   }
+  await pushFailures(env, failed, "sched", "Scheduled", "/pages/templates.html"); // never throws
   return rows.length;
 }
