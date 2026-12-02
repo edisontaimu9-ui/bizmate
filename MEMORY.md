@@ -32,6 +32,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - business_id is resolved server-side (requireBusiness), never from the client.
 - WhatsApp credentials: Worker-wide secrets for the owner's own numbers, or
   per-business encrypted credentials (webhook /webhooks/whatsapp/:key).
+- WhatsApp connection modes: see the section WhatsApp connection modes below.
 - Scheduling: no Cloudflare cron (free plan limit). cron-job.org calls
   POST /api/internal/run-scheduled every 5 minutes with a bearer token
   (secret SCHEDULER_TOKEN). It runs runDueWork in worker/src/lib/drip.js:
@@ -39,6 +40,36 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - Owner relay: a customer message is forwarded to the owner only while the
   chat is in human mode (Take over, or the bot hands off). Free-form inside
   the owner's 24h window, approved template customer_message_alert outside.
+
+## WhatsApp connection modes (how tenants connect)
+Two ways. Both end up as one row in whatsapp_accounts (phone_number_id is unique
+across businesses, so a number can belong to only one tenant).
+1. Shared (the operator's Meta account, "mode: shared" in GET /api/whatsapp-account).
+   The number belongs to the operator's WABA and sends with the Worker-wide secret
+   WHATSAPP_ACCESS_TOKEN. Inbound comes in on the shared webhook /webhooks/whatsapp,
+   verified with WHATSAPP_APP_SECRET and WHATSAPP_WEBHOOK_VERIFY_TOKEN. A number
+   counts as shared only if its id is WHATSAPP_PHONE_NUMBER_ID or listed in the
+   ALLOWED_PHONE_NUMBER_IDS var (comma-separated; read in credentials.js, add it to
+   wrangler.toml [vars] or the dashboard). The tenant only saves the Phone Number
+   ID on the WhatsApp page; no token is stored. LIMIT: the operator's Meta account
+   is now capped at 2 numbers, so at most 2 tenants can use this mode. The operator's
+   Meta limits (unverified business, 250 business-initiated conversations) are
+   shared by all tenants on it. Treat it as for the operator's own numbers or a
+   hand-picked tenant, not for general onboarding.
+2. Own Meta app (default for everyone else, "mode: own"). The tenant brings their
+   own Meta app and number. They enter Phone Number ID, access token and app secret
+   on the WhatsApp page. The token is checked against Meta, then both are stored
+   AES-GCM encrypted (CREDENTIALS_ENCRYPTION_KEY, context <business_id>:access_token
+   and :app_secret). The tenant gets its own webhook URL
+   /webhooks/whatsapp/<webhook_key> and its own verify token to paste into Meta.
+   Sending uses getAccessToken(env, phoneNumberId), which picks the stored token.
+   Meta limits, quality rating and billing are the tenant's own. No cap on how many
+   tenants. A blank token or secret on a later save keeps the stored one.
+Rule in the code: a number that is not shared must have its own stored token, or
+sending throws. Disconnecting clears the stored credentials and webhook key.
+Not verified live (written from the code): the 2-number cap itself comes from
+Meta, nothing in BizMate enforces it. Nothing stops a third tenant from being
+pointed at shared mode, it would just fail at Meta.
 
 ## Build plan A: WhatsApp marketing and campaigns
 - [x] 1 Contacts and opt-in/opt-out
@@ -150,6 +181,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-03: documented the two ways tenants connect WhatsApp (shared operator account, now capped at 2 numbers, vs own Meta app) and the undocumented ALLOWED_PHONE_NUMBER_IDS var. Docs only.
 - 2026-12-03: upgraded wrangler to ~4.170.0 (worker/package.json), added worker/.node-version (22, wrangler 4 needs Node 22.12+). Wrangler 3 ignored [[ratelimits]], so RL_API (120/min per user), RL_CUSTOMER (8/min per customer number, over it the assistant stays silent and photos or voice notes are dropped) and RL_LLM (30/min per business) were probably never live. Wrangler 4 turns them on. Code fails open if a binding is missing. Bundle size unchanged (217 KiB). The traces setting is now honored; issue_detection still warns, harmless. If the build fails on Node, the live Worker is untouched.
 - 2026-12-03: per-business send fairness: CLAIM_SQL in scheduler.js and the drip claim in drip.js rank due rows per business with row_number() and take rn = 1 of every business first. No DB change. Retry for stuck "sending" verified live.
 - 2026-12-03: retry for stuck "sending": new worker/src/lib/recover.js (recoverStuck, runs first in runDueWork), attempts counted at claim time, afterAccepted shared in drip.js. SQL run first: ALTER TABLE scheduled_sends ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0; ALTER TABLE drip_enrollments ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0;
