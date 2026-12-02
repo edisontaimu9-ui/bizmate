@@ -66,8 +66,11 @@ export async function uploadDirect(request, env) {
   const fileName = url.searchParams.get("name");
   const contentType = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
 
-  if (!["product", "knowledge", "avatar", "chat"].includes(purpose)) {
-    throw new HttpError("purpose must be 'product', 'knowledge', 'avatar' or 'chat'", 422);
+  if (!["product", "knowledge", "avatar", "chat", "campaign"].includes(purpose)) {
+    throw new HttpError("purpose must be 'product', 'knowledge', 'avatar', 'chat' or 'campaign'", 422);
+  }
+  if (purpose === "campaign" && contentType === "image/webp") {
+    throw new HttpError("WhatsApp headers accept JPEG or PNG images, or a PDF.", 422);
   }
   const isAudio = purpose === "chat" && ["audio/mp4", "audio/ogg", "audio/mpeg"].includes(contentType);
   if (!ALLOWED_CONTENT_TYPES.has(contentType) && !isAudio) {
@@ -77,7 +80,7 @@ export async function uploadDirect(request, env) {
     throw new HttpError("This upload must be a JPEG, PNG or WebP image.", 422);
   }
 
-  const max = purpose === "chat" ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
+  const max = purpose === "chat" || purpose === "campaign" ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
   const declared = Number(request.headers.get("content-length"));
   if (!Number.isFinite(declared) || declared <= 0) throw new HttpError("Content-Length is required", 411);
   if (declared > max) throw new HttpError(`File is too large (max ${max / 1024 / 1024} MB).`, 413);

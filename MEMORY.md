@@ -51,7 +51,9 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - [x] 6c Edit and delete drip sequences (verified live)
 - [x] 6d App-wide button feedback (verified live)
 - [x] 7a Saved segments by tags and custom fields (verified live)
-- [ ] 7b Media and buttons in templates
+- [~] 7b-1 Media header (image, PDF, video link) on manual template sends. Scheduling and sequences still reject media templates.
+- [ ] 7b-2 Media header in scheduled sends and drip steps (needs a DB column)
+- [ ] 7b-3 Link buttons with a variable
 - [ ] 7c Analytics
 
 ## Live tests still to run
@@ -71,6 +73,11 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
       otherwise the template. Verified live 2026-12-02: window closed gave the
       template, swipe-reply reached the customer, next customer message came
       as a normal free-form forward.
+
+- [ ] Media header send (7b-1): needs an approved template with an IMAGE or DOCUMENT header
+      (create it in Meta). On the Templates page pick it, upload a JPEG, PNG or PDF (or
+      paste an https link), send to the test contact, expect the file plus text on the phone.
+      Also check Schedule on that template shows the "media header" refusal.
 
 ## Known issues and limits
 - A row can stay on "sending" if the Worker dies mid-tick (no retry).
@@ -101,6 +108,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-02: media header support on manual template sends (7b-1).
 - 2026-12-02: owner relay now tracks the owner's 24h window and sends the template when it is closed.
 - 2026-12-02: post-refactor re-tests (manual send, scheduled Cancel, multi-contact batch) passed.
 - 2026-12-02: marked drip, stop on reply, Stop N waiting, edit/delete sequence and saved segments as verified live.

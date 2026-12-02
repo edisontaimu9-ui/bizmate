@@ -68,11 +68,51 @@ function metaError(raw, status) {
   return `Meta ${status}: ${msg}`;
 }
 
-async function sendOne(token, phoneNumberId, to, tpl, params) {
-  const template = { name: tpl.name, language: { code: tpl.language } };
-  if (params.length) {
-    template.components = [{ type: "body", parameters: params.map((text) => ({ type: "text", text })) }];
+// Validates the header file the owner chose for a media-header template.
+// Meta fetches the file itself, so it must be a public https link.
+export function parseHeaderMedia(input, tpl) {
+  if (!tpl.mediaHeader) return null;
+  const raw = input && typeof input.url === "string" ? input.url.trim() : "";
+  if (!raw) throw new HttpError(`This template needs a header ${tpl.mediaHeader.toLowerCase()}: add a link or upload a file`, 422);
+  if (raw.length > 2000) throw new HttpError("The header file link is too long", 422);
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    throw new HttpError("The header file link is not a valid URL", 422);
   }
+  if (u.protocol !== "https:" || u.username || u.password || !u.hostname.includes(".")) {
+    throw new HttpError("The header file link must be a public https link", 422);
+  }
+  let filename = "";
+  if (tpl.mediaHeader === "DOCUMENT") {
+    const last = decodeURIComponent(u.pathname.split("/").pop() || "").replace(/^[0-9a-f-]{36}-/i, "");
+    filename = String((input && input.filename) || last || "document.pdf")
+      .replace(/[^a-zA-Z0-9._ -]/g, "_")
+      .slice(0, 100);
+  }
+  return { format: tpl.mediaHeader, url: u.href, filename };
+}
+
+// The "template" object Meta expects, with an optional media header.
+export function buildTemplate(tpl, params, headerMedia) {
+  const template = { name: tpl.name, language: { code: tpl.language } };
+  const components = [];
+  if (headerMedia) {
+    const kind = headerMedia.format.toLowerCase();
+    const file = { link: headerMedia.url };
+    if (kind === "document" && headerMedia.filename) file.filename = headerMedia.filename;
+    components.push({ type: "header", parameters: [{ type: kind, [kind]: file }] });
+  }
+  if (params.length) {
+    components.push({ type: "body", parameters: params.map((text) => ({ type: "text", text })) });
+  }
+  if (components.length) template.components = components;
+  return template;
+}
+
+async function sendOne(token, phoneNumberId, to, tpl, params, headerMedia) {
+  const template = buildTemplate(tpl, params, headerMedia);
   try {
     const res = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
       method: "POST",
@@ -99,7 +139,7 @@ async function sendOne(token, phoneNumberId, to, tpl, params) {
 // Sends one template to one contact with every safety check. Shared by the
 // manual send and the scheduler so they cannot drift apart.
 export async function sendToCustomer(env, opts, id) {
-  const { businessId, templateName, language, tpl, specs, accessToken, phoneNumberId } = opts;
+  const { businessId, templateName, language, tpl, specs, accessToken, phoneNumberId, headerMedia } = opts;
   const result = { contactId: id, name: null, number: null, outcome: "skipped", detail: "" };
   try {
     const customer = await selectOne(env, "customers", { id, business_id: businessId });
@@ -156,7 +196,7 @@ export async function sendToCustomer(env, opts, id) {
       return result;
     }
 
-    const sent = await sendOne(accessToken, phoneNumberId, customer.whatsapp_number, tpl, params);
+    const sent = await sendOne(accessToken, phoneNumberId, customer.whatsapp_number, tpl, params, headerMedia || null);
     if (sent.ok) {
       result.outcome = "accepted";
       result.detail = "Accepted by Meta (delivery not confirmed yet)";
@@ -181,7 +221,7 @@ export async function sendToCustomer(env, opts, id) {
 }
 
 // POST /api/templates/send
-// { templateName, language, contactIds: [uuid], variables: [{mode, value, fallback}] }
+// { templateName, language, contactIds: [uuid], variables: [{mode, value, fallback}], headerMedia?: {url, filename} }
 // Sends one APPROVED template to opted-in contacts only. Consent, template
 // status and duplicates are all re-checked here, never trusted from the browser.
 export async function sendTemplate(request, env) {
@@ -203,11 +243,12 @@ export async function sendTemplate(request, env) {
   const tpl = templates.find((t) => t.name === templateName && t.language === language);
   if (!tpl) throw new HttpError("Template not found in your WhatsApp Business Account", 404);
   if (tpl.status !== "APPROVED") throw new HttpError(`Template is ${tpl.status}, not APPROVED`, 422);
-  if (!tpl.sendable) throw new HttpError(`This template cannot be sent from BizMate yet: it ${tpl.unsupportedReason}`, 422);
+  if (!tpl.manualSendable) throw new HttpError(`This template cannot be sent from BizMate yet: it ${tpl.manualUnsupportedReason}`, 422);
 
   const specs = parseVariables(body.variables ?? [], tpl.paramCount);
+  const headerMedia = parseHeaderMedia(body.headerMedia, tpl);
 
-  const opts = { businessId, templateName, language, tpl, specs, accessToken, phoneNumberId };
+  const opts = { businessId, templateName, language, tpl, specs, accessToken, phoneNumberId, headerMedia };
   const results = [];
   for (const id of ids) results.push(await sendToCustomer(env, opts, id));
 

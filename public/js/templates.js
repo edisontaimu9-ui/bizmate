@@ -3,6 +3,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
 import { fetchSegments, matchesSegment, fillSegmentSelect } from "./segments.js?v=1";
+import { uploadFile } from "./upload.js";
 
 initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
@@ -105,9 +106,11 @@ function render() {
       .map((b) => `<span class="tpl-btn">${escapeHtml(b.type)}: ${escapeHtml(b.text)}${b.url ? " (" + escapeHtml(b.url) + ")" : ""}${b.phone ? " (" + escapeHtml(b.phone) + ")" : ""}</span>`)
       .join("");
     const note =
-      t.status === "APPROVED" && !t.sendable
-        ? `<div class="tpl-meta">Cannot be sent from BizMate yet: it ${escapeHtml(t.unsupportedReason)}</div>`
-        : "";
+      t.status === "APPROVED" && !t.manualSendable
+        ? `<div class="tpl-meta">Cannot be sent from BizMate yet: it ${escapeHtml(t.manualUnsupportedReason || t.unsupportedReason)}</div>`
+        : t.status === "APPROVED" && t.mediaHeader
+          ? `<div class="tpl-meta">Media template: send it from the Send panel with a ${escapeHtml(t.mediaHeader.toLowerCase())} link or upload. Scheduling and sequences do not support it yet.</div>`
+          : "";
     card.innerHTML = `
       <div class="tpl-head">
         <div class="tpl-name">${escapeHtml(t.name)}</div>
@@ -134,12 +137,12 @@ refreshBtn.addEventListener("click", loadAll);
 function currentTemplate() {
   const idx = sendTplEl.value;
   if (idx === "") return null;
-  const sendable = templates.filter((t) => t.sendable);
+  const sendable = templates.filter((t) => t.manualSendable);
   return sendable[Number(idx)] || null;
 }
 
 function rebuildTemplateSelect() {
-  const sendable = templates.filter((t) => t.sendable);
+  const sendable = templates.filter((t) => t.manualSendable);
   sendTplEl.innerHTML = "";
   if (sendable.length === 0) {
     sendTplEl.innerHTML = '<option value="">No sendable templates</option>';
@@ -164,6 +167,41 @@ function onTemplateChange() {
   }
   if (t.category === "UTILITY") {
     sendNoteEl.textContent = "This is a utility template. Do not use it for promotions, Meta can reclassify it as marketing and bill it differently.";
+  }
+  if (t.mediaHeader) {
+    const kind = t.mediaHeader;
+    const label = kind.toLowerCase();
+    const accept = kind === "IMAGE" ? "image/jpeg,image/png" : kind === "DOCUMENT" ? "application/pdf" : "";
+    const box = document.createElement("div");
+    box.className = "hdr-row";
+    box.style.cssText = "display:flex;flex-direction:column;gap:6px;margin-bottom:10px";
+    box.innerHTML = `
+      <strong>Header ${escapeHtml(label)} (required)</strong>
+      <input class="hdr-url" type="url" placeholder="https:// link to the ${escapeHtml(label)}" />
+      ${accept ? `<input class="hdr-file" type="file" accept="${accept}" />` : '<div class="tpl-meta">Videos cannot be uploaded here. Paste a public https link to an MP4 file (max 16 MB).</div>'}
+      <div class="tpl-meta hdr-status"></div>
+    `;
+    sendVarsEl.appendChild(box);
+    const urlEl = box.querySelector(".hdr-url");
+    const stEl = box.querySelector(".hdr-status");
+    urlEl.addEventListener("input", () => {
+      box.dataset.filename = "";
+    });
+    const fileEl = box.querySelector(".hdr-file");
+    if (fileEl) {
+      fileEl.addEventListener("change", async () => {
+        const f = fileEl.files && fileEl.files[0];
+        if (!f) return;
+        stEl.textContent = "Uploading...";
+        try {
+          urlEl.value = await uploadFile(f, "campaign");
+          box.dataset.filename = f.name || "";
+          stEl.textContent = "Uploaded.";
+        } catch (err) {
+          stEl.textContent = err && err.message ? err.message : String(err);
+        }
+      });
+    }
   }
   for (let i = 1; i <= t.paramCount; i++) {
     const row = document.createElement("div");
@@ -203,6 +241,14 @@ function readVars() {
     value: row.querySelector(".var-value").value.trim(),
     fallback: row.querySelector(".var-fallback").value.trim(),
   }));
+}
+
+function readHeaderMedia() {
+  const box = sendVarsEl.querySelector(".hdr-row");
+  if (!box) return null;
+  const url = box.querySelector(".hdr-url").value.trim();
+  if (!url) return null;
+  return { url, filename: box.dataset.filename || "" };
 }
 
 function updatePreview() {
@@ -324,6 +370,11 @@ sendBtn.addEventListener("click", async () => {
       return;
     }
   }
+  const hm = readHeaderMedia();
+  if (t.mediaHeader && (!hm || !/^https:\/\//i.test(hm.url))) {
+    sendErrorEl.textContent = `Add a header ${t.mediaHeader.toLowerCase()}: an https link or an uploaded file.`;
+    return;
+  }
   const ids = [...selected];
   if (ids.length === 0) {
     sendErrorEl.textContent = "Select at least one contact.";
@@ -342,7 +393,7 @@ sendBtn.addEventListener("click", async () => {
       sendStatusEl.textContent = `Sending ${Math.min(i + CHUNK, ids.length)} of ${ids.length}...`;
       const data = await apiFetch("/api/templates/send", {
         method: "POST",
-        body: { templateName: t.name, language: t.language, contactIds: chunk, variables: vars },
+        body: { templateName: t.name, language: t.language, contactIds: chunk, variables: vars, headerMedia: hm },
       });
       let chunkAccepted = 0, chunkFailed = 0;
       for (const r of data.results || []) {

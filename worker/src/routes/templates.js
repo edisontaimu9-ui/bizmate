@@ -53,7 +53,7 @@ function placeholders(text) {
 
 const KNOWN_COMPONENTS = new Set(["HEADER", "BODY", "FOOTER", "BUTTONS"]);
 
-function shapeTemplate(t) {
+export function shapeTemplate(t) {
   const comps = Array.isArray(t.components) ? t.components : [];
   const find = (type) => comps.find((c) => c && c.type === type);
   const header = find("HEADER");
@@ -61,15 +61,19 @@ function shapeTemplate(t) {
   const footer = find("FOOTER");
   const buttons = find("BUTTONS");
 
+  const mediaHeader =
+    header && ["IMAGE", "VIDEO", "DOCUMENT"].includes(header.format) ? header.format : null;
   let unsupported = null;
-  const flag = (why) => {
+  let unsupportedBesidesMedia = null;
+  const flag = (why, isMedia = false) => {
     if (!unsupported) unsupported = why;
+    if (!isMedia && !unsupportedBesidesMedia) unsupportedBesidesMedia = why;
   };
   for (const c of comps) {
     if (c && !KNOWN_COMPONENTS.has(c.type)) flag(`uses a ${c.type} component`);
   }
   if (header) {
-    if (header.format !== "TEXT") flag("has a media header");
+    if (header.format !== "TEXT") flag("has a media header", mediaHeader !== null);
     else if (placeholders(header.text).count > 0 || placeholders(header.text).named) flag("has a variable in the header");
   }
   const bodyText = (body && body.text) || "";
@@ -102,6 +106,9 @@ function shapeTemplate(t) {
     paramCount: ph.count,
     sendable: status === "APPROVED" && !unsupported,
     unsupportedReason: unsupported,
+    mediaHeader,
+    manualSendable: status === "APPROVED" && !unsupportedBesidesMedia,
+    manualUnsupportedReason: unsupportedBesidesMedia,
   };
 }
 
