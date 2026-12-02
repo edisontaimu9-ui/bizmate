@@ -90,6 +90,12 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
       the last row is the link button value (use Fixed text, e.g. test1), send to the test contact, tap the button
       on the phone and check the opened link ends with test1. Then try Schedule and a sequence step the same way.
 
+- [ ] Bell Problems (alerts): open the bell on any page. Any failed send of the last 7 days (see Recent sends on
+      Templates) shows under "Problems" with a count and the Meta reason, newest first, and the badge counts them.
+      Tap a row, it opens Templates (or Sequences). Clear problems empties the list and the badge on this device.
+      To force a new one: opt in the fake contact Ben on Contacts, send an approved utility template to Ben only,
+      wait a minute, reload: a row appears. Then set Ben back to Unknown.
+
 - [x] Analytics (7c): open Templates page, Analytics card shows counts matching Recent sends; 7, 30 and 90 day
       pickers reload; a template with no sends in range is absent; per-day rows use Malawi time.
 
@@ -102,6 +108,8 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
       full number (265...) and no duplicate is created. Also try a .xls file (expect the refusal message) and a CSV.
 
 ## Known issues and limits
+- Meta review pending, submitted 2 Dec: media_promo_test (22:13) and link_promo_test (23:30, Marketing, body "Hello {{1}}, here is the link to our test offer.", URL button https://trybizmate.online/?r={{1}}). Needed for the 7b live tests.
+- Bell Problems: a delivery failure that Meta reports after you tapped Clear for an older send stays hidden (the row keeps its send time). Clearing is per device.
 - public/js/csv.js is unused: contacts.js has its own inline copy of the CSV code.
 - A row can stay on "sending" if the Worker dies mid-tick (no retry).
 - The per-tick send budget is global across tenants (fairness per business is a
@@ -122,7 +130,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   WhatsApp account (expires 4/2027).
 - Automate DB backups to Drive (Termux cron 02:00, ~/backup.log).
 - Real push notifications (VAPID, push_subscriptions table).
-- Failure alerts for Worker errors and WhatsApp delivery failures.
+- Failure alerts: Worker exceptions that are not stored in the DB are still not covered (see Problems in the bell below). Turn on failure emails in the cron-job.org job so a dead scheduler is noticed.
 - Upgrade wrangler (build log warns 3.114.17 is out of date).
 - Per-business send fairness, sequence-level pause, retry for stuck "sending".
 
@@ -131,6 +139,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-02: failure alerts in the bell (GET /api/alerts built from template_sends, scheduled_sends and drip_enrollments, Problems section with Clear in bell.js). No DB change.
 - 2026-12-02: link button variable support (7b-3): worker shape adds buttonVars and totalVars, send adds the button component, forms show one extra row per link variable (templates.js ?v=7, sequences.js ?v=5).
 - 2026-12-02: media header in scheduled sends and drip steps (7b-2). SQL run first: ALTER TABLE scheduled_sends ADD COLUMN IF NOT EXISTS header_media jsonb; ALTER TABLE drip_steps ADD COLUMN IF NOT EXISTS header_media jsonb; (templates.js ?v=6, schedule.js ?v=2, sequences.js ?v=4).
 - 2026-12-02: Excel import verified live (one contact for the 3 number formats, .xls refusal, CSV ok).

@@ -29,6 +29,8 @@ import { apiFetch } from "./api.js";
       ".bell-prev{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
       ".bell-empty{padding:12px 10px;font-size:14px;color:var(--muted)}" +
       ".bell-update{display:flex;align-items:center;gap:10px;padding:10px;background:#0f7a6e;color:#fff;border-radius:10px;margin-bottom:6px;font-size:14px}" +
+      ".bell-alert .bell-prev{white-space:normal}" +
+      ".bell-clear{display:block;margin:4px 10px 10px;padding:8px 12px;background:transparent;color:var(--teal-dark);border:1px solid var(--border);border-radius:8px;font-size:14px;width:auto}" +
       ".bell-update span{flex:1}" +
       ".bell-update button{background:#fff;color:#0f7a6e;border:0;border-radius:8px;padding:8px 12px;font-weight:600;font-size:14px;margin:0;width:auto}";
     document.head.appendChild(st);
@@ -61,6 +63,7 @@ import { apiFetch } from "./api.js";
   document.body.appendChild(panel);
 
   let waiting = [];
+  let alertsAll = [];
   let updateReady = !!window.__updateReady;
   let loadedAt = 0;
   let loading = false;
@@ -82,8 +85,18 @@ import { apiFetch } from "./api.js";
   function stamp(c) { return c.last_message_at || "-"; }
   let seen = readSeen();
 
+  // Problems (failed sends) are cleared per device with the Clear button.
+  const ALERT_KEY = "bizmate-alerts-cleared";
+  function clearedAt() {
+    try { return Number(localStorage.getItem(ALERT_KEY)) || 0; } catch (e) { return 0; }
+  }
+  function visibleAlerts() {
+    const cut = clearedAt();
+    return alertsAll.filter((a) => (Date.parse(a.at) || 0) > cut);
+  }
+
   function render() {
-    const n = waiting.length;
+    const n = waiting.length + visibleAlerts().length;
     badge.hidden = n === 0;
     badge.textContent = n > 99 ? "99+" : String(n);
     dot.hidden = !updateReady;
@@ -103,6 +116,38 @@ import { apiFetch } from "./api.js";
       row.appendChild(msg);
       row.appendChild(reload);
       panel.appendChild(row);
+    }
+
+    const problems = visibleAlerts();
+    if (problems.length) {
+      const ph = document.createElement("div");
+      ph.className = "bell-head";
+      ph.textContent = "Problems, last 7 days";
+      panel.appendChild(ph);
+      for (const p of problems) {
+        const a = document.createElement("a");
+        a.className = "bell-row bell-alert";
+        a.href = p.href === "sequences.html" ? "sequences.html" : "templates.html";
+        const t = document.createElement("div");
+        t.className = "bell-name";
+        t.textContent = p.title;
+        const d = document.createElement("div");
+        d.className = "bell-prev";
+        d.textContent = p.detail;
+        a.appendChild(t);
+        a.appendChild(d);
+        panel.appendChild(a);
+      }
+      const clear = document.createElement("button");
+      clear.type = "button";
+      clear.className = "bell-clear";
+      clear.textContent = "Clear problems";
+      clear.addEventListener("click", () => {
+        const newest = Math.max(Date.now(), ...problems.map((p) => Date.parse(p.at) || 0));
+        try { localStorage.setItem(ALERT_KEY, String(newest)); } catch (e) {}
+        render();
+      });
+      panel.appendChild(clear);
     }
 
     const head = document.createElement("div");
@@ -143,6 +188,12 @@ import { apiFetch } from "./api.js";
     loading = true;
     try {
       const list = await apiFetch("/api/conversations");
+      try {
+        const al = await apiFetch("/api/alerts");
+        alertsAll = al && Array.isArray(al.alerts) ? al.alerts : [];
+      } catch (e) {
+        alertsAll = [];
+      }
       human = (Array.isArray(list) ? list : []).filter((c) => c.status === "human");
       seen = readSeen();
       const keep = {};
