@@ -35,6 +35,8 @@ const sendResultsEl = document.getElementById("send-results");
 let templates = [];
 let contacts = [];
 const selected = new Set();
+// Read by schedule.js at click time (function declarations below are hoisted).
+window.bizmateSendState = { selected, get template() { return currentTemplate(); }, readVars: () => readVars() };
 
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

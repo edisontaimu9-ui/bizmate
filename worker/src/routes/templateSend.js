@@ -19,7 +19,7 @@ function clean(v, max = 200) {
   return String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
-function parseVariables(input, expected) {
+export function parseVariables(input, expected) {
   if (!Array.isArray(input) || input.length !== expected || input.length > MAX_VARS) {
     throw new HttpError(`This template needs exactly ${expected} variable(s)`, 422);
   }
@@ -96,6 +96,89 @@ async function sendOne(token, phoneNumberId, to, tpl, params) {
   }
 }
 
+// Sends one template to one contact with every safety check. Shared by the
+// manual send and the scheduler so they cannot drift apart.
+export async function sendToCustomer(env, opts, id) {
+  const { businessId, templateName, language, tpl, specs, accessToken, phoneNumberId } = opts;
+  const result = { contactId: id, name: null, number: null, outcome: "skipped", detail: "" };
+  try {
+    const customer = await selectOne(env, "customers", { id, business_id: businessId });
+    if (!customer) {
+      result.detail = "Contact not found";
+      return result;
+    }
+    result.name = customer.name || null;
+    result.number = customer.whatsapp_number;
+    if (customer.opt_in_status !== "opted_in") {
+      result.detail = `Not opted in (${customer.opt_in_status || "unknown"})`;
+      return result;
+    }
+
+    const params = specs.map((s) => resolveParam(s, customer));
+    const missing = params.findIndex((p) => !p);
+    if (missing !== -1) {
+      result.detail = `No value for {{${missing + 1}}} and no fallback`;
+      return result;
+    }
+
+    const recent = await selectMany(
+      env,
+      "template_sends",
+      { business_id: businessId, customer_id: id, template_name: templateName },
+      { order: "created_at.desc", limit: 1 }
+    );
+    const last = recent[0];
+    if (
+      last &&
+      (last.status === "pending" || last.status === "accepted") &&
+      Date.now() - new Date(last.created_at).getTime() < DUP_WINDOW_MS
+    ) {
+      result.detail = "Same template already sent to this contact in the last 10 minutes";
+      return result;
+    }
+
+    // Record first, send second, update third. If the Worker dies after
+    // Meta accepts, the row stays "pending" instead of the send vanishing.
+    let row;
+    try {
+      row = await insertOne(env, "template_sends", {
+        business_id: businessId,
+        customer_id: id,
+        template_name: templateName,
+        language,
+        status: "pending",
+      });
+    } catch (err) {
+      console.error("template_sends insert failed", err instanceof Error ? err.message : String(err));
+      result.outcome = "failed";
+      result.detail = "Could not record the send, so nothing was sent";
+      return result;
+    }
+
+    const sent = await sendOne(accessToken, phoneNumberId, customer.whatsapp_number, tpl, params);
+    if (sent.ok) {
+      result.outcome = "accepted";
+      result.detail = "Accepted by Meta (delivery not confirmed yet)";
+    } else {
+      result.outcome = "failed";
+      result.detail = sent.error;
+      console.error("template send failed", sent.error);
+    }
+    try {
+      await updateOne(env, "template_sends", { id: row.id, business_id: businessId },
+        sent.ok ? { status: "accepted", wamid: sent.wamid } : { status: "failed", error: sent.error.slice(0, 500) });
+    } catch (err) {
+      console.error("template_sends update failed", err instanceof Error ? err.message : String(err));
+      result.detail += ". Saving the result failed.";
+    }
+  } catch (err) {
+    console.error("template send error", err instanceof Error ? err.message : String(err));
+    result.outcome = "failed";
+    result.detail = "Unexpected error";
+  }
+  return result;
+}
+
 // POST /api/templates/send
 // { templateName, language, contactIds: [uuid], variables: [{mode, value, fallback}] }
 // Sends one APPROVED template to opted-in contacts only. Consent, template
@@ -123,86 +206,9 @@ export async function sendTemplate(request, env) {
 
   const specs = parseVariables(body.variables ?? [], tpl.paramCount);
 
+  const opts = { businessId, templateName, language, tpl, specs, accessToken, phoneNumberId };
   const results = [];
-  for (const id of ids) {
-    const result = { contactId: id, name: null, number: null, outcome: "skipped", detail: "" };
-    results.push(result);
-    try {
-      const customer = await selectOne(env, "customers", { id, business_id: businessId });
-      if (!customer) {
-        result.detail = "Contact not found";
-        continue;
-      }
-      result.name = customer.name || null;
-      result.number = customer.whatsapp_number;
-      if (customer.opt_in_status !== "opted_in") {
-        result.detail = `Not opted in (${customer.opt_in_status || "unknown"})`;
-        continue;
-      }
-
-      const params = specs.map((s) => resolveParam(s, customer));
-      const missing = params.findIndex((p) => !p);
-      if (missing !== -1) {
-        result.detail = `No value for {{${missing + 1}}} and no fallback`;
-        continue;
-      }
-
-      const recent = await selectMany(
-        env,
-        "template_sends",
-        { business_id: businessId, customer_id: id, template_name: templateName },
-        { order: "created_at.desc", limit: 1 }
-      );
-      const last = recent[0];
-      if (
-        last &&
-        (last.status === "pending" || last.status === "accepted") &&
-        Date.now() - new Date(last.created_at).getTime() < DUP_WINDOW_MS
-      ) {
-        result.detail = "Same template already sent to this contact in the last 10 minutes";
-        continue;
-      }
-
-      // Record first, send second, update third. If the Worker dies after
-      // Meta accepts, the row stays "pending" instead of the send vanishing.
-      let row;
-      try {
-        row = await insertOne(env, "template_sends", {
-          business_id: businessId,
-          customer_id: id,
-          template_name: templateName,
-          language,
-          status: "pending",
-        });
-      } catch (err) {
-        console.error("template_sends insert failed", err instanceof Error ? err.message : String(err));
-        result.outcome = "failed";
-        result.detail = "Could not record the send, so nothing was sent";
-        continue;
-      }
-
-      const sent = await sendOne(accessToken, phoneNumberId, customer.whatsapp_number, tpl, params);
-      if (sent.ok) {
-        result.outcome = "accepted";
-        result.detail = "Accepted by Meta (delivery not confirmed yet)";
-      } else {
-        result.outcome = "failed";
-        result.detail = sent.error;
-        console.error("template send failed", sent.error);
-      }
-      try {
-        await updateOne(env, "template_sends", { id: row.id, business_id: businessId },
-          sent.ok ? { status: "accepted", wamid: sent.wamid } : { status: "failed", error: sent.error.slice(0, 500) });
-      } catch (err) {
-        console.error("template_sends update failed", err instanceof Error ? err.message : String(err));
-        result.detail += ". Saving the result failed.";
-      }
-    } catch (err) {
-      console.error("template send error", err instanceof Error ? err.message : String(err));
-      result.outcome = "failed";
-      result.detail = "Unexpected error";
-    }
-  }
+  for (const id of ids) results.push(await sendToCustomer(env, opts, id));
 
   return json({ template: templateName, language, results });
 }

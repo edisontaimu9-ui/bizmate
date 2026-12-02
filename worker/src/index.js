@@ -2,6 +2,8 @@ import { listContacts, createContact, updateContact, importContacts } from "./ro
 import { listTemplates } from "./routes/templates.js";
 import { sendTemplate } from "./routes/templateSend.js";
 import { listTemplateSends } from "./routes/templateHistory.js";
+import { scheduleTemplate, listScheduled, cancelScheduled } from "./routes/scheduledSends.js";
+import { runScheduledSends } from "./lib/scheduler.js";
 import { updateCustomerConsent } from "./routes/conversations.js";
 import { json, errorResponse, HttpError } from "./lib/http.js";
 import { createProfile, getProfile, updateProfileName } from "./routes/auth.js";
@@ -53,6 +55,9 @@ const routes = [
   ["GET", "/api/templates", listTemplates],
   ["POST", "/api/templates/send", sendTemplate],
   ["GET", "/api/templates/sends", listTemplateSends],
+  ["POST", "/api/templates/schedule", scheduleTemplate],
+  ["GET", "/api/templates/scheduled", listScheduled],
+  ["POST", "/api/templates/scheduled/cancel", cancelScheduled],
   ["GET", "/api/conversations", listConversations],
   ["GET", "/api/conversations/:id", getConversation],
   ["PATCH", "/api/conversations/:id/consent", updateCustomerConsent],
@@ -146,6 +151,9 @@ function allowedOrigin(request, env) {
 }
 
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runScheduledSends(env));
+  },
   async fetch(request, env, ctx) {
     const res = await handler.fetch(request, env, ctx);
     const headers = new Headers(res.headers);

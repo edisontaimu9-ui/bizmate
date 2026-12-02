@@ -1,0 +1,69 @@
+import { query, updateOne } from "./db.js";
+import { loadVerifiedTemplates } from "../routes/templates.js";
+import { sendToCustomer, parseVariables } from "../routes/templateSend.js";
+
+// Per tick. Same reason as the manual send limit: Workers cap subrequests.
+const BATCH = 5;
+
+// Claim due rows atomically so two overlapping ticks never take the same row.
+const CLAIM_SQL =
+  "UPDATE scheduled_sends SET status = 'sending', processed_at = now() WHERE id IN (" +
+  "SELECT id FROM scheduled_sends WHERE status = 'scheduled' AND run_at <= now() " +
+  "ORDER BY run_at, id LIMIT " + BATCH + " FOR UPDATE SKIP LOCKED) RETURNING *";
+
+function msg(err) {
+  return err instanceof Error ? err.message : String(err);
+}
+
+async function processRow(env, row, cache) {
+  try {
+    let info = cache.get(row.business_id);
+    if (!info) {
+      try {
+        info = { ok: await loadVerifiedTemplates(env, row.business_id) };
+      } catch (err) {
+        info = { error: msg(err) };
+      }
+      cache.set(row.business_id, info);
+    }
+    if (info.error) return { status: "failed", detail: "Could not load templates: " + info.error };
+    const { phoneNumberId, templates, accessToken } = info.ok;
+    const tpl = templates.find((t) => t.name === row.template_name && t.language === row.language);
+    if (!tpl) return { status: "failed", detail: "Template no longer found" };
+    if (tpl.status !== "APPROVED" || !tpl.sendable) {
+      return { status: "failed", detail: `Template is ${tpl.status} or not sendable now` };
+    }
+    const specs = parseVariables(row.variables, tpl.paramCount);
+    const r = await sendToCustomer(
+      env,
+      { businessId: row.business_id, templateName: row.template_name, language: row.language, tpl, specs, accessToken, phoneNumberId },
+      row.customer_id
+    );
+    if (r.outcome === "accepted") return { status: "sent", detail: r.detail };
+    if (r.outcome === "failed") return { status: "failed", detail: r.detail };
+    return { status: "skipped", detail: r.detail };
+  } catch (err) {
+    console.error("scheduled send error", msg(err));
+    return { status: "failed", detail: "Unexpected error" };
+  }
+}
+
+export async function runScheduledSends(env) {
+  let rows;
+  try {
+    rows = await query(env, CLAIM_SQL, []);
+  } catch (err) {
+    console.error("scheduler claim failed", msg(err));
+    return;
+  }
+  if (!rows.length) return;
+  const cache = new Map();
+  for (const row of rows) {
+    const out = await processRow(env, row, cache);
+    try {
+      await updateOne(env, "scheduled_sends", { id: row.id }, { status: out.status, detail: String(out.detail || "").slice(0, 300) });
+    } catch (err) {
+      console.error("scheduled_sends update failed", msg(err));
+    }
+  }
+}

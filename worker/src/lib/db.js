@@ -51,7 +51,7 @@ function parsePgArray(s) {
   return out;
 }
 
-async function query(env, text, params = []) {
+export async function query(env, text, params = []) {
   const res = await fetch(endpoint(env), {
     method: "POST",
     headers: {
