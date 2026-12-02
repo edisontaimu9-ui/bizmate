@@ -113,7 +113,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 
 - [x] Push with the customer name, verified live 2026-12-03: Settings, Send test shows "Test notification. Push is working." (proves encryption). Then a customer message in a human chat shows "<name> is waiting for you.", a photo shows "<name> sent a photo." and a voice note "<name> sent a voice note.". Tapping opens that chat directly. If a push shows the old fixed text, encryption fell back to an empty push (check Worker logs for "encryption failed").
 
-- [ ] Push for failed sends: with notifications on, opt in the fake contact Ben on Contacts, send an approved utility template to Ben only (Templates page), wait about a minute. Expect a push 'Template "<name>" could not be delivered to a contact. See Problems in the bell.' and the same row under Problems in the bell. Tapping the push opens Templates. Then set Ben back to Unknown. The scheduled send and sequence step pushes (failures before Meta, one push per business per tick, tags problem-sched and problem-seq) are covered by a mocked code test only.
+- [x] Push for failed sends, delivery failure path verified live 2026-12-03: with notifications on, opt in the fake contact Ben on Contacts, send an approved utility template to Ben only (Templates page), wait about a minute. Expect a push 'Template "<name>" could not be delivered. See Problems in the bell.' and the same row under Problems in the bell. Tapping the push opens Templates. Then set Ben back to Unknown. The scheduled send and sequence step pushes (failures before Meta, one push per business per tick, tags problem-sched and problem-seq) are covered by a mocked code test only.
 
 ## Known issues and limits
 - Meta review pending, submitted 2 Dec: media_promo_test (22:13) and link_promo_test (23:30, Marketing, body "Hello {{1}}, here is the link to our test offer.", URL button https://trybizmate.online/?r={{1}}). Needed for the 7b live tests.
@@ -147,6 +147,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-03: failed send push verified live (delivery failure path); wording shortened to 'Template "<name>" could not be delivered. See Problems in the bell.'
 - 2026-12-03: push for failed sends: pushProblem, noteFailure and pushFailures in webpush.js (one push per business per tick for failed scheduled sends and sequence steps, one push per late Meta delivery failure in recordTemplateStatus), buildMessage takes tag and url. Worker only, no DB change, no page script change. Push with the customer name verified live. Housekeeping done: Ben back to Unknown, cron-job.org failure emails on, inactive scheduler copy job deleted.
 - 2026-12-03: push with the customer name: RFC 8291 encrypted payload in webpush.js (encryptPayload, falls back to an empty push on error), per chat Topic and tag, notification opens conversation.html?id=..., sw.js parses the JSON payload. Test route sends a text push.
 - 2026-12-03: push for inbound photos and voice notes (pushToBusiness in inboundMedia.js before the owner forward).

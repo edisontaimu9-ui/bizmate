@@ -48,7 +48,7 @@ export async function recordTemplateStatus(env, st) {
         env,
         row.business_id,
         "send",
-        `Template "${row.template_name || "message"}" could not be delivered to a contact. See Problems in the bell.`,
+        `Template "${row.template_name || "message"}" could not be delivered. See Problems in the bell.`,
         "/pages/templates.html"
       ); // never throws
     }
