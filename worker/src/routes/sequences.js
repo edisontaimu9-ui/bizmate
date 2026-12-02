@@ -3,7 +3,7 @@ import { requireBusiness } from "../middleware/requireBusiness.js";
 import { query } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 import { loadVerifiedTemplates } from "./templates.js";
-import { parseVariables } from "./templateSend.js";
+import { parseVariables, parseHeaderMedia } from "./templateSend.js";
 
 const MAX_STEPS = 10;
 const MAX_CONTACTS = 100;
@@ -26,22 +26,28 @@ async function validateSteps(env, businessId, rawSteps) {
     const tpl = templates.find((t) => t.name === templateName && t.language === language);
     if (!tpl) throw new HttpError(`Step ${n}: template not found`, 404);
     if (tpl.status !== "APPROVED") throw new HttpError(`Step ${n}: template is ${tpl.status}, not APPROVED`, 422);
-    if (!tpl.sendable) throw new HttpError(`Step ${n}: template cannot be sent from BizMate yet`, 422);
+    if (!tpl.manualSendable) throw new HttpError(`Step ${n}: template cannot be sent from BizMate yet`, 422);
     let variables;
     try {
       variables = parseVariables(s.variables ?? [], tpl.paramCount);
     } catch (err) {
       throw new HttpError(`Step ${n}: ${err instanceof Error ? err.message : "invalid variables"}`, 422);
     }
-    return { position: n, templateName, language, delayMinutes: delay, variables };
+    let headerMedia = null;
+    try {
+      headerMedia = parseHeaderMedia(s.headerMedia, tpl);
+    } catch (err) {
+      throw new HttpError(`Step ${n}: ${err instanceof Error ? err.message : "invalid header file"}`, 422);
+    }
+    return { position: n, templateName, language, delayMinutes: delay, variables, headerMedia };
   });
 }
 
 async function insertSteps(env, businessId, sequenceId, steps) {
   await query(
     env,
-    "INSERT INTO drip_steps (sequence_id, business_id, position, template_name, language, variables, delay_minutes) " +
-      "SELECT $1::uuid, $2::text, (s->>'position')::int, s->>'templateName', s->>'language', s->'variables', (s->>'delayMinutes')::int " +
+    "INSERT INTO drip_steps (sequence_id, business_id, position, template_name, language, variables, delay_minutes, header_media) " +
+      "SELECT $1::uuid, $2::text, (s->>'position')::int, s->>'templateName', s->>'language', s->'variables', (s->>'delayMinutes')::int, NULLIF(s->'headerMedia', 'null'::jsonb) " +
       "FROM jsonb_array_elements($3::jsonb) AS s",
     [sequenceId, businessId, JSON.stringify(steps)]
   );
@@ -70,13 +76,7 @@ export async function createSequence(request, env) {
   const sequenceId = seq[0] && seq[0].id;
   if (!sequenceId) throw new Error("Could not create sequence");
   try {
-    await query(
-      env,
-      "INSERT INTO drip_steps (sequence_id, business_id, position, template_name, language, variables, delay_minutes) " +
-        "SELECT $1::uuid, $2::text, (s->>'position')::int, s->>'templateName', s->>'language', s->'variables', (s->>'delayMinutes')::int " +
-        "FROM jsonb_array_elements($3::jsonb) AS s",
-      [sequenceId, businessId, JSON.stringify(steps)]
-    );
+    await insertSteps(env, businessId, sequenceId, steps);
   } catch (err) {
     await query(env, "DELETE FROM drip_sequences WHERE id = $1::uuid", [sequenceId]).catch(() => {});
     throw err;
@@ -95,6 +95,18 @@ function parseStoredVariables(v) {
   return Array.isArray(v) ? v : [];
 }
 
+function parseStoredMedia(v) {
+  if (typeof v === "string") {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      return null;
+    }
+  }
+  if (!v || typeof v !== "object" || typeof v.url !== "string") return null;
+  return { url: v.url, filename: typeof v.filename === "string" ? v.filename : "" };
+}
+
 // GET /api/sequences : last 20 sequences with steps and enrollment counts.
 export async function listSequences(request, env) {
   const { uid } = await requireAuth(request, env);
@@ -106,7 +118,7 @@ export async function listSequences(request, env) {
   );
   const steps = await query(
     env,
-    "SELECT sequence_id, position, template_name, language, variables, delay_minutes FROM drip_steps WHERE business_id = $1 ORDER BY sequence_id, position",
+    "SELECT sequence_id, position, template_name, language, variables, delay_minutes, header_media FROM drip_steps WHERE business_id = $1 ORDER BY sequence_id, position",
     [businessId]
   );
   const counts = await query(
@@ -130,6 +142,7 @@ export async function listSequences(request, env) {
             language: s.language,
             variables: parseStoredVariables(s.variables),
             delayMinutes: Number(s.delay_minutes),
+            headerMedia: parseStoredMedia(s.header_media),
           })),
         counts: c,
       };

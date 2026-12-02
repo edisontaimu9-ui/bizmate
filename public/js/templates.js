@@ -40,7 +40,7 @@ let templates = [];
 let contacts = [];
 const selected = new Set();
 // Read by schedule.js at click time (function declarations below are hoisted).
-window.bizmateSendState = { selected, get template() { return currentTemplate(); }, readVars: () => readVars() };
+window.bizmateSendState = { selected, get template() { return currentTemplate(); }, readVars: () => readVars(), readHeaderMedia: () => readHeaderMedia() };
 
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -109,7 +109,7 @@ function render() {
       t.status === "APPROVED" && !t.manualSendable
         ? `<div class="tpl-meta">Cannot be sent from BizMate yet: it ${escapeHtml(t.manualUnsupportedReason || t.unsupportedReason)}</div>`
         : t.status === "APPROVED" && t.mediaHeader
-          ? `<div class="tpl-meta">Media template: send it from the Send panel with a ${escapeHtml(t.mediaHeader.toLowerCase())} link or upload. Scheduling and sequences do not support it yet.</div>`
+          ? `<div class="tpl-meta">Media template: send it from the Send panel with a ${escapeHtml(t.mediaHeader.toLowerCase())} link or upload when you send it, schedule it or use it in a sequence step.</div>`
           : "";
     card.innerHTML = `
       <div class="tpl-head">

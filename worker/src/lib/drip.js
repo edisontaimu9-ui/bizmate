@@ -1,7 +1,7 @@
 import { query, updateOne } from "./db.js";
 import { runScheduledSends } from "./scheduler.js";
 import { loadVerifiedTemplates } from "../routes/templates.js";
-import { sendToCustomer, parseVariables } from "../routes/templateSend.js";
+import { sendToCustomer, parseVariables, storedHeaderMedia } from "../routes/templateSend.js";
 
 // Scheduled sends and drip steps share one budget per tick (Workers cap
 // subrequests), so a busy schedule can delay drips a little.
@@ -47,7 +47,7 @@ async function runDripSteps(env, limit) {
   const seqs = await query(env, "SELECT id, stop_on_reply, active FROM drip_sequences WHERE id = ANY($1::uuid[])", [seqIds]);
   const steps = await query(
     env,
-    "SELECT sequence_id, position, template_name, language, variables, delay_minutes FROM drip_steps WHERE sequence_id = ANY($1::uuid[]) ORDER BY sequence_id, position",
+    "SELECT sequence_id, position, template_name, language, variables, delay_minutes, header_media FROM drip_steps WHERE sequence_id = ANY($1::uuid[]) ORDER BY sequence_id, position",
     [seqIds]
   );
   const repliedRows = await query(
@@ -100,12 +100,18 @@ async function processEnrollment(env, row, seqMap, steps, replied, cache) {
     const { phoneNumberId, templates, accessToken } = info.ok;
     const tpl = templates.find((t) => t.name === step.template_name && t.language === step.language);
     if (!tpl) return { status: "failed", detail: "Template no longer found" };
-    if (tpl.status !== "APPROVED" || !tpl.sendable) return { status: "failed", detail: `Template is ${tpl.status} or not sendable now` };
+    if (tpl.status !== "APPROVED" || !tpl.manualSendable) return { status: "failed", detail: `Template is ${tpl.status} or not sendable now` };
 
     const specs = parseVariables(step.variables, tpl.paramCount);
+    let headerMedia = null;
+    try {
+      headerMedia = storedHeaderMedia(step.header_media, tpl);
+    } catch (err) {
+      return { status: "failed", detail: msg(err).slice(0, 300) };
+    }
     const r = await sendToCustomer(
       env,
-      { businessId: row.business_id, templateName: step.template_name, language: step.language, tpl, specs, accessToken, phoneNumberId },
+      { businessId: row.business_id, templateName: step.template_name, language: step.language, tpl, specs, accessToken, phoneNumberId, headerMedia },
       row.customer_id
     );
 

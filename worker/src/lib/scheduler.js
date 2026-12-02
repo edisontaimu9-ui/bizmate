@@ -1,6 +1,6 @@
 import { query, updateOne } from "./db.js";
 import { loadVerifiedTemplates } from "../routes/templates.js";
-import { sendToCustomer, parseVariables } from "../routes/templateSend.js";
+import { sendToCustomer, parseVariables, storedHeaderMedia } from "../routes/templateSend.js";
 
 // Per tick. Same reason as the manual send limit: Workers cap subrequests.
 const BATCH = 5;
@@ -30,13 +30,19 @@ async function processRow(env, row, cache) {
     const { phoneNumberId, templates, accessToken } = info.ok;
     const tpl = templates.find((t) => t.name === row.template_name && t.language === row.language);
     if (!tpl) return { status: "failed", detail: "Template no longer found" };
-    if (tpl.status !== "APPROVED" || !tpl.sendable) {
+    if (tpl.status !== "APPROVED" || !tpl.manualSendable) {
       return { status: "failed", detail: `Template is ${tpl.status} or not sendable now` };
     }
     const specs = parseVariables(row.variables, tpl.paramCount);
+    let headerMedia = null;
+    try {
+      headerMedia = storedHeaderMedia(row.header_media, tpl);
+    } catch (err) {
+      return { status: "failed", detail: msg(err).slice(0, 300) };
+    }
     const r = await sendToCustomer(
       env,
-      { businessId: row.business_id, templateName: row.template_name, language: row.language, tpl, specs, accessToken, phoneNumberId },
+      { businessId: row.business_id, templateName: row.template_name, language: row.language, tpl, specs, accessToken, phoneNumberId, headerMedia },
       row.customer_id
     );
     if (r.outcome === "accepted") return { status: "sent", detail: r.detail };

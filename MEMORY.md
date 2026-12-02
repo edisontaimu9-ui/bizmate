@@ -51,8 +51,8 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - [x] 6c Edit and delete drip sequences (verified live)
 - [x] 6d App-wide button feedback (verified live)
 - [x] 7a Saved segments by tags and custom fields (verified live)
-- [~] 7b-1 Media header (image, PDF, video link) on manual template sends. Scheduling and sequences still reject media templates.
-- [ ] 7b-2 Media header in scheduled sends and drip steps (needs a DB column)
+- [~] 7b-1 Media header (image, PDF, video link) on manual template sends.
+- [~] 7b-2 Media header in scheduled sends and drip steps. Columns scheduled_sends.header_media and drip_steps.header_media (jsonb {url, filename}). Schedule and sequence steps accept media templates; the file is re-validated at send time.
 - [ ] 7b-3 Link buttons with a variable
 - [x] 7c Analytics (GET /api/templates/analytics, Analytics card on the Templates page; totals, per template, per day, rates from template_sends; stat tiles, per-template funnel bars and a daily bar chart added)
 - [x] Excel import (verified live 2026-12-02): .xlsx (and .xlsm) on the Contacts import card, first visible sheet, own reader public/js/xlsx-reader.js loaded only for Excel files, same mapping screen as CSV. A 9 digit number cell in the phone column gets a leading 0 back. .xls and .xlsb are refused with a message.
@@ -78,7 +78,12 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - [ ] Media header send (7b-1): needs an approved template with an IMAGE or DOCUMENT header
       (create it in Meta). On the Templates page pick it, upload a JPEG, PNG or PDF (or
       paste an https link), send to the test contact, expect the file plus text on the phone.
-      Also check Schedule on that template shows the "media header" refusal.
+      (Schedule no longer refuses media templates since 7b-2, see the next test.)
+
+- [ ] Media header in schedule and drip (7b-2): needs media_promo_test Active. On Templates pick it, add the
+      file, fill {{1}}, Schedule for the test contact 3 minutes ahead, expect file plus text. On Sequences make
+      a 1 step sequence with that template and a file, enroll the test contact, expect file plus text, and
+      Edit shows the saved link. Also schedule a plain text template to confirm nothing else changed.
 
 - [x] Analytics (7c): open Templates page, Analytics card shows counts matching Recent sends; 7, 30 and 90 day
       pickers reload; a template with no sends in range is absent; per-day rows use Malawi time.
@@ -121,6 +126,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-02: media header in scheduled sends and drip steps (7b-2). SQL run first: ALTER TABLE scheduled_sends ADD COLUMN IF NOT EXISTS header_media jsonb; ALTER TABLE drip_steps ADD COLUMN IF NOT EXISTS header_media jsonb; (templates.js ?v=6, schedule.js ?v=2, sequences.js ?v=4).
 - 2026-12-02: Excel import verified live (one contact for the 3 number formats, .xls refusal, CSV ok).
 - 2026-12-02: Excel (.xlsx) import on the Contacts page (xlsx-reader.js, contacts.js ?v=3).
 - 2026-12-02: analytics (7c) and its visuals verified live.

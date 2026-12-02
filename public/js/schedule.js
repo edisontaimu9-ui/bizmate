@@ -90,6 +90,11 @@ btn.addEventListener("click", async () => {
       return;
     }
   }
+  const hm = st.readHeaderMedia ? st.readHeaderMedia() : null;
+  if (t.mediaHeader && (!hm || !/^https:\/\//i.test(hm.url))) {
+    errEl.textContent = `Add a header ${t.mediaHeader.toLowerCase()}: an https link or an uploaded file.`;
+    return;
+  }
   const ids = [...st.selected];
   if (ids.length === 0) {
     errEl.textContent = "Select at least one contact.";
@@ -110,7 +115,7 @@ btn.addEventListener("click", async () => {
   try {
     const r = await apiFetch("/api/templates/schedule", {
       method: "POST",
-      body: { templateName: t.name, language: t.language, contactIds: ids, variables: vars, runAt: when.toISOString() },
+      body: { templateName: t.name, language: t.language, contactIds: ids, variables: vars, runAt: when.toISOString(), headerMedia: hm },
     });
     statusEl.textContent = `Scheduled ${r.scheduled} message(s). Skipped (not opted in): ${r.skipped}.`;
     loadScheduled();

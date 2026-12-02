@@ -2,6 +2,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
+import { uploadFile } from "./upload.js";
 import { fetchSegments, matchesSegment, fillSegmentSelect } from "./segments.js?v=1";
 
 const MAX_RECIPIENTS = 100;
@@ -57,7 +58,7 @@ onAuthStateChanged(getAuth(), (user) => {
 async function loadAll() {
   try {
     const data = await apiFetch("/api/templates");
-    templates = (Array.isArray(data.templates) ? data.templates : []).filter((t) => t.sendable);
+    templates = (Array.isArray(data.templates) ? data.templates : []).filter((t) => t.manualSendable);
   } catch (err) {
     templates = [];
     createErr.textContent = "Could not load templates: " + errText(err);
@@ -99,6 +100,41 @@ function rebuildVars(box) {
   const vars = box.querySelector(".st-vars");
   vars.innerHTML = "";
   if (!t) return;
+  if (t.mediaHeader) {
+    const kind = t.mediaHeader;
+    const label = kind.toLowerCase();
+    const accept = kind === "IMAGE" ? "image/jpeg,image/png" : kind === "DOCUMENT" ? "application/pdf" : "";
+    const hb = document.createElement("div");
+    hb.className = "hdr-row";
+    hb.style.cssText = "display:flex;flex-direction:column;gap:6px;margin-bottom:10px";
+    hb.innerHTML = `
+      <strong>Header ${escapeHtml(label)} (required)</strong>
+      <input class="hdr-url" type="url" placeholder="https:// link to the ${escapeHtml(label)}" />
+      ${accept ? `<input class="hdr-file" type="file" accept="${accept}" />` : '<div class="tpl-meta">Videos cannot be uploaded here. Paste a public https link to an MP4 file (max 16 MB).</div>'}
+      <div class="tpl-meta hdr-status"></div>
+    `;
+    vars.appendChild(hb);
+    const urlEl = hb.querySelector(".hdr-url");
+    const stEl = hb.querySelector(".hdr-status");
+    urlEl.addEventListener("input", () => {
+      hb.dataset.filename = "";
+    });
+    const fileEl = hb.querySelector(".hdr-file");
+    if (fileEl) {
+      fileEl.addEventListener("change", async () => {
+        const f = fileEl.files && fileEl.files[0];
+        if (!f) return;
+        stEl.textContent = "Uploading...";
+        try {
+          urlEl.value = await uploadFile(f, "campaign");
+          hb.dataset.filename = f.name || "";
+          stEl.textContent = "Uploaded.";
+        } catch (err) {
+          stEl.textContent = errText(err);
+        }
+      });
+    }
+  }
   for (let i = 1; i <= t.paramCount; i++) {
     const row = document.createElement("div");
     row.className = "var-row";
@@ -184,7 +220,16 @@ function readStep(box, n) {
   if (!Number.isFinite(delayMinutes) || delayMinutes < 0 || delayMinutes > 60 * 24 * 60) {
     throw new Error(`Step ${n}: wait must be between 0 and 60 days`);
   }
-  return { templateName: t.name, language: t.language, delayMinutes, variables };
+  let headerMedia = null;
+  if (t.mediaHeader) {
+    const hb = box.querySelector(".hdr-row");
+    const url = hb ? hb.querySelector(".hdr-url").value.trim() : "";
+    if (!/^https:\/\//i.test(url)) {
+      throw new Error(`Step ${n}: add a header ${t.mediaHeader.toLowerCase()}: an https link or an uploaded file`);
+    }
+    headerMedia = { url, filename: hb.dataset.filename || "" };
+  }
+  return { templateName: t.name, language: t.language, delayMinutes, variables, headerMedia };
 }
 
 createBtn.addEventListener("click", async () => {
@@ -254,6 +299,13 @@ function startEdit(q) {
     } else {
       box.querySelector(".st-tpl").value = String(idx);
       rebuildVars(box);
+      if (s.headerMedia && s.headerMedia.url) {
+        const hb = box.querySelector(".hdr-row");
+        if (hb) {
+          hb.querySelector(".hdr-url").value = s.headerMedia.url;
+          hb.dataset.filename = s.headerMedia.filename || "";
+        }
+      }
       const rows = box.querySelectorAll(".st-vars .var-row");
       (s.variables || []).forEach((v, i) => {
         const row = rows[i];

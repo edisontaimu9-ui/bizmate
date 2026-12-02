@@ -94,6 +94,20 @@ export function parseHeaderMedia(input, tpl) {
   return { format: tpl.mediaHeader, url: u.href, filename };
 }
 
+// For stored sends (scheduled rows and drip steps). The saved header file is
+// checked again at send time against the template as it is now.
+export function storedHeaderMedia(raw, tpl) {
+  let v = raw;
+  if (typeof v === "string") {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      v = null;
+    }
+  }
+  return parseHeaderMedia(v && typeof v === "object" ? v : null, tpl);
+}
+
 // The "template" object Meta expects, with an optional media header.
 export function buildTemplate(tpl, params, headerMedia) {
   const template = { name: tpl.name, language: { code: tpl.language } };

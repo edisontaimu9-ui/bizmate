@@ -3,7 +3,7 @@ import { requireBusiness } from "../middleware/requireBusiness.js";
 import { query } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 import { loadVerifiedTemplates } from "./templates.js";
-import { parseVariables } from "./templateSend.js";
+import { parseVariables, parseHeaderMedia } from "./templateSend.js";
 
 const MAX_CONTACTS = 100;
 const MIN_LEAD_MS = 2 * 60 * 1000;
@@ -41,8 +41,9 @@ export async function scheduleTemplate(request, env) {
   const tpl = templates.find((t) => t.name === templateName && t.language === language);
   if (!tpl) throw new HttpError("Template not found in your WhatsApp Business Account", 404);
   if (tpl.status !== "APPROVED") throw new HttpError(`Template is ${tpl.status}, not APPROVED`, 422);
-  if (!tpl.sendable) throw new HttpError(`This template cannot be sent from BizMate yet: it ${tpl.unsupportedReason}`, 422);
+  if (!tpl.manualSendable) throw new HttpError(`This template cannot be sent from BizMate yet: it ${tpl.manualUnsupportedReason}`, 422);
   const specs = parseVariables(body.variables ?? [], tpl.paramCount);
+  const headerMedia = parseHeaderMedia(body.headerMedia, tpl);
 
   const ok = await query(
     env,
@@ -55,9 +56,9 @@ export async function scheduleTemplate(request, env) {
   const batchId = crypto.randomUUID();
   await query(
     env,
-    "INSERT INTO scheduled_sends (business_id, batch_id, customer_id, template_name, language, variables, run_at) " +
-      "SELECT $1::text, $2::text, c, $3::text, $4::text, $5::jsonb, $6::timestamptz FROM unnest($7::text[]) AS c",
-    [businessId, batchId, templateName, language, JSON.stringify(specs), new Date(runAtMs).toISOString(), okIds]
+    "INSERT INTO scheduled_sends (business_id, batch_id, customer_id, template_name, language, variables, run_at, header_media) " +
+      "SELECT $1::text, $2::text, c, $3::text, $4::text, $5::jsonb, $6::timestamptz, $8::jsonb FROM unnest($7::text[]) AS c",
+    [businessId, batchId, templateName, language, JSON.stringify(specs), new Date(runAtMs).toISOString(), okIds, headerMedia ? JSON.stringify(headerMedia) : null]
   );
   return json({ batchId, scheduled: okIds.length, skipped: ids.length - okIds.length, runAt: new Date(runAtMs).toISOString() });
 }
