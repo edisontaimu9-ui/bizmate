@@ -265,32 +265,57 @@ function columnOptions(headers, selected) {
   );
 }
 
+// Excel drops the leading zero of phone numbers stored as numbers
+// (0881234567 becomes 881234567). A 9 digit number cell in the phone column
+// gets its 0 back. Text cells and other columns are never changed.
+function fixExcelPhones(data, numeric, col) {
+  return data.map((row, i) => {
+    const v = String(row[col] ?? "");
+    if (!(numeric[i] && numeric[i][col] && /^\d{9}$/.test(v))) return row;
+    const copy = row.slice();
+    copy[col] = "0" + v;
+    return copy;
+  });
+}
+
 importReadBtn.addEventListener("click", async () => {
   importStatusEl.textContent = "Reading file...";
   importMapEl.innerHTML = "";
   const file = importFileEl.files && importFileEl.files[0];
   if (!file) {
-    importStatusEl.textContent = "Choose a CSV file first.";
+    importStatusEl.textContent = "Choose a CSV or Excel file first.";
     return;
   }
   if (file.size > 5 * 1024 * 1024) {
     importStatusEl.textContent = "That file is over 5 MB. Split it into smaller files.";
     return;
   }
-  let text;
-  try {
-    text = await readFileText(file);
-  } catch (err) {
-    importStatusEl.textContent = `Could not read that file: ${err && err.message ? err.message : err}`;
+  const ext = String((file.name.match(/\.([^.]+)$/) || [])[1] || "").toLowerCase();
+  if (ext === "xls" || ext === "xlsb") {
+    importStatusEl.textContent = "Old Excel formats (.xls, .xlsb) are not supported. Save the file as .xlsx or CSV and try again.";
     return;
   }
-  const all = parseCsv(text);
+  const isXlsx = ext === "xlsx" || ext === "xlsm";
+  let all;
+  try {
+    if (isXlsx) {
+      const { readXlsx } = await import("./xlsx-reader.js?v=1");
+      all = await readXlsx(await file.arrayBuffer());
+    } else {
+      all = parseCsv(await readFileText(file));
+    }
+  } catch (err) {
+    const m = err && err.message ? err.message : String(err);
+    importStatusEl.textContent = isXlsx ? m : `Could not read that file: ${m}`;
+    return;
+  }
   if (all.length < 2) {
     importStatusEl.textContent = "The file needs a header row and at least one contact.";
     return;
   }
   const headers = all[0].map((h) => String(h).trim());
   const data = all.slice(1);
+  const numeric = all.numeric ? all.numeric.slice(1) : null; // Excel only: which cells were plain numbers
   if (data.length > IMPORT_MAX_ROWS) {
     importStatusEl.textContent = `That file has ${data.length} rows. The limit is ${IMPORT_MAX_ROWS} per file.`;
     return;
@@ -312,7 +337,7 @@ importReadBtn.addEventListener("click", async () => {
       return;
     }
     const chosen = { ...cols, phone, name: Number(document.getElementById("import-name-col").value) };
-    runImport(e.currentTarget, headers, data, chosen);
+    runImport(e.currentTarget, headers, numeric ? fixExcelPhones(data, numeric, phone) : data, chosen);
   });
 });
 

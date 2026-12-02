@@ -71,10 +71,10 @@
       </div>
 
             <div class="form-card">
-        <h3>Import contacts from a CSV file</h3>
-        <p class="simulate-note">The first row must be the column names, and a phone column is required. Name and tags columns are picked up automatically; every other column is saved as a custom field. In Excel or Sheets, format the phone column as text, then save as CSV, or long numbers turn into 2.6E+11. Importing sends no messages.</p>
-        <label for="import-file">CSV file</label>
-        <input id="import-file" type="file" accept=".csv,text/csv,text/plain" />
+        <h3>Import contacts from a CSV or Excel file</h3>
+        <p class="simulate-note">The first row must be the column names, and a phone column is required. Name and tags columns are picked up automatically; every other column is saved as a custom field. You can upload a CSV or an Excel .xlsx file (first sheet only; save older .xls files as .xlsx). If Excel dropped the leading 0 of a phone number, it is put back. For CSV, format the phone column as text first, or long numbers turn into 2.6E+11. Importing sends no messages.</p>
+        <label for="import-file">CSV or Excel (.xlsx) file</label>
+        <input id="import-file" type="file" accept=".csv,.xlsx,.xlsm,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
 
         <label for="import-tag">Add this tag to everyone (optional)</label>
         <input id="import-tag" type="text" placeholder="e.g. imported-dec" />
@@ -130,7 +130,7 @@
     // bump ?v= whenever contacts.js changes. Errors are shown on the page.
     const status = document.getElementById("import-status");
     status.textContent = "Loading page script...";
-    import("../js/contacts.js?v=2").catch((err) => {
+    import("../js/contacts.js?v=3").catch((err) => {
       status.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
     });
   </script>

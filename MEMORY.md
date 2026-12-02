@@ -55,6 +55,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - [ ] 7b-2 Media header in scheduled sends and drip steps (needs a DB column)
 - [ ] 7b-3 Link buttons with a variable
 - [x] 7c Analytics (GET /api/templates/analytics, Analytics card on the Templates page; totals, per template, per day, rates from template_sends; stat tiles, per-template funnel bars and a daily bar chart added)
+- [~] Excel import: .xlsx (and .xlsm) on the Contacts import card, first visible sheet, own reader public/js/xlsx-reader.js loaded only for Excel files, same mapping screen as CSV. A 9 digit number cell in the phone column gets a leading 0 back. .xls and .xlsb are refused with a message.
 
 ## Live tests still to run
 - [x] Drip: create "Test drip" (2 steps, step 2 wait 15 min, must be over the
@@ -86,7 +87,12 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
       Read, Replied bars (Failed bar only when failed > 0); the daily chart has one bar per calendar day,
       tapping a bar shows that day's numbers; 7, 30 and 90 day pickers redraw; works in dark mode.
 
+- [ ] Excel import: on Contacts, pick a small .xlsx (3 rows, your test contact with the phone typed as a number
+      without the leading 0), Read file, check the phone column is detected, Import, confirm the contact shows the
+      full number (265...) and no duplicate is created. Also try a .xls file (expect the refusal message) and a CSV.
+
 ## Known issues and limits
+- public/js/csv.js is unused: contacts.js has its own inline copy of the CSV code.
 - A row can stay on "sending" if the Worker dies mid-tick (no retry).
 - The per-tick send budget is global across tenants (fairness per business is a
   future item).
@@ -115,6 +121,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-02: Excel (.xlsx) import on the Contacts page (xlsx-reader.js, contacts.js ?v=3).
 - 2026-12-02: analytics (7c) and its visuals verified live.
 - 2026-12-02: analytics visuals: stat tiles, per-template funnel bars, daily bar chart with tap detail (analytics.js ?v=2).
 - 2026-12-02: template analytics (7c): GET /api/templates/analytics and Analytics card on the Templates page. template_sends DDL added to db/schema.sql.
