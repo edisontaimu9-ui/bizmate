@@ -57,7 +57,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
       within 5 min, status active, then step 2 and completed.
 - [x] Drip stop on reply (reply before step 2, expect stopped: Contact replied).
 - [x] "Stop N waiting" button.
-- [ ] After refactors: one plain manual send, scheduled Cancel button,
+- [x] After refactors: one plain manual send, scheduled Cancel button,
       multi-contact batch (5 per tick).
 - [x] Edit and delete sequence.
 - [x] Saved segments: create, apply on contacts, templates and sequences pages.
@@ -94,5 +94,6 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-02: post-refactor re-tests (manual send, scheduled Cancel, multi-contact batch) passed.
 - 2026-12-02: marked drip, stop on reply, Stop N waiting, edit/delete sequence and saved segments as verified live.
 - 2026-12-02: added MEMORY.md.
