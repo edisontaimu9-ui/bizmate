@@ -44,23 +44,23 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - [x] 4 One-off template send to opted-in contacts (max 5 per request)
 - [x] 5 Delivery, read and reply tracking
 - [x] 6a Scheduling (verified with a 1-contact batch)
-- [~] 6b Drip sequences (live test pending)
-- [~] 6c Edit and delete drip sequences (commit 31d9f53, not verified live)
+- [x] 6b Drip sequences (verified live)
+- [x] 6c Edit and delete drip sequences (verified live)
 - [~] 6d App-wide button feedback (commit 9e4d90b)
-- [~] 7a Saved segments by tags and custom fields (commit 7cfbe3c)
+- [x] 7a Saved segments by tags and custom fields (verified live)
 - [ ] 7b Media and buttons in templates
 - [ ] 7c Analytics
 
 ## Live tests still to run
-- [ ] Drip: create "Test drip" (2 steps, step 2 wait 15 min, must be over the
+- [x] Drip: create "Test drip" (2 steps, step 2 wait 15 min, must be over the
       10 minute duplicate guard), enroll only the test contact, confirm step 1
       within 5 min, status active, then step 2 and completed.
-- [ ] Drip stop on reply (reply before step 2, expect stopped: Contact replied).
-- [ ] "Stop N waiting" button.
+- [x] Drip stop on reply (reply before step 2, expect stopped: Contact replied).
+- [x] "Stop N waiting" button.
 - [ ] After refactors: one plain manual send, scheduled Cancel button,
       multi-contact batch (5 per tick).
-- [ ] Edit and delete sequence.
-- [ ] Saved segments: create, apply on contacts, templates and sequences pages.
+- [x] Edit and delete sequence.
+- [x] Saved segments: create, apply on contacts, templates and sequences pages.
 - [ ] Owner-relay template fallback (only if the owner's phone has not messaged
       the business number since). If nothing arrives, check Worker logs for
       "Owner relay free-form forward failed, trying template".
@@ -94,4 +94,5 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-02: marked drip, stop on reply, Stop N waiting, edit/delete sequence and saved segments as verified live.
 - 2026-12-02: added MEMORY.md.
