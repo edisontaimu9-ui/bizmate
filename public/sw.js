@@ -1,5 +1,5 @@
 // BizMate service worker. Bump VERSION to force an update.
-const VERSION = "bizmate-20261202-215446";
+const VERSION = "bizmate-20261202-221028";
 const SHELL = ["/offline.html", "/css/style.css", "/css/responsive.css", "/css/landing.css", "/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
@@ -36,6 +36,35 @@ self.addEventListener("fetch", (e) => {
         return res;
       }).catch(() => cached);
       return cached || fresh;
+    })
+  );
+});
+
+// Web Push: the Worker sends an empty push, so the text is fixed here.
+self.addEventListener("push", (e) => {
+  e.waitUntil(
+    self.registration.showNotification("BizMate", {
+      body: "A customer is waiting for you.",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: "waiting",
+      renotify: true,
+      data: { url: "/pages/conversations.html" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "/pages/conversations.html";
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if (c.url.indexOf(self.location.origin) === 0 && "focus" in c) {
+          return c.focus().then((w) => (w && w.navigate ? w.navigate(url) : null)).catch(() => self.clients.openWindow(url));
+        }
+      }
+      return self.clients.openWindow(url);
     })
   );
 });

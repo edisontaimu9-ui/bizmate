@@ -6,6 +6,7 @@ import { decryptSecret, secretContext } from "../lib/credentials.js";
 import { isOwnerNumber, handleOwnerMessage, forwardToOwner, markOwnerActive } from "../lib/ownerRelay.js";
 import { handleInboundMedia } from "../lib/inboundMedia.js";
 import { recordTemplateStatus, markTemplateReply } from "../lib/templateStatus.js";
+import { pushToBusiness } from "../lib/webpush.js";
 
 // GET /webhooks/whatsapp — Meta's verification handshake, called once when
 // you configure the webhook in Meta's dashboard. Public endpoint, no bearer
@@ -192,6 +193,7 @@ async function handleInboundMessage(env, account, message, contacts) {
   // Human handoff: pass the customer's message on to the owner's WhatsApp.
   // Duplicates come back with no conversation, so they are not forwarded twice.
   if (result.conversation?.status === "human" && !result.duplicate) {
+    await pushToBusiness(env, businessId); // never throws
     await forwardToOwner(env, account, {
       conversation: result.conversation,
       whatsappNumber,

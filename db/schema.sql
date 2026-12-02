@@ -217,3 +217,21 @@ create table if not exists template_sends (
   billable boolean,
   pricing_category text
 );
+
+-- push_subscriptions: one row per browser/device that turned on notifications
+-- (Settings page). endpoint is unique. p256dh and auth are stored for a later
+-- encrypted payload version; the first version sends empty pushes.
+create table if not exists push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null,
+  user_uid text not null,
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  user_agent text,
+  created_at timestamptz not null default now(),
+  last_ok_at timestamptz,
+  last_error text
+);
+create index if not exists push_subscriptions_business_idx on push_subscriptions (business_id);
+alter table push_subscriptions enable row level security;

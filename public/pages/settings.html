@@ -82,6 +82,18 @@
       </div>
 
       <div class="form-card set-card">
+        <div class="tool-row" style="background:transparent;border:0;padding:0">
+          <div class="tool-text">
+            <div class="tool-title">Notifications</div>
+            <div class="tool-sub" id="push-sub">Checking...</div>
+          </div>
+          <button type="button" class="tool-btn" id="push-btn" hidden>Turn on</button>
+        </div>
+        <button type="button" class="tool-btn secondary-btn" id="push-test" hidden style="margin-top:10px">Send test</button>
+        <div class="set-msg" id="push-msg"></div>
+      </div>
+
+      <div class="form-card set-card">
         <h3>Account</h3>
         <p class="set-hint">Your profile, business details and sign out.</p>
         <a class="set-link" href="me.html">Open Me page</a>
@@ -145,6 +157,7 @@
     })();
   </script>
   <script src="../js/nav.js"></script>
+  <script type="module" src="../js/push-ui.js?v=1"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>
 </html>

@@ -90,7 +90,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
       the last row is the link button value (use Fixed text, e.g. test1), send to the test contact, tap the button
       on the phone and check the opened link ends with test1. Then try Schedule and a sequence step the same way.
 
-- [ ] Bell Problems (alerts): open the bell on any page. Any failed send of the last 7 days (see Recent sends on
+- [x] Bell Problems (alerts), verified live 2026-12-02: open the bell on any page. Any failed send of the last 7 days (see Recent sends on
       Templates) shows under "Problems" with a count and the Meta reason, newest first, and the badge counts them.
       Tap a row, it opens Templates (or Sequences). Clear problems empties the list and the badge on this device.
       To force a new one: opt in the fake contact Ben on Contacts, send an approved utility template to Ben only,
@@ -106,6 +106,8 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - [x] Excel import: on Contacts, pick a small .xlsx (3 rows, your test contact with the phone typed as a number
       without the leading 0), Read file, check the phone column is detected, Import, confirm the contact shows the
       full number (265...) and no duplicate is created. Also try a .xls file (expect the refusal message) and a CSV.
+
+- [ ] Push notifications (v1): Settings, Notifications card, Turn on (allow the prompt), Send test, expect "BizMate: A customer is waiting for you." in the phone's notification shelf within seconds. Tap it, expect the Chats page. Then put a test chat in human mode (Take over) and send a customer message, expect the push (and the owner WhatsApp forward as before). Turn off, Send test is gone and no push arrives.
 
 ## Known issues and limits
 - Meta review pending, submitted 2 Dec: media_promo_test (22:13) and link_promo_test (23:30, Marketing, body "Hello {{1}}, here is the link to our test offer.", URL button https://trybizmate.online/?r={{1}}). Needed for the 7b live tests.
@@ -129,7 +131,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - Renew the domain trybizmate.online (around Nov 2027) and the card on the
   WhatsApp account (expires 4/2027).
 - Automate DB backups to Drive (Termux cron 02:00, ~/backup.log).
-- Real push notifications (VAPID, push_subscriptions table).
+- Real push notifications: v1 deployed (empty push, fixed text), see the live test. Later: encrypted payload with the customer name, push for image messages, failure alerts and scheduled problems.
 - Failure alerts: Worker exceptions that are not stored in the DB are still not covered (see Problems in the bell below). Turn on failure emails in the cron-job.org job so a dead scheduler is noticed.
 - Upgrade wrangler (build log warns 3.114.17 is out of date).
 - Per-business send fairness, sequence-level pause, retry for stuck "sending".
@@ -139,6 +141,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-03: push notifications v1: table push_subscriptions (SQL run first), secrets VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, worker/src/lib/webpush.js, routes GET /api/push/key, POST /api/push/subscribe, /unsubscribe, /test, push before the owner forward in whatsappWebhook.js, push and notificationclick handlers in sw.js, Notifications card on Settings (push-ui.js ?v=1). Empty payload for now.
 - 2026-12-03: bell shows "No problems in the last 7 days." or "Problems could not load: <reason>" instead of staying silent; bell.js ?v=2 on all 12 pages (the service worker serves stale scripts once after a deploy).
 - 2026-12-02: failure alerts in the bell (GET /api/alerts built from template_sends, scheduled_sends and drip_enrollments, Problems section with Clear in bell.js). No DB change.
 - 2026-12-02: link button variable support (7b-3): worker shape adds buttonVars and totalVars, send adds the button component, forms show one extra row per link variable (templates.js ?v=7, sequences.js ?v=5).
