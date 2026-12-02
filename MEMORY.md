@@ -54,7 +54,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - [~] 7b-1 Media header (image, PDF, video link) on manual template sends. Scheduling and sequences still reject media templates.
 - [ ] 7b-2 Media header in scheduled sends and drip steps (needs a DB column)
 - [ ] 7b-3 Link buttons with a variable
-- [~] 7c Analytics (GET /api/templates/analytics, Analytics card on the Templates page; totals, per template, per day, rates from template_sends; stat tiles, per-template funnel bars and a daily bar chart added)
+- [x] 7c Analytics (GET /api/templates/analytics, Analytics card on the Templates page; totals, per template, per day, rates from template_sends; stat tiles, per-template funnel bars and a daily bar chart added)
 
 ## Live tests still to run
 - [x] Drip: create "Test drip" (2 steps, step 2 wait 15 min, must be over the
@@ -79,10 +79,10 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
       paste an https link), send to the test contact, expect the file plus text on the phone.
       Also check Schedule on that template shows the "media header" refusal.
 
-- [ ] Analytics (7c): open Templates page, Analytics card shows counts matching Recent sends; 7, 30 and 90 day
+- [x] Analytics (7c): open Templates page, Analytics card shows counts matching Recent sends; 7, 30 and 90 day
       pickers reload; a template with no sends in range is absent; per-day rows use Malawi time.
 
-- [ ] Analytics visuals: tiles show the same totals as the old text line; each template shows Sent, Delivered,
+- [x] Analytics visuals: tiles show the same totals as the old text line; each template shows Sent, Delivered,
       Read, Replied bars (Failed bar only when failed > 0); the daily chart has one bar per calendar day,
       tapping a bar shows that day's numbers; 7, 30 and 90 day pickers redraw; works in dark mode.
 
@@ -115,6 +115,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
   page.
 
 ## Change log (newest first)
+- 2026-12-02: analytics (7c) and its visuals verified live.
 - 2026-12-02: analytics visuals: stat tiles, per-template funnel bars, daily bar chart with tap detail (analytics.js ?v=2).
 - 2026-12-02: template analytics (7c): GET /api/templates/analytics and Analytics card on the Templates page. template_sends DDL added to db/schema.sql.
 - 2026-12-02: media header support on manual template sends (7b-1).
