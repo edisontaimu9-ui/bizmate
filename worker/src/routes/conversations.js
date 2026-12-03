@@ -1,6 +1,7 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
-import { selectOne, selectMany, insertOne, updateOne } from "../lib/db.js";
+import { selectOne, selectMany, insertOne, updateOne, query } from "../lib/db.js";
+import { parseConversationFilters, buildConversationQuery } from "../lib/conversationSearch.js";
 import { sendWhatsAppMessage, sendWhatsAppMedia } from "../lib/whatsapp.js";
 import { isOwnedFileUrl } from "../lib/storage.js";
 import { json, HttpError } from "../lib/http.js";
@@ -8,27 +9,15 @@ import { json, HttpError } from "../lib/http.js";
 const MAX_OWNER_MESSAGE_CHARS = 4096; // WhatsApp's own text limit
 const DUPLICATE_WINDOW_MS = 5000; // identical owner text within this window = double-tap/retry
 
-// GET /api/conversations
+// GET /api/conversations?q=&status=&intent=&tag=&limit=
+// One joined query (was one query per customer). Without filters it returns the
+// same list as before, newest first, capped at 500.
 export async function listConversations(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
-
-  const conversations = await selectMany(
-    env,
-    "conversations",
-    { business_id: businessId },
-    { order: "last_message_at.desc" }
-  );
-
-  // Small dataset at MVP scale — fetch each customer individually rather
-  // than adding join support to the db wrapper.
-  const withCustomers = await Promise.all(
-    conversations.map(async (c) => ({
-      ...c,
-      customer: await selectOne(env, "customers", { id: c.customer_id, business_id: businessId }),
-    }))
-  );
-  return json(withCustomers);
+  const filters = parseConversationFilters(new URL(request.url).searchParams);
+  const { text, values } = buildConversationQuery(businessId, filters);
+  return json(await query(env, text, values));
 }
 
 // GET /api/conversations/:id

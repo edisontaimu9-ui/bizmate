@@ -16,19 +16,76 @@ const simBtn = document.getElementById("simulate-btn");
 const simError = document.getElementById("sim-error");
 
 let allConversations = [];
+const searchInput = document.getElementById("conv-search");
+const statusFilter = document.getElementById("status-filter");
 const intentFilter = document.getElementById("intent-filter");
-function applyFilter() {
-  const want = intentFilter.value;
-  renderList(want ? allConversations.filter((c) => c.intent === want) : allConversations);
+const tagFilter = document.getElementById("tag-filter");
+const countEl = document.getElementById("conv-count");
+const clearLink = document.getElementById("conv-clear");
+const EMPTY_TEXT = emptyState.textContent;
+let requestId = 0;
+let searchTimer = null;
+
+function filterQuery() {
+  const p = new URLSearchParams();
+  const q = searchInput.value.trim();
+  if (q) p.set("q", q);
+  if (statusFilter.value) p.set("status", statusFilter.value);
+  if (intentFilter.value) p.set("intent", intentFilter.value);
+  if (tagFilter.value) p.set("tag", tagFilter.value);
+  return p.toString();
 }
-intentFilter.addEventListener("change", applyFilter);
+
+// The tag list comes from the unfiltered list, so it never shrinks while filtering.
+function fillTags(list) {
+  const keep = tagFilter.value;
+  const tags = [...new Set(list.flatMap((c) => (c.customer && c.customer.tags) || []))].sort((a, b) => a.localeCompare(b));
+  tagFilter.innerHTML = '<option value="">Any tag</option>';
+  for (const t of tags) {
+    const o = document.createElement("option");
+    o.value = t;
+    o.textContent = t;
+    tagFilter.appendChild(o);
+  }
+  if (keep && tags.includes(keep)) tagFilter.value = keep;
+}
+
+function applyFilter() {
+  loadConversations();
+}
+searchInput.addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(applyFilter, 350);
+});
+for (const el of [statusFilter, intentFilter, tagFilter]) el.addEventListener("change", applyFilter);
+clearLink.addEventListener("click", (e) => {
+  e.preventDefault();
+  searchInput.value = "";
+  statusFilter.value = "";
+  intentFilter.value = "";
+  tagFilter.value = "";
+  applyFilter();
+});
 
 async function loadConversations() {
+  const id = ++requestId;
+  const qs = filterQuery();
   try {
-    allConversations = await apiFetch("/api/conversations");
-    applyFilter();
+    const list = await apiFetch("/api/conversations" + (qs ? "?" + qs : ""));
+    if (id !== requestId) return; // a newer search is already running
+    allConversations = list;
+    if (!qs) fillTags(list);
+    const n = list.length;
+    countEl.textContent = qs
+      ? `${n} found${n >= 500 ? " (showing the newest 500)" : ""}.`
+      : `${n} conversation${n === 1 ? "" : "s"}${n >= 500 ? " (showing the newest 500)" : ""}.`;
+    clearLink.style.display = qs ? "inline" : "none";
+    emptyState.textContent = qs ? "No conversations match." : EMPTY_TEXT;
+    renderList(list);
   } catch (err) {
+    if (id !== requestId) return;
     console.error(err);
+    countEl.textContent = `Could not load: ${err.message}`;
   }
 }
 
