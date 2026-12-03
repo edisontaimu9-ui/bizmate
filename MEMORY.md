@@ -107,6 +107,30 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
 - [~] 7d Inbound button and list taps: a tapped quick-reply button (message type button) or reply button / list row (type interactive) is turned into its text by lib/inboundText.js and handled like a typed message (saved in the chat, assistant or human handoff, push, Stop/Start keywords). Before this they were dropped. Other types (documents, video, location, stickers, reactions) are still ignored. Worker only, no DB change.
 - [x] Excel import (verified live 2026-12-02): .xlsx (and .xlsm) on the Contacts import card, first visible sheet, own reader public/js/xlsx-reader.js loaded only for Excel files, same mapping screen as CSV. A 9 digit number cell in the phone column gets a leading 0 back. .xls and .xlsb are refused with a message.
 
+## Build plan C: shared inbox and team management (queued 2026-12-03, none built yet)
+Checked against the code on 2026-12-03. Today BizMate has owner accounts only. business_members.role exists (owner or staff) but nothing enforces it: requireBusiness takes the first membership of any user, so a staff login would get full owner access. Fix that (C5) before anyone is invited. Everything below fits the stack (Worker, Neon, plain JS, Firebase Auth, push). Phone only, no build step.
+
+Already there:
+- [x] Customer tags and custom fields (Contacts page, CSV import, saved segments).
+- [~] Owner monitoring and supervision: the owner sees every chat, can take over, reply, return to the bot, close, and gets relays and push (Phase 4 and 5).
+- [~] Search and filtering: only an intent filter on the Conversations list (browser side). No search, no status or tag filter.
+- [~] File sharing: the owner can send an image or voice note in a chat and inbound images and voice notes show. No video or document in chat, inbound documents and video are ignored. Free-form media sends exist for opted-in contacts (9a).
+- [~] Conversation history: all of it is kept, but only the owner can open it.
+
+Queue, in this order (one zip each, owner verifies before the next):
+- [ ] C1 Conversation search and filters: server side search by name, number and last message, filters for status, intent and tag. No staff needed.
+- [ ] C2 Saved replies: table, add and edit on a page, a picker in the chat reply box, {{name}} filled in. No staff needed.
+- [ ] C3 Internal notes: table conversation_notes, shown inside the chat thread, never sent to the customer. Owner only until C5.
+- [ ] C4 Follow-up reminders: a reminder (due time, note) on a chat, fired by the existing scheduler tick as a push notification. No WhatsApp template needed because it only notifies staff. Owner only until C5.
+- [ ] C11 Video and documents in chat: send them from the reply box, show inbound documents and video (webhook ignores them today). No staff needed, can go any time.
+- [ ] C5 Staff accounts and roles: invite link or code, staff sign up with Firebase and join the business, roles owner, manager, agent (business_members check constraint changes), a requireRole helper, owner only routes locked (WhatsApp credentials, billing, delete), fix requireBusiness so role is checked. Needs the first real test with a second login.
+- [ ] C6 Manual assignment and the shared inbox: conversations.assigned_to and assigned_at, inbox views Mine, Unassigned, All, replies saved with who sent them (messages.sent_by), history visible to authorised members by role.
+- [ ] C7 Availability, workload and automatic routing: an available toggle per member, open chats per agent, round robin or least busy among available agents with a cap. Falls back to unassigned.
+- [ ] C8 Phone number masking: agents see a masked number (name or last 3 digits), only owner and manager see the full number, no export for agents. Agents reply through BizMate so they never need the number. Customers already only see the business number.
+- [ ] C9 Manager and admin controls: reassign, close or reopen any chat, remove or change staff, a permission table per role.
+- [ ] C10 Response time and agent reports: first response time and later replies per agent from message timestamps, chats handled, per day and per agent, CSV. Needs C6.
+Notes: C7 depends on C5 and C6. C8, C9 and C10 depend on C5 and C6. Customer replies still land in one WhatsApp number, so routing is inside BizMate, not inside WhatsApp. Staff do not get the owner relay on their own phones (it forwards to the owner's number only).
+
 ## Live tests still to run
 - [x] Drip: create "Test drip" (2 steps, step 2 wait 15 min, must be over the
       10 minute duplicate guard), enroll only the test contact, confirm step 1
@@ -229,6 +253,7 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
   page.
 
 ## Change log (newest first)
+- 2026-12-03: shared inbox and team management planned (Build plan C above). Checked the code, queued C1 to C11, nothing built. Next: C1 search and filters.
 - 2026-12-03: catalogue Sync blocked for shared numbers. New lib/catalogGuard.js (syncBlock: a number counts as shared when isAllowedPhoneNumberId is true), called first in syncCatalog in routes/catalog.js, refuses with 403 and a message pointing to the CSV download. Own Meta app tenants unaffected. Includes the operator's own business if it runs on a shared number: it uses the CSV route. The guard logic was tested with 6 cases in Node; the full route was not run. No UI or DB change. Shop icon on a customer phone still not shown (owner, 2026-12-03). Guide updated.
 - 2026-12-03: catalogue connection guide written (docs/catalogue-guide.md, no code change): own Meta app tenants do the Meta steps themselves, shared tenants send the CSV to the operator. Live on the owner's own account: Commerce Manager data feed from the BizMate CSV worked (2 items added, Eligible; the other products lack a price or https photo), catalogue then connected in WhatsApp Manager (Account tools, Catalog; search by name, the ID search found nothing) to the real number after disconnecting it from the test account (Meta allows one WhatsApp account per catalogue), catalogue icon switched on. Not yet confirmed: the shop icon showing on a customer phone. Sync button still untested with a system user token. Risk found reading the code (not tested): for shared numbers the Sync button sends with the operator's Worker-wide token and the catalogue ID is typed by the tenant, so a shared tenant who knows the operator's catalogue ID could push products into it. Keep shared tenants on the CSV route until sync is blocked for shared numbers.
 - 2026-12-03: close the campaign gaps (9a to 9f): free-form messages (image, video, document, reply buttons, list, link button, 24 hour window), engagement report with CSV export, exact reply tracking by context id, schedule and enroll up to 1000, MP4 upload, completed db/schema.sql. New files: routes/freeSend.js, routes/engagementReport.js, lib/freeMessage.js, lib/segmentMatch.js, public/js/free-send.js, public/js/report.js. No DB change needed on the live database (schema.sql only documents what exists). Worker and front end. Tested against an in-memory Postgres with Meta stubbed; not verified live.
