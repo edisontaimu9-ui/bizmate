@@ -160,6 +160,99 @@
         </details>
       </div>
 
+      <div class="form-card" id="free-card">
+        <h3>Send a message without a template</h3>
+        <p class="simulate-note">Images, videos, documents, reply buttons, a list menu or a link button. WhatsApp only delivers these to contacts who messaged you in the last 24 hours, and only if they are opted in. Everyone else is skipped, use a template for them. Recipients are the contacts selected in "Send a template" above.</p>
+        <label for="fs-kind">Type</label>
+        <select id="fs-kind">
+          <option value="buttons">Reply buttons</option>
+          <option value="list">List menu</option>
+          <option value="cta_url">Link button</option>
+          <option value="image">Image</option>
+          <option value="video">Video</option>
+          <option value="document">Document (PDF)</option>
+        </select>
+        <div id="fs-media-box">
+          <label for="fs-media-url">File link (https)</label>
+          <input id="fs-media-url" type="url" placeholder="https://..." />
+          <input id="fs-media-file" type="file" />
+          <div class="page-subtitle" id="fs-media-note"></div>
+        </div>
+        <div id="fs-iface-box">
+          <label for="fs-header">Header (optional)</label>
+          <input id="fs-header" type="text" maxlength="60" />
+        </div>
+        <label for="fs-text" id="fs-text-label">Message text</label>
+        <textarea id="fs-text" rows="4" maxlength="4096" placeholder="Hello {{name}}, thanks for your message. Would you like our price list?"></textarea>
+        <div class="page-subtitle">Personalise with {{name}} or {{field:city}} (a custom field).</div>
+        <div id="fs-buttons-box">
+          <label>Reply buttons (up to 3, 20 characters each)</label>
+          <input id="fs-b1" type="text" maxlength="20" placeholder="Yes please" />
+          <input id="fs-b2" type="text" maxlength="20" placeholder="Not now" />
+          <input id="fs-b3" type="text" maxlength="20" placeholder="Button 3" />
+        </div>
+        <div id="fs-list-box">
+          <label for="fs-list-btn">Button that opens the list (20 characters)</label>
+          <input id="fs-list-btn" type="text" maxlength="20" placeholder="See options" />
+          <label for="fs-rows">List items, one per line, up to 10 (title | optional description)</label>
+          <textarea id="fs-rows" rows="5" placeholder="Price list | Our current prices&#10;Opening hours&#10;Talk to a person"></textarea>
+        </div>
+        <div id="fs-cta-box">
+          <label for="fs-cta-label">Link button text (20 characters)</label>
+          <input id="fs-cta-label" type="text" maxlength="20" placeholder="View catalogue" />
+          <label for="fs-cta-url">Link (https)</label>
+          <input id="fs-cta-url" type="url" placeholder="https://..." />
+        </div>
+        <div id="fs-footer-box">
+          <label for="fs-footer">Footer (optional, reply buttons, list and link button only)</label>
+          <input id="fs-footer" type="text" maxlength="60" />
+        </div>
+        <label for="fs-fallback">If a name or field is empty, use this (e.g. there)</label>
+        <input id="fs-fallback" type="text" maxlength="60" placeholder="there" />
+        <div class="page-subtitle" id="fs-window"></div>
+        <button type="button" id="fs-send">Send now</button>
+        <div class="error-text" id="fs-error"></div>
+        <div class="page-subtitle" id="fs-status"></div>
+        <div id="fs-results"></div>
+      </div>
+      <div class="form-card" id="report-card">
+        <h3>Engagement report</h3>
+        <p class="simulate-note">Who you messaged and how they responded: per contact, per saved segment and per tag. Includes templates and messages without a template. Replied is exact when the contact tapped a button or swiped to reply to your message, otherwise it means they wrote within 3 days of the send.</p>
+        <div class="btn-row">
+          <select id="rp-range">
+            <option value="7">Last 7 days</option>
+            <option value="30" selected>Last 30 days</option>
+            <option value="90">Last 90 days</option>
+          </select>
+          <button type="button" id="rp-refresh">Refresh</button>
+        </div>
+        <div class="error-text" id="rp-error"></div>
+        <div class="an-tiles" id="rp-tiles"></div>
+        <div class="page-subtitle" id="rp-summary">Loading...</div>
+        <h3>By segment</h3>
+        <div id="rp-segments"></div>
+        <h3>By tag</h3>
+        <div id="rp-tags"></div>
+        <h3>By contact</h3>
+        <div class="filter-row">
+          <select id="rp-filter">
+            <option value="">Everyone</option>
+            <option value="replied">Replied</option>
+            <option value="read">Read, no reply</option>
+            <option value="delivered">Delivered, not read</option>
+            <option value="no confirmation yet">No confirmation yet</option>
+            <option value="failed">Failed</option>
+          </select>
+          <input id="rp-search" type="search" placeholder="Search name, number or tag" />
+        </div>
+        <div class="page-subtitle" id="rp-list-note"></div>
+        <div id="rp-list"></div>
+        <div class="btn-row">
+          <button type="button" id="rp-csv-contacts" disabled>Download contacts CSV</button>
+          <button type="button" id="rp-csv-sends">Download all sends CSV</button>
+        </div>
+        <div class="page-subtitle" id="rp-csv-note"></div>
+      </div>
       <div class="form-card" id="sends-card">
         <h3>Recent sends</h3>
         <div class="btn-row"><button type="button" id="sends-refresh">Refresh</button></div>
@@ -238,13 +331,15 @@
     // Versioned address so a stale cached copy of templates.js cannot be used;
     // bump ?v= whenever templates.js changes. Errors are shown on the page.
     const countEl = document.getElementById("tpl-count");
-    import("../js/templates.js?v=10").catch((err) => {
+    import("../js/templates.js?v=11").catch((err) => {
       countEl.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
     });
   </script>
   <script type="module" src="../js/sends.js?v=1"></script>
   <script type="module" src="../js/analytics.js?v=2"></script>
-  <script type="module" src="../js/schedule.js?v=2"></script>
+  <script type="module" src="../js/schedule.js?v=3"></script>
+  <script type="module" src="../js/free-send.js?v=1"></script>
+  <script type="module" src="../js/report.js?v=1"></script>
   <script type="module" src="../js/template-create.js?v=6"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js?v=2"></script>

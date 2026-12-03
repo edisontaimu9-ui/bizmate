@@ -117,7 +117,8 @@ btn.addEventListener("click", async () => {
       method: "POST",
       body: { templateName: t.name, language: t.language, contactIds: ids, variables: vars, runAt: when.toISOString(), headerMedia: hm },
     });
-    statusEl.textContent = `Scheduled ${r.scheduled} message(s). Skipped (not opted in): ${r.skipped}.`;
+    const eta = r.estimatedMinutes > 1 ? ` They go out about ${r.perMinute} a minute after the start time, so it takes about ${r.estimatedMinutes >= 120 ? Math.round(r.estimatedMinutes / 60) + " hours" : r.estimatedMinutes + " minutes"}. You can close the app.` : "";
+    statusEl.textContent = `Scheduled ${r.scheduled} message(s). Skipped (not opted in): ${r.skipped}.${eta}`;
     loadScheduled();
   } catch (err) {
     errEl.textContent = err && err.message ? err.message : String(err);

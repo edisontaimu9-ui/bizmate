@@ -73,14 +73,17 @@ export async function uploadDirect(request, env) {
     throw new HttpError("WhatsApp headers accept JPEG or PNG images, or a PDF.", 422);
   }
   const isAudio = purpose === "chat" && ["audio/mp4", "audio/ogg", "audio/mpeg"].includes(contentType);
-  if (!ALLOWED_CONTENT_TYPES.has(contentType) && !isAudio) {
-    throw new HttpError("Unsupported file type. Allowed: JPEG, PNG, WebP, PDF.", 422);
+  // MP4 video is accepted for campaign files only (template headers and free-form messages).
+  const isVideo = purpose === "campaign" && contentType === "video/mp4";
+  if (!ALLOWED_CONTENT_TYPES.has(contentType) && !isAudio && !isVideo) {
+    throw new HttpError(purpose === "campaign" ? "Unsupported file type. Allowed: JPEG, PNG, PDF, MP4 video." : "Unsupported file type. Allowed: JPEG, PNG, WebP, PDF.", 422);
   }
   if ((purpose === "avatar" || purpose === "chat") && !contentType.startsWith("image/") && !isAudio) {
     throw new HttpError("This upload must be a JPEG, PNG or WebP image.", 422);
   }
 
-  const max = purpose === "chat" || purpose === "campaign" ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
+  // WhatsApp allows video up to 16 MB; images and PDFs here stay at 5 MB.
+  const max = isVideo ? 16 * 1024 * 1024 : purpose === "chat" || purpose === "campaign" ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
   const declared = Number(request.headers.get("content-length"));
   if (!Number.isFinite(declared) || declared <= 0) throw new HttpError("Content-Length is required", 411);
   if (declared > max) throw new HttpError(`File is too large (max ${max / 1024 / 1024} MB).`, 413);
@@ -113,6 +116,7 @@ function looksLike(contentType, buf) {
     return is(0x52, 0x49, 0x46, 0x46) && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50;
   }
   if (contentType === "application/pdf") return is(0x25, 0x50, 0x44, 0x46);
+  if (contentType === "video/mp4") return b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70;
   if (contentType === "audio/mp4") return b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70;
   if (contentType === "audio/ogg") return is(0x4f, 0x67, 0x67, 0x53);
   if (contentType === "audio/mpeg") return (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0);

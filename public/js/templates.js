@@ -12,7 +12,8 @@ onAuthStateChanged(getAuth(), (user) => {
 });
 
 const CHUNK = 5; // matches the server limit per request
-const MAX_RECIPIENTS = 100;
+const MAX_RECIPIENTS = 1000; // selection, also what Schedule accepts
+const SEND_NOW_MAX = 100; // Send now runs from this page, so it stays small. Bigger lists: Schedule.
 
 const listEl = document.getElementById("tpl-list");
 const countEl = document.getElementById("tpl-count");
@@ -40,7 +41,7 @@ let templates = [];
 let contacts = [];
 const selected = new Set();
 // Read by schedule.js at click time (function declarations below are hoisted).
-window.bizmateSendState = { selected, get template() { return currentTemplate(); }, readVars: () => readVars(), readHeaderMedia: () => readHeaderMedia() };
+window.bizmateSendState = { selected, get contacts() { return contacts; }, get template() { return currentTemplate(); }, readVars: () => readVars(), readHeaderMedia: () => readHeaderMedia() };
 
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -199,14 +200,15 @@ function onTemplateChange() {
   if (t.mediaHeader) {
     const kind = t.mediaHeader;
     const label = kind.toLowerCase();
-    const accept = kind === "IMAGE" ? "image/jpeg,image/png" : kind === "DOCUMENT" ? "application/pdf" : "";
+    const accept = kind === "IMAGE" ? "image/jpeg,image/png" : kind === "DOCUMENT" ? "application/pdf" : "video/mp4";
     const box = document.createElement("div");
     box.className = "hdr-row";
     box.style.cssText = "display:flex;flex-direction:column;gap:6px;margin-bottom:10px";
     box.innerHTML = `
       <strong>Header ${escapeHtml(label)} (required)</strong>
       <input class="hdr-url" type="url" placeholder="https:// link to the ${escapeHtml(label)}" />
-      ${accept ? `<input class="hdr-file" type="file" accept="${accept}" />` : '<div class="tpl-meta">Videos cannot be uploaded here. Paste a public https link to an MP4 file (max 16 MB).</div>'}
+      ${accept ? `<input class="hdr-file" type="file" accept="${accept}" />` : ""}
+      ${kind === "VIDEO" ? '<div class="tpl-meta">MP4 only, up to 16 MB. Upload it or paste a public https link.</div>' : ""}
       <div class="tpl-meta hdr-status"></div>
     `;
     sendVarsEl.appendChild(box);
@@ -358,7 +360,7 @@ function renderPicker() {
 }
 
 function updateCount(optedIn) {
-  sendCountEl.textContent = `${selected.size} selected (max ${MAX_RECIPIENTS}). ${optedIn} contact(s) are opted in out of ${contacts.length}.`;
+  sendCountEl.textContent = `${selected.size} selected (max ${MAX_RECIPIENTS}; Send now up to ${SEND_NOW_MAX}, use Schedule for more). ${optedIn} contact(s) are opted in out of ${contacts.length}.`;
 }
 
 sendTplEl.addEventListener("change", onTemplateChange);
@@ -412,6 +414,10 @@ sendBtn.addEventListener("click", async () => {
   const ids = [...selected];
   if (ids.length === 0) {
     sendErrorEl.textContent = "Select at least one contact.";
+    return;
+  }
+  if (ids.length > SEND_NOW_MAX) {
+    sendErrorEl.textContent = `Send now is limited to ${SEND_NOW_MAX} contacts so this page stays open until it finishes. You selected ${ids.length}: use Schedule below, it runs on the server and you can close the app.`;
     return;
   }
   const ok = window.confirm(

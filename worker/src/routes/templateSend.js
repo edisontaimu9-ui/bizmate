@@ -55,7 +55,7 @@ function resolveParam(spec, customer) {
   return clean(v) || spec.fallback;
 }
 
-function metaError(raw, status) {
+export function metaError(raw, status) {
   let msg = String(raw || "").slice(0, 300);
   try {
     const j = JSON.parse(raw);

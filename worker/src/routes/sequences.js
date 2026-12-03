@@ -6,7 +6,7 @@ import { loadVerifiedTemplates } from "./templates.js";
 import { parseVariables, parseHeaderMedia } from "./templateSend.js";
 
 const MAX_STEPS = 10;
-const MAX_CONTACTS = 100;
+const MAX_CONTACTS = 1000;
 const MAX_DELAY_MIN = 60 * 24 * 60; // 60 days
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NAME_RE = /^[a-z0-9_]{1,512}$/;

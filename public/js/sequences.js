@@ -5,7 +5,7 @@ import { apiFetch } from "./api.js";
 import { uploadFile } from "./upload.js";
 import { fetchSegments, matchesSegment, fillSegmentSelect } from "./segments.js?v=1";
 
-const MAX_RECIPIENTS = 100;
+const MAX_RECIPIENTS = 1000;
 const MAX_STEPS = 10;
 
 let templates = [];

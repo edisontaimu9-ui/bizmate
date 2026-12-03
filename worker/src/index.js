@@ -8,6 +8,8 @@ import { deleteTemplate } from "./routes/templateDelete.js";
 import { listTemplateSends } from "./routes/templateHistory.js";
 import { templateAnalytics } from "./routes/templateAnalytics.js";
 import { listAlerts } from "./routes/alerts.js";
+import { sendFreeMessage } from "./routes/freeSend.js";
+import { engagementReport, sendsReport } from "./routes/engagementReport.js";
 import { getPushKey, subscribePush, unsubscribePush, testPush } from "./routes/push.js";
 import { scheduleTemplate, listScheduled, cancelScheduled } from "./routes/scheduledSends.js";
 import { runDueWork } from "./lib/drip.js";
@@ -71,6 +73,9 @@ const routes = [
   ["GET", "/api/templates/sends", listTemplateSends],
   ["GET", "/api/templates/analytics", templateAnalytics],
   ["GET", "/api/alerts", listAlerts],
+  ["POST", "/api/messages/send", sendFreeMessage],
+  ["GET", "/api/reports/engagement", engagementReport],
+  ["GET", "/api/reports/sends", sendsReport],
   ["GET", "/api/push/key", getPushKey],
   ["POST", "/api/push/subscribe", subscribePush],
   ["POST", "/api/push/unsubscribe", unsubscribePush],

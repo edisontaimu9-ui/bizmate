@@ -235,3 +235,109 @@ create table if not exists push_subscriptions (
 );
 create index if not exists push_subscriptions_business_idx on push_subscriptions (business_id);
 alter table push_subscriptions enable row level security;
+
+-- ---------------------------------------------------------------------------
+-- WhatsApp marketing and campaigns (contacts, consent, segments, scheduling,
+-- drip sequences). These were added to the live database by hand, one SQL
+-- command at a time, and never written back here, so a database built from the
+-- top of this file alone had no contact tags, custom fields or consent columns.
+-- Everything below is idempotent: safe on a new database (creates it) and on
+-- the live one (changes nothing). Reconstructed from the Worker code; where it
+-- ever differs from the live database, the live database is right.
+-- ---------------------------------------------------------------------------
+
+-- Contacts: tags, custom fields and opt-in / opt-out consent.
+alter table customers
+  add column if not exists tags text[] not null default '{}',
+  add column if not exists custom_fields jsonb not null default '{}'::jsonb,
+  add column if not exists opt_in_status text not null default 'unknown'
+    check (opt_in_status in ('unknown', 'opted_in', 'opted_out')),
+  add column if not exists opt_in_at timestamptz,
+  add column if not exists opt_in_source text,
+  add column if not exists opted_out_at timestamptz;
+
+-- Saved segments: a saved filter (rules = {"tags": [...], "fields": [{"key","value"}]}).
+create table if not exists segments (
+  id uuid primary key default gen_random_uuid(),
+  business_id text not null,
+  name text not null,
+  rules jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists segments_business_idx on segments (business_id);
+
+-- Scheduled template sends: one row per contact, claimed by the cron tick.
+-- status: scheduled, sending, sent, failed, skipped, cancelled.
+-- attempts counts claims (a stuck "sending" row is requeued up to 3 times).
+create table if not exists scheduled_sends (
+  id uuid primary key default gen_random_uuid(),
+  business_id text not null,
+  batch_id text not null,
+  customer_id text not null,
+  template_name text not null,
+  language text not null,
+  variables jsonb,
+  header_media jsonb,
+  run_at timestamptz not null,
+  status text not null default 'scheduled',
+  detail text,
+  attempts integer not null default 0,
+  created_at timestamptz not null default now(),
+  processed_at timestamptz
+);
+create index if not exists scheduled_sends_due_idx on scheduled_sends (status, run_at);
+create index if not exists scheduled_sends_business_batch_idx on scheduled_sends (business_id, batch_id);
+
+-- Drip sequences: a sequence has ordered steps, a contact is enrolled in it.
+create table if not exists drip_sequences (
+  id uuid primary key default gen_random_uuid(),
+  business_id text not null,
+  name text not null,
+  stop_on_reply boolean not null default true,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists drip_sequences_business_idx on drip_sequences (business_id);
+
+create table if not exists drip_steps (
+  id uuid primary key default gen_random_uuid(),
+  sequence_id uuid not null references drip_sequences(id) on delete cascade,
+  business_id text not null,
+  position integer not null,
+  template_name text not null,
+  language text not null,
+  variables jsonb,
+  header_media jsonb,
+  delay_minutes integer not null default 0,
+  unique (sequence_id, position)
+);
+
+-- status: active, sending, completed, stopped, failed.
+create table if not exists drip_enrollments (
+  id uuid primary key default gen_random_uuid(),
+  business_id text not null,
+  sequence_id uuid not null references drip_sequences(id) on delete cascade,
+  customer_id text not null,
+  next_position integer not null default 1,
+  next_run_at timestamptz not null default now(),
+  status text not null default 'active',
+  detail text,
+  attempts integer not null default 0,
+  created_at timestamptz not null default now(),
+  processed_at timestamptz,
+  unique (sequence_id, customer_id)
+);
+create index if not exists drip_enrollments_due_idx on drip_enrollments (status, next_run_at);
+create index if not exists drip_enrollments_sequence_idx on drip_enrollments (sequence_id, status);
+
+alter table segments enable row level security;
+alter table scheduled_sends enable row level security;
+alter table drip_sequences enable row level security;
+alter table drip_steps enable row level security;
+alter table drip_enrollments enable row level security;
+alter table template_sends enable row level security;
+
+-- Delivery, read and reply tracking (template_sends) is queried by business and
+-- date for Analytics and the engagement report.
+create index if not exists template_sends_business_created_idx on template_sends (business_id, created_at desc);
+create index if not exists template_sends_wamid_idx on template_sends (wamid) where wamid is not null;

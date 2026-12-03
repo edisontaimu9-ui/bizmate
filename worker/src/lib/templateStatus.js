@@ -57,13 +57,24 @@ export async function recordTemplateStatus(env, st) {
   }
 }
 
-// An inbound message from a contact who was sent a template in the last 3
-// days marks their latest template send as replied. This is a time-window
-// match, not proof the message answers the template. Never throws.
-export async function markTemplateReply(env, businessId, whatsappNumber) {
+// An inbound message marks a send as replied. If it names the message it
+// answers (button tap or swipe-reply), that exact send is marked. Otherwise a
+// contact who was sent something in the last 3 days gets their latest send
+// marked: a time-window match, not proof the message answers it. Never throws.
+export async function markTemplateReply(env, businessId, whatsappNumber, contextWamid) {
   try {
     const number = String(whatsappNumber || "");
     if (!number) return;
+    // A button tap, or a swipe-reply to one of our messages, carries the id of
+    // the message it answers. That is an exact match, no time window guess.
+    const ctx = typeof contextWamid === "string" ? contextWamid.trim() : "";
+    if (ctx) {
+      const hit = await selectMany(env, "template_sends", { business_id: businessId, wamid: ctx }, { limit: 1 });
+      if (hit[0]) {
+        if (!hit[0].replied_at) await updateOne(env, "template_sends", { id: hit[0].id }, { replied_at: new Date().toISOString() });
+        return;
+      }
+    }
     const customer = await selectOne(env, "customers", { business_id: businessId, whatsapp_number: number });
     if (!customer) return;
     const rows = await selectMany(env, "template_sends", { business_id: businessId, customer_id: customer.id },

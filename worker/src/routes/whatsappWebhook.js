@@ -155,7 +155,7 @@ async function handleInboundMessage(env, account, message, contacts) {
     return;
   }
 
-  await markTemplateReply(env, businessId, message.from);
+  await markTemplateReply(env, businessId, message.from, message.context && message.context.id);
 
   // MVP limitation: only text messages are understood for now. Images,
   // voice notes, etc. are silently ignored rather than breaking the

@@ -4,8 +4,9 @@ import { query } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 import { loadVerifiedTemplates } from "./templates.js";
 import { parseVariables, parseHeaderMedia } from "./templateSend.js";
+import { tickBudget } from "../lib/scheduler.js";
 
-const MAX_CONTACTS = 100;
+const MAX_CONTACTS = 1000;
 const MIN_LEAD_MS = 2 * 60 * 1000;
 const MAX_LEAD_MS = 30 * 24 * 60 * 60 * 1000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -60,7 +61,17 @@ export async function scheduleTemplate(request, env) {
       "SELECT $1::text, $2::text, c, $3::text, $4::text, $5::jsonb, $6::timestamptz, $8::jsonb FROM unnest($7::text[]) AS c",
     [businessId, batchId, templateName, language, JSON.stringify(specs), new Date(runAtMs).toISOString(), okIds, headerMedia ? JSON.stringify(headerMedia) : null]
   );
-  return json({ batchId, scheduled: okIds.length, skipped: ids.length - okIds.length, runAt: new Date(runAtMs).toISOString() });
+  // Sends go out at tickBudget per pinger call (one call a minute), so a big
+  // list takes a while. Tell the owner roughly how long, and that they can close the app.
+  const perMinute = tickBudget(env);
+  return json({
+    batchId,
+    scheduled: okIds.length,
+    skipped: ids.length - okIds.length,
+    runAt: new Date(runAtMs).toISOString(),
+    perMinute,
+    estimatedMinutes: Math.ceil(okIds.length / perMinute),
+  });
 }
 
 // GET /api/templates/scheduled : last 20 batches with per-status counts.
