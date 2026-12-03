@@ -1,5 +1,5 @@
 // BizMate service worker. Bump VERSION to force an update.
-const VERSION = "bizmate-20261203-030500";
+const VERSION = "bizmate-20261203-032000";
 const SHELL = ["/offline.html", "/css/style.css", "/css/responsive.css", "/css/landing.css", "/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {

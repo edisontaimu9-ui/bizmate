@@ -222,13 +222,25 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
   });
 
   // Photos of recommended items (at most 2), so the customer sees what is on offer.
+  // A product counts as recommended when the model listed its name (loosely: either
+  // name may contain the other) or when the reply names it. WhatsApp only accepts
+  // JPEG and PNG images, so other formats (WebP) are skipped.
   const recommendedMedia = [];
   if (!result.needsHuman) {
-    const wanted = new Set((result.recommend || []).map(normalizeText));
-    for (const p of context.products || []) {
+    const wanted = (result.recommend || []).map(normalizeText).filter(Boolean);
+    const replyNorm = ` ${normalizeText(result.reply)} `;
+    const sendable = (p) =>
+      p.availability === "available" &&
+      typeof p.image_url === "string" &&
+      /^https:\/\/.+\.(jpe?g|png)(\?.*)?$/i.test(p.image_url);
+    const named = (context.products || []).filter((p) => {
+      const n = normalizeText(p.name);
+      if (!n) return false;
+      return wanted.some((w) => w === n || w.includes(n) || n.includes(w)) || replyNorm.includes(` ${n} `);
+    });
+    for (const p of named) {
       if (recommendedMedia.length >= 2) break;
-      if (!wanted.has(normalizeText(p.name)) || p.availability !== "available") continue;
-      if (typeof p.image_url !== "string" || !p.image_url.startsWith("https://")) continue;
+      if (!sendable(p)) continue;
       const price = p.price ? ` - ${p.currency || ""} ${p.price}`.replace("  ", " ") : "";
       const caption = `${p.name}${price}`.slice(0, 200);
       await insertOne(env, "messages", {
