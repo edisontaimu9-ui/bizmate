@@ -38,7 +38,26 @@ export async function postEdit(token, templateId, components, category = null) {
   return data;
 }
 
-// POST /api/templates/edit   { id, header, body, examples, footer, quickReplies, url, phone }
+// A media header template needs a fresh sample handle on every edit (Meta keeps no
+// reusable handle) and must keep its format, because scheduled sends and drip steps
+// hold a file of that type. A text or no-header template cannot gain a media header here.
+export function checkEditMedia(tpl, input) {
+  const have = tpl && tpl.edit && tpl.edit.headerMedia ? tpl.edit.headerMedia.format : null;
+  const m = input && input.headerMedia && typeof input.headerMedia === "object" ? input.headerMedia : null;
+  const label = { IMAGE: "image", VIDEO: "video", DOCUMENT: "PDF" };
+  if (!have) {
+    if (m) throw new HttpError("This template has no media header. Changing the header type is not supported here.", 422);
+    return;
+  }
+  if (!m || !String(m.handle ?? "").trim()) {
+    throw new HttpError(`Pick a new sample ${label[have]} for the header first. Meta needs one to save an edit.`, 422);
+  }
+  if (String(m.format ?? "").toUpperCase() !== have) {
+    throw new HttpError(`The header is a ${label[have]} header and must stay one. Pick a ${label[have]} sample.`, 422);
+  }
+}
+
+// POST /api/templates/edit   { id, header, headerMedia, body, examples, footer, quickReplies, url, phone }
 // Name, language and category come from the live template, never from the client.
 export async function editTemplate(request, env) {
   const { uid } = await requireAuth(request, env);
@@ -58,6 +77,7 @@ export async function editTemplate(request, env) {
   if (wantCategory !== tpl.category && tpl.status === "APPROVED") {
     throw new HttpError("The category of an approved template cannot be changed", 422);
   }
+  checkEditMedia(tpl, input);
   const payload = buildTemplatePayload({ ...input, name: tpl.name, category: wantCategory, language: tpl.language });
 
   // If the number of variables changes, anything still waiting that fills the

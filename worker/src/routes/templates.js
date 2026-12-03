@@ -55,7 +55,7 @@ const KNOWN_COMPONENTS = new Set(["HEADER", "BODY", "FOOTER", "BUTTONS"]);
 
 // Can this template be rebuilt exactly by the Create form? Meta replaces ALL
 // components on an edit, so anything the form cannot hold must be edited in Meta.
-function editInfoOf(t, comps) {
+export function editInfoOf(t, comps) {
   const no = (reason) => ({ editable: false, reason, edit: null });
   const status = t.status || "";
   if (!["APPROVED", "REJECTED", "PAUSED"].includes(status)) return no("Only approved, rejected or paused templates can be edited");
@@ -66,7 +66,8 @@ function editInfoOf(t, comps) {
   const btnComp = comps.find((c) => c && c.type === "BUTTONS");
   for (const c of comps) if (c && !KNOWN_COMPONENTS.has(c.type)) return no(`Uses a ${c.type} component, edit it in Meta`);
   if (!body || !body.text) return no("Has no body text, edit it in Meta");
-  if (header && header.format !== "TEXT") return no("Has a media header, edit it in Meta");
+  const MEDIA = ["IMAGE", "VIDEO", "DOCUMENT"];
+  if (header && header.format !== "TEXT" && !MEDIA.includes(header.format)) return no(`Has a ${header.format || "special"} header, edit it in Meta`);
   if (header && /\{\{/.test(header.text || "")) return no("Has a variable in the header, edit it in Meta");
   if (/\{\{[^}]*\}\}/.test(body.text) && (body.text.match(/\{\{[^}]*\}\}/g) || []).some((p) => !/^\{\{\d+\}\}$/.test(p))) {
     return no("Uses named variables, edit it in Meta");
@@ -88,7 +89,7 @@ function editInfoOf(t, comps) {
   return {
     editable: true,
     reason: null,
-    edit: { header: header ? header.text || "" : "", body: body.text, footer: footer ? footer.text || "" : "", examples: ex, quickReplies: quick, url, phone },
+    edit: { header: header && header.format === "TEXT" ? header.text || "" : "", headerMedia: header && MEDIA.includes(header.format) ? { format: header.format } : null, body: body.text, footer: footer ? footer.text || "" : "", examples: ex, quickReplies: quick, url, phone },
   };
 }
 

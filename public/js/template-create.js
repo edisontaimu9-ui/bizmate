@@ -18,6 +18,16 @@ let editId = null;
 // Media header sample: { handle, format, fileName, previewUrl } once Meta has the file.
 let media = null;
 let mediaBusy = false;
+// Set while editing a template that already has a media header: its format, or null.
+let editMediaFormat = null;
+const DEFAULT_ACCEPT = "image/jpeg,image/png,video/mp4,application/pdf";
+const ACCEPT_FOR = { IMAGE: "image/jpeg,image/png", VIDEO: "video/mp4", DOCUMENT: "application/pdf" };
+function formatOfType(t) {
+  if (t === "image/jpeg" || t === "image/png") return "IMAGE";
+  if (t === "video/mp4") return "VIDEO";
+  if (t === "application/pdf") return "DOCUMENT";
+  return null;
+}
 const MEDIA_LABEL = { IMAGE: "Image", VIDEO: "Video", DOCUMENT: "Document" };
 
 function clearMedia() {
@@ -26,7 +36,7 @@ function clearMedia() {
   $("tc-media").value = "";
   $("tc-media-note").textContent = "";
   $("tc-media-clear").style.display = "none";
-  $("tc-header").disabled = false;
+  $("tc-header").disabled = Boolean(editMediaFormat);
   renderPreview();
 }
 
@@ -52,6 +62,11 @@ $("tc-media").addEventListener("change", async () => {
   const file = $("tc-media").files && $("tc-media").files[0];
   if (!file) return;
   errEl.textContent = "";
+  if (editMediaFormat && formatOfType(file.type) !== editMediaFormat) {
+    $("tc-media").value = "";
+    errEl.textContent = `This template has a ${MEDIA_LABEL[editMediaFormat].toLowerCase()} header and it must stay one. Pick a ${MEDIA_LABEL[editMediaFormat].toLowerCase()} file.`;
+    return;
+  }
   if (media && media.previewUrl) URL.revokeObjectURL(media.previewUrl);
   media = null;
   mediaBusy = true;
@@ -67,7 +82,7 @@ $("tc-media").addEventListener("change", async () => {
     };
     $("tc-header").value = "";
     $("tc-header").disabled = true;
-    $("tc-media-note").textContent = `${MEDIA_LABEL[r.format]} sample ready: ${r.fileName}. It replaces the text header.`;
+    $("tc-media-note").textContent = `${MEDIA_LABEL[r.format]} sample ready: ${r.fileName}. ` + (editMediaFormat ? "It replaces the old sample." : "It replaces the text header.");
     $("tc-media-clear").style.display = "";
   } catch (err) {
     $("tc-media").value = "";
@@ -121,7 +136,7 @@ function renderPreview() {
     parent.appendChild(d);
     return d;
   };
-  if (!media && !header && !body.trim() && !footer && btns.length === 0) {
+  if (!media && !editMediaFormat && !header && !body.trim() && !footer && btns.length === 0) {
     add(box, "pv-count", "The preview appears here as you type.");
     return;
   }
@@ -137,6 +152,7 @@ function renderPreview() {
       m.textContent = `${MEDIA_LABEL[media.format]}: ${media.fileName}`;
     }
   }
+  if (!media && editMediaFormat) add(bubble, "pv-media", `${MEDIA_LABEL[editMediaFormat]} header (pick a new sample to save)`);
   if (header) add(bubble, "pv-h", header);
   if (body.trim()) add(bubble, "pv-b", fill(body));
   if (footer) add(bubble, "pv-f", footer);
@@ -170,13 +186,16 @@ function setValues(v) {
   renderPreview();
 }
 
-function setMediaControls(on) {
+function setMediaControls(on, format = null) {
   $("tc-media").disabled = !on;
+  editMediaFormat = format;
+  $("tc-media").accept = format ? ACCEPT_FOR[format] : DEFAULT_ACCEPT;
 }
 
 function endEdit() {
   editId = null;
-  setMediaControls(true);
+  setMediaControls(true, null);
+  clearMedia();
   $("tc-title").textContent = "Create a template";
   btn.textContent = "Send to Meta for review";
   cancelBtn.style.display = "none";
@@ -190,8 +209,9 @@ window.addEventListener("tpl-edit", (e) => {
   const t = e.detail;
   if (!t || !t.editable || !t.edit || !t.id) return;
   editId = t.id;
+  const mf = t.edit.headerMedia && t.edit.headerMedia.format ? t.edit.headerMedia.format : null;
+  setMediaControls(Boolean(mf), mf);
   clearMedia();
-  setMediaControls(false);
   errEl.textContent = "";
   $("tc-title").textContent = `Edit ${t.name}`;
   $("tc-name").value = t.name;
@@ -210,7 +230,9 @@ window.addEventListener("tpl-edit", (e) => {
   cancelBtn.style.display = "";
   const why = t.rejectedReason ? `Meta rejected it (${t.rejectedReason}). Fix the text, or change the category if that was the reason, then save to resubmit. ` : "";
   const catNote = t.status === "APPROVED" ? "Name, language and category cannot change." : "Name and language cannot change.";
-  statusEl.textContent = why + "Saving replaces the whole template at Meta and it is reviewed again. " + catNote;
+  const mediaNote = mf ? `Meta needs a fresh sample ${MEDIA_LABEL[mf].toLowerCase()} to save an edit, pick one in the media box. ` : "";
+  statusEl.textContent = why + mediaNote + "Saving replaces the whole template at Meta and it is reviewed again. " + catNote;
+  if (mf) $("tc-media-note").textContent = `Pick a new sample ${MEDIA_LABEL[mf].toLowerCase()} (required to save).`;
   $("create-card").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
@@ -229,7 +251,7 @@ btn.addEventListener("click", async () => {
     category: $("tc-category").value,
     language: $("tc-lang").value,
     header: media ? "" : $("tc-header").value,
-    headerMedia: !editId && media ? { format: media.format, handle: media.handle } : null,
+    headerMedia: media ? { format: media.format, handle: media.handle } : null,
     body: bodyEl.value,
     examples: [...exEl.querySelectorAll("input")].map((x) => x.value),
     footer: $("tc-footer").value,
@@ -238,6 +260,10 @@ btn.addEventListener("click", async () => {
     phone: $("tc-phone").value.trim() || $("tc-phone-text").value.trim() ? { text: $("tc-phone-text").value, number: $("tc-phone").value } : null,
   };
   if (mediaBusy) return;
+  if (editId && editMediaFormat && !media) {
+    errEl.textContent = `Pick a new sample ${MEDIA_LABEL[editMediaFormat].toLowerCase()} for the header first. Meta needs one to save an edit.`;
+    return;
+  }
   btn.disabled = true;
   try {
     if (editId) {
