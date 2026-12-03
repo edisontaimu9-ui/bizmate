@@ -41,6 +41,7 @@ function render(conv) {
   badgeEl.textContent = conv.status;
   badgeEl.className = `status-badge ${conv.status}`;
   renderConsent(conv.customer);
+  renderCollected(conv.customer);
 
   renderControls(conv.status);
   renderMessages(conv.messages || []);
@@ -379,4 +380,26 @@ if (consentEl) {
     }
     consentEl.disabled = false;
   });
+}
+
+// Answers the customer gave in a flow (customers.collected).
+function renderCollected(customer) {
+  let el = document.getElementById("collected-info");
+  const entries = Object.entries((customer && customer.collected) || {});
+  if (!entries.length) {
+    if (el) el.remove();
+    return;
+  }
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "collected-info";
+    el.style.cssText = "margin-top:6px;font-size:0.85rem";
+    nameEl.parentElement.appendChild(el);
+  }
+  el.innerHTML = entries
+    .map(([k, v]) => `<div><strong>${escapeHtmlC(k)}:</strong> ${escapeHtmlC(v)}</div>`)
+    .join("");
+}
+function escapeHtmlC(str) {
+  return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }

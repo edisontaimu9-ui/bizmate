@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flows — BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/button-feedback.js?v=1"></script>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="keywords.html">Auto-replies</a>
+      <a href="flows.html" class="active">Flows</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html">Conversations</a>
+      <a href="contacts.html">Contacts</a>
+      <a href="templates.html">Templates</a>
+      <a href="sequences.html">Sequences</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="me.html">Me</a>
+      <a href="settings.html">Settings</a>
+    </nav>
+
+    <div class="content">
+      <div class="page-title">Flows</div>
+      <div class="page-subtitle">Ask the customer a set of questions on WhatsApp. Answers are saved to their contact and you are notified when they finish.</div>
+
+      <div class="form-card">
+        <h3 id="form-title">Add flow</h3>
+        <form id="flow-form">
+          <input type="hidden" id="edit-id" />
+          <label for="name">Flow name</label>
+          <input id="name" type="text" maxlength="80" placeholder="e.g. Book an appointment" />
+          <label for="triggers">Trigger keywords (separate with commas)</label>
+          <input id="triggers" type="text" placeholder="e.g. book, appointment" />
+          <label for="completion">Message when finished</label>
+          <textarea id="completion" rows="2" maxlength="600">Thanks, we have your details. Someone will be in touch soon.</textarea>
+          <label>Steps</label>
+          <div id="steps"></div>
+          <button type="button" id="add-step" class="small-btn secondary-btn" style="width:100%;margin:8px 0">+ Add step</button>
+          <button type="submit" id="submit-btn">Add</button>
+          <button type="button" id="cancel-edit" class="small-btn secondary-btn" style="display:none; margin-top:8px; width:100%;">Cancel edit</button>
+          <div class="error-text" id="error-text"></div>
+        </form>
+      </div>
+
+      <div class="item-list" id="flow-list"></div>
+      <div class="empty-state" id="empty-state" style="display:none">No flows yet. Add your first one above.</div>
+    </div>
+  </div>
+
+  <script type="module" src="../js/flows.js?v=1"></script>
+  <script src="../js/nav.js"></script>
+  <script type="module" src="../js/bell.js?v=2"></script>
+</body>
+</html>

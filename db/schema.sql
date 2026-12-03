@@ -360,3 +360,41 @@ create table if not exists keyword_rules (
 );
 create index if not exists idx_keyword_rules_business on keyword_rules(business_id);
 alter table keyword_rules enable row level security;
+
+-- Conversation flows (info collection with branching). steps is a jsonb array:
+-- { question, label, type: 'text'|'number'|'choice', choices: [..],
+--   next: { "<choiceIndex>": <stepIndex or -1 for end> }, goto: <stepIndex or -1> }
+-- A keyword in trigger_keywords starts the flow. Answers are saved to
+-- customers.collected and the owner is notified on completion.
+create table if not exists flows (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references businesses(id) on delete cascade,
+  name text not null,
+  trigger_keywords text[] not null,
+  steps jsonb not null,
+  completion_message text not null default 'Thanks, we have your details. Someone will be in touch soon.',
+  enabled boolean not null default true,
+  completions integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_flows_business on flows(business_id);
+alter table flows enable row level security;
+
+-- status: active, completed, cancelled.
+create table if not exists flow_sessions (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references businesses(id) on delete cascade,
+  conversation_id uuid not null references conversations(id) on delete cascade,
+  flow_id uuid not null references flows(id) on delete cascade,
+  step_index integer not null default 0,
+  taken integer not null default 0,
+  answers jsonb not null default '{}',
+  status text not null default 'active',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_flow_sessions_conv on flow_sessions(conversation_id, status);
+alter table flow_sessions enable row level security;
+
+alter table customers add column if not exists collected jsonb not null default '{}';

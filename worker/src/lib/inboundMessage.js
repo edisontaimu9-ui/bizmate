@@ -4,6 +4,7 @@ import { buildBusinessContext, buildSystemPrompt } from "./assistantContext.js";
 import { generateAssistantReply } from "./assistantReply.js";
 import { withinLimit } from "./rateLimit.js";
 import { findKeywordRule, countKeywordHit } from "./keywordReply.js";
+import { handleFlow } from "./flowEngine.js";
 
 const MAX_HISTORY_MESSAGES = 12;
 const MAX_LLM_MESSAGE_CHARS = 1500; // per history entry sent to the LLM (stored text is untouched)
@@ -116,6 +117,28 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
 
   // Keyword auto-reply: a fixed answer, no LLM call. Still bounded per customer.
   if (await withinLimit(env, "RL_CUSTOMER", `${businessId}:${whatsappNumber}`)) {
+    // Information-collection flows take priority over single keyword replies.
+    let flowResult = null;
+    try {
+      flowResult = await handleFlow(env, businessId, conversation, text);
+    } catch (err) {
+      console.error("flow failed", err instanceof Error ? err.message : String(err));
+    }
+    if (flowResult) {
+      const assistantMessage = await insertOne(env, "messages", {
+        business_id: businessId,
+        conversation_id: conversation.id,
+        sender: "assistant",
+        text: flowResult.reply,
+      });
+      const updates = {
+        last_message_preview: flowResult.reply.slice(0, 200),
+        last_message_at: new Date().toISOString(),
+      };
+      await updateOne(env, "conversations", { id: conversation.id }, updates);
+      return { conversation: { ...conversation, ...updates }, customerMessage, assistantMessage, flowCompleted: flowResult.completed || null };
+    }
+
     let rule = null;
     try {
       rule = await findKeywordRule(env, businessId, text);

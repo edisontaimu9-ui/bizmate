@@ -1,0 +1,127 @@
+import { selectMany, selectOne, insertOne, updateOne, query } from "./db.js";
+import { normalizeText, matchKeywordRule } from "./keywordReply.js";
+
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_TAKEN = 50; // loop guard for branching
+const MAX_TEXT_ANSWER = 500;
+const CANCEL_WORDS = new Set(["cancel", "stop flow", "exit"]);
+
+export function renderQuestion(step) {
+  if (step.type !== "choice") return step.question;
+  const lines = (step.choices || []).map((c, i) => `${i + 1}. ${c}`);
+  return `${step.question}\n${lines.join("\n")}\nReply with the number.`;
+}
+
+// Pure: validate an answer for a step. Returns { value, choiceIndex } or null.
+export function parseAnswer(step, text) {
+  const raw = String(text ?? "").trim();
+  if (!raw) return null;
+  if (step.type === "choice") {
+    const choices = step.choices || [];
+    if (/^\d+$/.test(raw)) {
+      const n = Number(raw);
+      return n >= 1 && n <= choices.length ? { value: choices[n - 1], choiceIndex: n - 1 } : null;
+    }
+    const norm = normalizeText(raw);
+    const i = choices.findIndex((c) => normalizeText(c) === norm);
+    return i >= 0 ? { value: choices[i], choiceIndex: i } : null;
+  }
+  if (step.type === "number") {
+    const cleaned = raw.replace(/,/g, "");
+    return /^-?\d+(\.\d+)?$/.test(cleaned) ? { value: cleaned } : null;
+  }
+  return { value: raw.slice(0, MAX_TEXT_ANSWER) };
+}
+
+// Pure: index of the next step, or -1 when the flow is finished.
+export function nextIndex(steps, idx, step, choiceIndex) {
+  let target = idx + 1;
+  if (step.type === "choice" && choiceIndex != null && step.next && step.next[String(choiceIndex)] != null) {
+    target = Number(step.next[String(choiceIndex)]);
+  } else if (step.type !== "choice" && step.goto != null) {
+    target = Number(step.goto);
+  }
+  return Number.isInteger(target) && target >= 0 && target < steps.length ? target : -1;
+}
+
+const labelOf = (step, idx) => (step.label && String(step.label).trim()) || `Question ${idx + 1}`;
+
+export function summarize(flowName, answers) {
+  const lines = Object.entries(answers).map(([k, v]) => `${k}: ${v}`);
+  return `Completed "${flowName}"\n${lines.join("\n")}`.slice(0, 900);
+}
+
+// Returns { reply, completed? } when the flow engine handled the message, else null.
+export async function handleFlow(env, businessId, conversation, text) {
+  // 1. A flow already in progress for this chat.
+  const session = await selectOne(env, "flow_sessions", { conversation_id: conversation.id, status: "active" });
+  if (session) {
+    const age = Date.now() - new Date(session.updated_at).getTime();
+    const flow = await selectOne(env, "flows", { id: session.flow_id, business_id: businessId });
+    if (age > SESSION_TTL_MS || !flow || !flow.enabled) {
+      await updateOne(env, "flow_sessions", { id: session.id }, { status: "cancelled", updated_at: new Date().toISOString() });
+    } else {
+      return continueFlow(env, businessId, conversation, flow, session, text);
+    }
+  }
+
+  // 2. A trigger keyword starts a flow.
+  const flows = await selectMany(env, "flows", { business_id: businessId, enabled: true }, { order: "created_at.asc" });
+  if (!flows.length) return null;
+  const hit = matchKeywordRule(
+    flows.map((f) => ({ id: f.id, enabled: true, match_type: "contains", keywords: f.trigger_keywords })),
+    text
+  );
+  if (!hit) return null;
+  const flow = flows.find((f) => f.id === hit.id);
+  const steps = flow.steps || [];
+  if (!steps.length) return null;
+  await insertOne(env, "flow_sessions", {
+    business_id: businessId,
+    conversation_id: conversation.id,
+    flow_id: flow.id,
+    step_index: 0,
+  });
+  return { reply: renderQuestion(steps[0]) };
+}
+
+async function continueFlow(env, businessId, conversation, flow, session, text) {
+  const steps = flow.steps || [];
+  const idx = session.step_index;
+  const step = steps[idx];
+  const now = new Date().toISOString();
+  if (!step) {
+    await updateOne(env, "flow_sessions", { id: session.id }, { status: "cancelled", updated_at: now });
+    return null;
+  }
+  if (CANCEL_WORDS.has(normalizeText(text))) {
+    await updateOne(env, "flow_sessions", { id: session.id }, { status: "cancelled", updated_at: now });
+    return { reply: "Okay, cancelled. Message us any time to start again." };
+  }
+  const parsed = parseAnswer(step, text);
+  if (!parsed) {
+    const hint = step.type === "choice" ? "Please reply with one of the numbers." : step.type === "number" ? "Please reply with a number." : "Please send an answer.";
+    return { reply: `Sorry, I didn't get that. ${hint}\n\n${renderQuestion(step)}` };
+  }
+
+  const answers = { ...(session.answers || {}), [labelOf(step, idx)]: parsed.value };
+  const taken = (session.taken || 0) + 1;
+  const next = taken >= MAX_TAKEN ? -1 : nextIndex(steps, idx, step, parsed.choiceIndex);
+
+  if (next >= 0) {
+    await updateOne(env, "flow_sessions", { id: session.id }, { answers, step_index: next, taken, updated_at: now });
+    return { reply: renderQuestion(steps[next]) };
+  }
+
+  await updateOne(env, "flow_sessions", { id: session.id }, { answers, taken, status: "completed", updated_at: now });
+  try {
+    const customer = await selectOne(env, "customers", { id: conversation.customer_id, business_id: businessId });
+    await updateOne(env, "customers", { id: conversation.customer_id, business_id: businessId }, {
+      collected: { ...(customer?.collected || {}), ...answers },
+    });
+    await query(env, "UPDATE flows SET completions = completions + 1 WHERE id = $1", [flow.id]);
+  } catch (err) {
+    console.error("flow save failed", err instanceof Error ? err.message : String(err));
+  }
+  return { reply: flow.completion_message, completed: { flowName: flow.name, answers } };
+}

@@ -1,4 +1,5 @@
 import { selectOne } from "../lib/db.js";
+import { summarize } from "../lib/flowEngine.js";
 import { processInboundMessage } from "../lib/inboundMessage.js";
 import { sendWhatsAppMessage } from "../lib/whatsapp.js";
 import { verifyWhatsAppSignature } from "../lib/whatsappSignature.js";
@@ -188,6 +189,20 @@ async function handleInboundMessage(env, account, message, contacts) {
     } catch (err) {
       console.error("Failed to send WhatsApp reply:", err instanceof Error ? err.message : String(err));
     }
+  }
+
+  // Finished info-collection flow: tell the owner what the customer answered.
+  if (result.flowCompleted) {
+    await pushToBusiness(env, businessId, {
+      body: `${contactName || whatsappNumber} completed "${result.flowCompleted.flowName}".`,
+      conversationId: result.conversation?.id,
+    }); // never throws
+    await forwardToOwner(env, account, {
+      conversation: result.conversation,
+      whatsappNumber,
+      customerName: contactName,
+      text: summarize(result.flowCompleted.flowName, result.flowCompleted.answers),
+    });
   }
 
   // Human handoff: pass the customer's message on to the owner's WhatsApp.
