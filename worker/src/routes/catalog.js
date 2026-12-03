@@ -2,6 +2,7 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectOne, selectMany, insertOne, updateOne } from "../lib/db.js";
 import { getAccessTokenForBusiness } from "../lib/credentials.js";
+import { syncBlock } from "../lib/catalogGuard.js";
 import { buildItems, toCsv, toBatchEntry } from "../lib/catalogItems.js";
 import { json, HttpError } from "../lib/http.js";
 
@@ -96,6 +97,9 @@ export async function syncCatalog(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
   const settings = await loadSettings(env, businessId);
+  const account = await selectOne(env, "whatsapp_accounts", { business_id: businessId });
+  const blocked = syncBlock(env, account);
+  if (blocked) throw new HttpError(blocked, 403);
   if (!settings.catalog_id) throw new HttpError("Save your catalogue ID first.", 422);
   if (!settings.website_url) throw new HttpError("Save your website address first. Meta needs a link for every product.", 422);
   const { items, skipped } = await collect(env, businessId, settings);

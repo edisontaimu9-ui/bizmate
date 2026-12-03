@@ -47,7 +47,7 @@ Meta's screens are from that session and may move around.
 6. If an old manual feed exists with different ids, delete it first or you
    will get duplicates.
 
-**Route 2: Sync button (needs a system user token)**
+**Route 2: Sync button (own Meta app tenants only, needs a system user token)**
 1. Business Settings > Users > System users: add or pick a system user.
 2. Add assets > Catalogs: give it the catalogue with full control.
 3. Generate a token with: catalog_management, whatsapp_business_management,
@@ -88,10 +88,12 @@ account. So:
    products. Check which account each number sits in. Not verified whether
    Meta allows a different catalogue per number inside one account.
 
-Keep the tenant on Route 1 (CSV). Do not give shared tenants the Sync button:
-for shared numbers it sends with the operator's Worker-wide token, and the
-catalogue ID is typed by the tenant, so a tenant who knows the operator's
-catalogue ID could push products into it. Read from the code, not tested.
+The Sync button is blocked on shared numbers (refused by the Worker with a
+message pointing to the CSV). Reason: for shared numbers it would send with the
+operator's Worker-wide token while the tenant types the catalogue ID, so a tenant
+who knew the operator's catalogue ID could push products into it. This also
+means the operator's own business, if it runs on a shared number, uses the CSV
+route too. Sync is for own Meta app tenants only.
 
 ## Troubleshooting
 
