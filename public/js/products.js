@@ -3,6 +3,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
 import { uploadFile } from "./upload.js";
+import { readFileText } from "./fileText.js";
 
 initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
@@ -148,4 +149,68 @@ function escapeHtml(str) {
 }
 function escapeAttr(str) {
   return escapeHtml(str);
+}
+
+// Import from a catalogue file: find products, tick, add.
+const catBtn = document.getElementById("cat-btn");
+const catPreview = document.getElementById("cat-preview");
+const catItems = document.getElementById("cat-items");
+const catError = document.getElementById("cat-error");
+let catDrafts = [];
+
+function catFail(msg) {
+  catError.textContent = msg;
+  catError.classList.add("visible");
+}
+
+catBtn.addEventListener("click", async () => {
+  catError.classList.remove("visible");
+  catBtn.disabled = true;
+  catBtn.textContent = "Reading…";
+  try {
+    const text = await readFileText(document.getElementById("cat-file").files[0]);
+    const r = await apiFetch("/api/products/extract", { method: "POST", body: { text } });
+    const existing = new Set((await apiFetch("/api/products")).map((p) => String(p.name).trim().toLowerCase()));
+    catDrafts = r.items.map((it) => ({ ...it, exists: existing.has(it.name.toLowerCase()) }));
+    catItems.innerHTML = "";
+    catDrafts.forEach((it, i) => {
+      const row = document.createElement("label");
+      row.style.cssText = "display:block;margin:6px 0";
+      row.innerHTML = `<input type="checkbox" data-i="${i}" style="width:auto"${it.exists ? "" : " checked"} />
+        <strong>${escapeHtmlP(it.name)}</strong>${it.price != null ? " · " + it.price : ""} · ${escapeHtmlP(it.type)}${it.exists ? " · already in your list" : ""}`;
+      catItems.appendChild(row);
+    });
+    catPreview.style.display = "block";
+    if (r.truncated) catFail("The file was long, so only the first part was read.");
+  } catch (err) {
+    catFail(err.message);
+  } finally {
+    catBtn.disabled = false;
+    catBtn.textContent = "Read this file";
+  }
+});
+
+document.getElementById("cat-save").addEventListener("click", async () => {
+  catError.classList.remove("visible");
+  const picked = [...catItems.querySelectorAll("input:checked")].map((el) => catDrafts[Number(el.dataset.i)]);
+  if (!picked.length) return catFail("Tick at least one item.");
+  const saveBtn = document.getElementById("cat-save");
+  saveBtn.disabled = true;
+  let done = 0;
+  try {
+    for (const it of picked) {
+      const body = { type: it.type, name: it.name, description: it.description, category: it.category, availability: "available" };
+      if (it.price != null) body.price = it.price;
+      await apiFetch("/api/products", { method: "POST", body });
+      done++;
+    }
+    window.location.reload();
+  } catch (err) {
+    catFail(`Added ${done} of ${picked.length}. ${err.message}`);
+    saveBtn.disabled = false;
+  }
+});
+
+function escapeHtmlP(str) {
+  return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }

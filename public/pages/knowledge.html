@@ -45,6 +45,9 @@
         <label for="import-url">Web address</label>
         <input id="import-url" type="url" placeholder="https://yourbusiness.com/about" />
         <button type="button" id="import-btn">Read this page</button>
+        <label for="import-file">Or choose a PDF or text file</label>
+        <input id="import-file" type="file" accept=".pdf,.txt,.csv,application/pdf,text/plain" />
+        <button type="button" id="import-file-btn">Read this file</button>
         <div id="import-preview" style="display:none">
           <label for="import-text">Notes (edit freely, then save)</label>
           <textarea id="import-text" rows="10" maxlength="4000"></textarea>
@@ -90,7 +93,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/knowledge.js?v=2"></script>
+  <script type="module" src="../js/knowledge.js?v=3"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>

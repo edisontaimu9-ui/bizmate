@@ -2,6 +2,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
+import { readFileText } from "./fileText.js";
 import { uploadFile } from "./upload.js";
 
 initializeApp(firebaseConfig);
@@ -198,12 +199,34 @@ document.getElementById("import-save").addEventListener("click", async () => {
   const content = importText.value.trim();
   if (!content) return importFail("There is nothing to save.");
   try {
-    await apiFetch("/api/knowledge", { method: "POST", body: { type: "instruction", content, source_url: importedUrl } });
+    await apiFetch("/api/knowledge", { method: "POST", body: importedUrl ? { type: "instruction", content, source_url: importedUrl } : { type: "instruction", content } });
     importPreview.style.display = "none";
     importText.value = "";
     document.getElementById("import-url").value = "";
     loadItems();
   } catch (err) {
     importFail(err.message);
+  }
+});
+
+// Import from a PDF or text file: read it here, the server condenses the text.
+const fileBtn = document.getElementById("import-file-btn");
+fileBtn.addEventListener("click", async () => {
+  importError.classList.remove("visible");
+  const file = document.getElementById("import-file").files[0];
+  fileBtn.disabled = true;
+  fileBtn.textContent = "Reading…";
+  try {
+    const text = await readFileText(file);
+    const r = await apiFetch("/api/knowledge/import-text", { method: "POST", body: { text, name: file.name } });
+    importedUrl = "";
+    importText.value = r.text;
+    importPreview.style.display = "block";
+    if (r.truncated) importFail("The file was long, so only the first part was used.");
+  } catch (err) {
+    importFail(err.message);
+  } finally {
+    fileBtn.disabled = false;
+    fileBtn.textContent = "Read this file";
   }
 });

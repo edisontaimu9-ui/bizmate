@@ -40,6 +40,18 @@
       <div class="page-subtitle">What your assistant can tell customers you sell.</div>
 
       <div class="form-card">
+        <h3>Import from a catalogue</h3>
+        <div class="item-meta">Choose a price list or catalogue (PDF, CSV or TXT). We find the products, you tick the ones to add. Photos can be added afterwards.</div>
+        <input id="cat-file" type="file" accept=".pdf,.txt,.csv,application/pdf,text/plain" />
+        <button type="button" id="cat-btn">Read this file</button>
+        <div id="cat-preview" style="display:none">
+          <div id="cat-items"></div>
+          <button type="button" id="cat-save">Add selected</button>
+        </div>
+        <div class="error-text" id="cat-error"></div>
+      </div>
+
+      <div class="form-card">
         <h3 id="form-title">Add a product or service</h3>
         <form id="product-form">
           <input type="hidden" id="edit-id" />
@@ -94,7 +106,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/products.js"></script>
+  <script type="module" src="../js/products.js?v=2"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>
