@@ -52,7 +52,7 @@ function renderList(items) {
         <div class="item-title">${escapeHtml(title)}
           <span class="badge ${item.enabled ? "" : "off"}">${item.enabled ? "Enabled" : "Disabled"}</span>
         </div>
-        <div class="item-meta">${item.type === "faq" ? "FAQ" : "General instruction"}${item.file_url ? " · has attachment" : ""}</div>
+        <div class="item-meta">${item.type === "faq" ? "FAQ" : "General instruction"}${item.file_url ? " · has attachment" : ""}${item.source_url ? " · from " + escapeHtml(item.source_url) : ""}</div>
         <div class="item-desc">${escapeHtml(body)}</div>
         <div class="item-actions">
           <button class="small-btn secondary-btn" data-action="edit">Edit</button>
@@ -158,3 +158,52 @@ function hideError() {
 function escapeHtml(str) {
   return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+
+// Import from a website: fetch, review, then save as an instruction.
+const importBtn = document.getElementById("import-btn");
+const importPreview = document.getElementById("import-preview");
+const importText = document.getElementById("import-text");
+const importError = document.getElementById("import-error");
+let importedUrl = "";
+
+function importFail(msg) {
+  importError.textContent = msg;
+  importError.classList.add("visible");
+}
+importBtn.addEventListener("click", async () => {
+  importError.classList.remove("visible");
+  const url = document.getElementById("import-url").value.trim();
+  if (!url) return importFail("Enter a web address first.");
+  importBtn.disabled = true;
+  importBtn.textContent = "Reading…";
+  try {
+    const r = await apiFetch("/api/knowledge/import-url", { method: "POST", body: { url } });
+    importedUrl = r.url;
+    importText.value = r.text;
+    importPreview.style.display = "block";
+    if (r.truncated) importFail("The page was long, so only the first part was used.");
+  } catch (err) {
+    importFail(err.message);
+  } finally {
+    importBtn.disabled = false;
+    importBtn.textContent = "Read this page";
+  }
+});
+document.getElementById("import-discard").addEventListener("click", () => {
+  importPreview.style.display = "none";
+  importText.value = "";
+});
+document.getElementById("import-save").addEventListener("click", async () => {
+  importError.classList.remove("visible");
+  const content = importText.value.trim();
+  if (!content) return importFail("There is nothing to save.");
+  try {
+    await apiFetch("/api/knowledge", { method: "POST", body: { type: "instruction", content, source_url: importedUrl } });
+    importPreview.style.display = "none";
+    importText.value = "";
+    document.getElementById("import-url").value = "";
+    loadItems();
+  } catch (err) {
+    importFail(err.message);
+  }
+});

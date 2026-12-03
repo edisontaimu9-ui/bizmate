@@ -4,7 +4,7 @@ import { selectMany, selectOne, insertOne, updateOne, deleteOne } from "../lib/d
 import { deleteObject, pathFromPublicUrl, isOwnedFileUrl } from "../lib/storage.js";
 import { json, HttpError } from "../lib/http.js";
 
-const WRITABLE_FIELDS = ["type", "question", "answer", "content", "enabled", "file_url"];
+const WRITABLE_FIELDS = ["type", "question", "answer", "content", "enabled", "file_url", "source_url"];
 const MAX_TEXT = 4000; // per text field — keeps prompts and storage bounded
 const FILE_FOLDER = "knowledges"; // uploads use `${purpose}s/<business_id>/...`
 
@@ -18,6 +18,11 @@ function validateFields(env, businessId, data) {
       if (typeof data[key] !== "string" || data[key].length > MAX_TEXT) {
         throw new HttpError(`${key} must be text of at most ${MAX_TEXT} characters`, 422);
       }
+    }
+  }
+  if ("source_url" in data && data.source_url != null && data.source_url !== "") {
+    if (typeof data.source_url !== "string" || data.source_url.length > 500 || !/^https?:\/\//i.test(data.source_url)) {
+      throw new HttpError("source_url must be a web address", 422);
     }
   }
   if ("enabled" in data && typeof data.enabled !== "boolean") {

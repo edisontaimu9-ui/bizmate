@@ -453,3 +453,6 @@ alter table customers add column if not exists lead_score integer;
 alter table customers add column if not exists lead_status text;
 alter table customers add column if not exists lead_flow text;
 alter table customers add column if not exists lead_at timestamptz;
+
+-- Knowledge imported from a web page remembers where it came from.
+alter table knowledge_items add column if not exists source_url text;

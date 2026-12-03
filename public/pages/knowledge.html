@@ -40,6 +40,21 @@
       <div class="page-subtitle">FAQs and general instructions your assistant will use to answer customers — and nothing else.</div>
 
       <div class="form-card">
+        <h3>Import from a website</h3>
+        <div class="item-meta">Paste a link to your website, about page or price page. We read it and write notes for your assistant. You check them before saving.</div>
+        <label for="import-url">Web address</label>
+        <input id="import-url" type="url" placeholder="https://yourbusiness.com/about" />
+        <button type="button" id="import-btn">Read this page</button>
+        <div id="import-preview" style="display:none">
+          <label for="import-text">Notes (edit freely, then save)</label>
+          <textarea id="import-text" rows="10" maxlength="4000"></textarea>
+          <button type="button" id="import-save">Save as knowledge</button>
+          <button type="button" id="import-discard" class="small-btn secondary-btn" style="margin-top:8px; width:100%;">Discard</button>
+        </div>
+        <div class="error-text" id="import-error"></div>
+      </div>
+
+      <div class="form-card">
         <h3 id="form-title">Add knowledge</h3>
         <form id="knowledge-form">
           <input type="hidden" id="edit-id" />
@@ -75,7 +90,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/knowledge.js"></script>
+  <script type="module" src="../js/knowledge.js?v=2"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>

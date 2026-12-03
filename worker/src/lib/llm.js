@@ -12,7 +12,7 @@
 const DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";
 const DEFAULT_MODEL = "openai/gpt-oss-120b";
 
-export async function chatCompletion(env, { systemPrompt, messages, jsonMode = false }) {
+export async function chatCompletion(env, { systemPrompt, messages, jsonMode = false, maxTokens = 600 }) {
   const baseUrl = env.LLM_BASE_URL || DEFAULT_BASE_URL;
   const model = env.LLM_MODEL || DEFAULT_MODEL;
 
@@ -20,7 +20,7 @@ export async function chatCompletion(env, { systemPrompt, messages, jsonMode = f
     model,
     messages: [{ role: "system", content: systemPrompt }, ...messages],
     temperature: 0.3,
-    max_tokens: 600,
+    max_tokens: maxTokens,
   };
   if (jsonMode) body.response_format = { type: "json_object" };
 
