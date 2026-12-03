@@ -40,7 +40,7 @@ function filterQuery() {
 function fillTags(list) {
   const keep = tagFilter.value;
   const tags = [...new Set(list.flatMap((c) => (c.customer && c.customer.tags) || []))].sort((a, b) => a.localeCompare(b));
-  tagFilter.innerHTML = '<option value="">Any tag</option>';
+  tagFilter.innerHTML = '<option value="">Tag</option>';
   for (const t of tags) {
     const o = document.createElement("option");
     o.value = t;

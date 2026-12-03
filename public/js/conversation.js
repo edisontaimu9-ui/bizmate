@@ -3,6 +3,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
 import { uploadFile } from "./upload.js?v=2";
+import { fillSavedReply } from "./saved-reply-fill.js";
 
 initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
@@ -51,6 +52,9 @@ function render(conv) {
   // confusing (customer would get two different "voices").
   replyForm.style.display = conv.status === "human" ? "flex" : "none";
   document.getElementById("assist-row").style.display = conv.status === "human" ? "flex" : "none";
+  document.getElementById("saved-row").style.display = conv.status === "human" ? "flex" : "none";
+  currentCustomer = conv.customer || null;
+  if (conv.status === "human") loadSavedReplies();
   replyHint.textContent =
     conv.status === "assistant"
       ? "The assistant is currently handling this conversation. Take over to reply yourself."
@@ -421,6 +425,39 @@ function renderCollected(customer) {
 function escapeHtmlC(str) {
   return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+
+// Saved replies: pick one, it fills the reply box (not sent). Edit, then Send.
+let currentCustomer = null;
+let savedReplies = null;
+const savedSelect = document.getElementById("saved-select");
+async function loadSavedReplies() {
+  if (savedReplies) return;
+  try {
+    savedReplies = await apiFetch("/api/saved-replies");
+  } catch (err) {
+    savedReplies = null; // try again on the next render; the picker just stays empty
+    return;
+  }
+  savedSelect.innerHTML = "";
+  const first = document.createElement("option");
+  first.value = "";
+  first.textContent = savedReplies.length ? "Saved replies…" : "No saved replies yet";
+  savedSelect.appendChild(first);
+  for (const r of savedReplies) {
+    const o = document.createElement("option");
+    o.value = r.id;
+    o.textContent = r.title;
+    savedSelect.appendChild(o);
+  }
+}
+savedSelect.addEventListener("change", () => {
+  const r = (savedReplies || []).find((x) => x.id === savedSelect.value);
+  savedSelect.value = "";
+  if (!r) return;
+  const text = fillSavedReply(r.body, currentCustomer);
+  replyInput.value = replyInput.value.trim() ? `${replyInput.value.trim()} ${text}` : text;
+  replyInput.focus();
+});
 
 // Reply help: suggest, polish, shorten, soften, translate the draft.
 document.getElementById("assist-row").addEventListener("click", async (e) => {

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Saved replies — BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/button-feedback.js?v=1"></script>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="keywords.html">Auto-replies</a>
+      <a href="flows.html">Flows</a>
+      <a href="appointments.html">Appointments</a>
+      <a href="leads.html">Leads</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html" class="active">Conversations</a>
+      <a href="contacts.html">Contacts</a>
+      <a href="templates.html">Templates</a>
+      <a href="sequences.html">Sequences</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="me.html">Me</a>
+      <a href="settings.html">Settings</a>
+    </nav>
+
+    <div class="content">
+      <div class="page-title">Saved replies</div>
+      <div class="page-subtitle">Short answers you pick in a chat instead of typing them again. Use {{name}} for the customer's name and {{field:city}} for a custom field. Line breaks are sent as spaces. <a href="conversations.html">Back to Conversations</a></div>
+
+      <div class="form-card">
+        <h3 id="form-title">Add saved reply</h3>
+        <form id="reply-form-sr">
+          <input type="hidden" id="edit-id" />
+          <label for="title">Title (only you see it)</label>
+          <input id="title" type="text" maxlength="60" placeholder="e.g. Opening hours" />
+          <label for="body">Reply</label>
+          <textarea id="body" rows="3" maxlength="1000" placeholder="e.g. Hi {{name}}, we are open 8am to 5pm, Monday to Saturday."></textarea>
+          <button type="submit" id="submit-btn">Add</button>
+          <button type="button" id="cancel-edit" class="small-btn secondary-btn" style="display:none; margin-top:8px; width:100%;">Cancel edit</button>
+          <div class="error-text" id="error-text"></div>
+        </form>
+      </div>
+
+      <div class="item-list" id="reply-list"></div>
+      <div class="empty-state" id="empty-state" style="display:none">No saved replies yet. Add your first one above.</div>
+    </div>
+  </div>
+
+  <script type="module" src="../js/saved-replies.js?v=1"></script>
+  <script src="../js/nav.js"></script>
+  <script type="module" src="../js/bell.js?v=2"></script>
+</body>
+</html>

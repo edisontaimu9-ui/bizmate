@@ -37,7 +37,7 @@
 
     <div class="content">
       <div class="page-title">Conversations</div>
-      <div class="page-subtitle">Customer conversations show up here once WhatsApp is connected. Until then, simulate one below.</div>
+      <div class="page-subtitle">Customer conversations show up here once WhatsApp is connected. Until then, simulate one below. <a href="saved-replies.html">Saved replies</a></div>
 
       <div class="form-card">
         <h3>Simulate an incoming message</h3>
@@ -60,13 +60,13 @@
       <input id="conv-search" type="search" placeholder="Search name, number or message" autocomplete="off" style="margin-bottom:8px" />
       <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
         <select id="status-filter" style="flex:1;min-width:30%">
-          <option value="">Any status</option>
+          <option value="">Status</option>
           <option value="human">Needs you</option>
           <option value="assistant">Assistant</option>
           <option value="closed">Closed</option>
         </select>
         <select id="intent-filter" style="flex:1;min-width:30%">
-          <option value="">Any topic</option>
+          <option value="">Topic</option>
           <option value="complaint">Complaints</option>
           <option value="sales">Sales</option>
           <option value="support">Support</option>
@@ -74,7 +74,7 @@
           <option value="other">Other</option>
         </select>
         <select id="tag-filter" style="flex:1;min-width:30%">
-          <option value="">Any tag</option>
+          <option value="">Tag</option>
         </select>
       </div>
       <div class="item-meta" style="margin-bottom:8px"><span id="conv-count"></span> <a href="#" id="conv-clear" style="display:none">Clear filters</a></div>
@@ -83,7 +83,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/conversations.js?v=3"></script>
+  <script type="module" src="../js/conversations.js?v=4"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>
