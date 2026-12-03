@@ -456,3 +456,7 @@ alter table customers add column if not exists lead_at timestamptz;
 
 -- Knowledge imported from a web page remembers where it came from.
 alter table knowledge_items add column if not exists source_url text;
+
+-- What the customer wants, set by the assistant on each reply:
+-- sales, support, complaint, booking or other.
+alter table conversations add column if not exists intent text;

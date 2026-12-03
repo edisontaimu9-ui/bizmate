@@ -15,10 +15,18 @@ const simForm = document.getElementById("simulate-form");
 const simBtn = document.getElementById("simulate-btn");
 const simError = document.getElementById("sim-error");
 
+let allConversations = [];
+const intentFilter = document.getElementById("intent-filter");
+function applyFilter() {
+  const want = intentFilter.value;
+  renderList(want ? allConversations.filter((c) => c.intent === want) : allConversations);
+}
+intentFilter.addEventListener("change", applyFilter);
+
 async function loadConversations() {
   try {
-    const conversations = await apiFetch("/api/conversations");
-    renderList(conversations);
+    allConversations = await apiFetch("/api/conversations");
+    applyFilter();
   } catch (err) {
     console.error(err);
   }
@@ -41,6 +49,7 @@ function renderList(conversations) {
       </div>
       <div class="conv-preview">${escapeHtml(c.last_message_preview || "")}</div>
       <span class="status-badge ${c.status}">${escapeHtml(c.status)}</span>
+      ${c.intent ? `<span class="status-badge ${c.intent === "complaint" ? "human" : ""}">${escapeHtml(c.intent)}</span>` : ""}
     `;
     listEl.appendChild(a);
   }

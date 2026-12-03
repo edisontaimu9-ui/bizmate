@@ -231,6 +231,23 @@ async function handleInboundMessage(env, account, message, contacts) {
     });
   }
 
+  // A customer who just turned unhappy: alert the owner at once. When the chat
+  // is also handed to a person, the handoff alert below already relays it.
+  if (result.complaintNew && !result.duplicate) {
+    await pushToBusiness(env, businessId, {
+      body: `Complaint from ${contactName || whatsappNumber}.`,
+      conversationId: result.conversation?.id,
+    }); // never throws
+    if (result.conversation?.status !== "human") {
+      await forwardToOwner(env, account, {
+        conversation: result.conversation,
+        whatsappNumber,
+        customerName: contactName,
+        text: `COMPLAINT: ${text}`,
+      });
+    }
+  }
+
   // Human handoff: pass the customer's message on to the owner's WhatsApp.
   // Duplicates come back with no conversation, so they are not forwarded twice.
   if (result.conversation?.status === "human" && !result.duplicate) {

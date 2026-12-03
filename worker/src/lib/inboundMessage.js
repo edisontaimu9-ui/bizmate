@@ -137,6 +137,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
         last_message_preview: bookingResult.reply.slice(0, 200),
         last_message_at: new Date().toISOString(),
       };
+      updates.intent = "booking";
       await updateOne(env, "conversations", { id: conversation.id }, updates);
       return { conversation: { ...conversation, ...updates }, customerMessage, assistantMessage, bookingRequested: bookingResult.requested || null };
     }
@@ -259,6 +260,8 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
     last_message_preview: result.reply.slice(0, 200),
     last_message_at: new Date().toISOString(),
   };
+  if (result.intent) conversationUpdates.intent = result.intent;
+  const complaintNew = result.intent === "complaint" && conversation.intent !== "complaint";
   if (result.needsHuman) conversationUpdates.status = "human";
   await updateOne(env, "conversations", { id: conversation.id }, conversationUpdates);
 
@@ -267,6 +270,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
     customerMessage,
     assistantMessage,
     recommendedMedia,
+    complaintNew,
   };
 }
 

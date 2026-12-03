@@ -57,12 +57,20 @@
         </form>
       </div>
 
+      <select id="intent-filter" style="margin-bottom:8px">
+        <option value="">All conversations</option>
+        <option value="complaint">Complaints</option>
+        <option value="sales">Sales</option>
+        <option value="support">Support</option>
+        <option value="booking">Booking</option>
+        <option value="other">Other</option>
+      </select>
       <div class="conv-list" id="conv-list"></div>
       <div class="empty-state" id="empty-state" style="display:none">No conversations yet — simulate one above to see how it works.</div>
     </div>
   </div>
 
-  <script type="module" src="../js/conversations.js"></script>
+  <script type="module" src="../js/conversations.js?v=2"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>

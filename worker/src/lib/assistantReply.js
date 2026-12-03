@@ -22,6 +22,12 @@ function safeReply(text) {
   return cut + "…";
 }
 
+const INTENTS = new Set(["sales", "support", "complaint", "booking", "other"]);
+function cleanIntent(v) {
+  const t = typeof v === "string" ? v.trim().toLowerCase() : "";
+  return INTENTS.has(t) ? t : null;
+}
+
 // Product names the model says it recommended: strings only, at most 3.
 function cleanRecommend(v) {
   if (!Array.isArray(v)) return [];
@@ -46,12 +52,12 @@ export function parseAssistantOutput(raw) {
     const reply = typeof data?.reply === "string" ? safeReply(data.reply) : null;
     return reply === null
       ? { reply: FALLBACK_REPLY, needsHuman: true }
-      : { reply, needsHuman: Boolean(data.needsHuman), recommend: cleanRecommend(data.recommend) };
+      : { reply, needsHuman: Boolean(data.needsHuman), recommend: cleanRecommend(data.recommend), intent: cleanIntent(data.intent) };
   }
   const reply = safeReply(raw);
   return reply === null
     ? { reply: FALLBACK_REPLY, needsHuman: true }
-    : { reply, needsHuman: false, recommend: [] };
+    : { reply, needsHuman: false, recommend: [], intent: null };
 }
 
 // Customer-facing variant: NEVER throws. A real webhook (Phase 5) must

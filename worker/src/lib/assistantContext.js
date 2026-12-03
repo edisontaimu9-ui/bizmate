@@ -79,7 +79,8 @@ Frequently Asked Questions & Instructions:
 ${knowledgeBlock}
 
 RESPONSE FORMAT:
-Respond with ONLY valid JSON, no other text: {"reply": "<your message to the customer>", "needsHuman": true|false, "recommend": ["<exact product name>", ...]}
+Respond with ONLY valid JSON, no other text: {"reply": "<your message to the customer>", "needsHuman": true|false, "recommend": ["<exact product name>", ...], "intent": "sales|support|complaint|booking|other"}
+intent is what the customer mostly wants right now: sales (buying, prices, availability), support (a question or problem with something they bought or the service), complaint (unhappy, angry or reporting something that went wrong), booking (an appointment or reservation), other (greetings, anything else).
 recommend is a list of the exact names of items you recommended (maximum 3), or [] when you recommended nothing.
 needsHuman defaults to false. Only set it to true when you are genuinely missing information needed to answer (rule 2), or the customer explicitly asked for a human / seems frustrated / the request is out of scope (rule 5). If BUSINESS DATA contains the answer and you gave it, needsHuman is false — a correct, complete answer is never a reason for handoff.`;
 }
