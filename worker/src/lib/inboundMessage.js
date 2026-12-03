@@ -6,6 +6,7 @@ import { withinLimit } from "./rateLimit.js";
 import { findKeywordRule, countKeywordHit } from "./keywordReply.js";
 import { handleFlow } from "./flowEngine.js";
 import { handleBooking } from "./bookingEngine.js";
+import { normalizeText } from "./keywordReply.js";
 
 const MAX_HISTORY_MESSAGES = 12;
 const MAX_LLM_MESSAGE_CHARS = 1500; // per history entry sent to the LLM (stored text is untouched)
@@ -220,6 +221,28 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
     text: result.reply,
   });
 
+  // Photos of recommended items (at most 2), so the customer sees what is on offer.
+  const recommendedMedia = [];
+  if (!result.needsHuman) {
+    const wanted = new Set((result.recommend || []).map(normalizeText));
+    for (const p of context.products || []) {
+      if (recommendedMedia.length >= 2) break;
+      if (!wanted.has(normalizeText(p.name)) || p.availability !== "available") continue;
+      if (typeof p.image_url !== "string" || !p.image_url.startsWith("https://")) continue;
+      const price = p.price ? ` - ${p.currency || ""} ${p.price}`.replace("  ", " ") : "";
+      const caption = `${p.name}${price}`.slice(0, 200);
+      await insertOne(env, "messages", {
+        business_id: businessId,
+        conversation_id: conversation.id,
+        sender: "assistant",
+        text: caption,
+        media_type: "image",
+        media_url: p.image_url,
+      });
+      recommendedMedia.push({ url: p.image_url, caption });
+    }
+  }
+
   const conversationUpdates = {
     last_message_preview: result.reply.slice(0, 200),
     last_message_at: new Date().toISOString(),
@@ -231,6 +254,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
     conversation: { ...conversation, ...conversationUpdates },
     customerMessage,
     assistantMessage,
+    recommendedMedia,
   };
 }
 

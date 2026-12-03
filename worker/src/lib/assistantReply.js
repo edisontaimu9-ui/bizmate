@@ -22,6 +22,12 @@ function safeReply(text) {
   return cut + "…";
 }
 
+// Product names the model says it recommended: strings only, at most 3.
+function cleanRecommend(v) {
+  if (!Array.isArray(v)) return [];
+  return v.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 120)).slice(0, 3);
+}
+
 // Pure parsing — shared by test-chat (which surfaces real errors to the
 // owner) and the graceful path below (which never surfaces raw errors to
 // a customer). Replies are length-capped and screened for prompt leakage.
@@ -40,12 +46,12 @@ export function parseAssistantOutput(raw) {
     const reply = typeof data?.reply === "string" ? safeReply(data.reply) : null;
     return reply === null
       ? { reply: FALLBACK_REPLY, needsHuman: true }
-      : { reply, needsHuman: Boolean(data.needsHuman) };
+      : { reply, needsHuman: Boolean(data.needsHuman), recommend: cleanRecommend(data.recommend) };
   }
   const reply = safeReply(raw);
   return reply === null
     ? { reply: FALLBACK_REPLY, needsHuman: true }
-    : { reply, needsHuman: false };
+    : { reply, needsHuman: false, recommend: [] };
 }
 
 // Customer-facing variant: NEVER throws. A real webhook (Phase 5) must

@@ -1,7 +1,7 @@
 import { selectOne } from "../lib/db.js";
 import { summarize } from "../lib/flowEngine.js";
 import { processInboundMessage } from "../lib/inboundMessage.js";
-import { sendWhatsAppMessage } from "../lib/whatsapp.js";
+import { sendWhatsAppMessage, sendWhatsAppMedia } from "../lib/whatsapp.js";
 import { verifyWhatsAppSignature } from "../lib/whatsappSignature.js";
 import { decryptSecret, secretContext } from "../lib/credentials.js";
 import { isOwnerNumber, handleOwnerMessage, forwardToOwner, markOwnerActive } from "../lib/ownerRelay.js";
@@ -188,6 +188,15 @@ async function handleInboundMessage(env, account, message, contacts) {
       });
     } catch (err) {
       console.error("Failed to send WhatsApp reply:", err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  // Photos of recommended products, right after the text reply.
+  for (const m of result.recommendedMedia || []) {
+    try {
+      await sendWhatsAppMedia(env, { to: whatsappNumber, kind: "image", url: m.url, caption: m.caption, phoneNumberId: account.phone_number_id });
+    } catch (err) {
+      console.error("Failed to send product photo:", err instanceof Error ? err.message : String(err));
     }
   }
 
