@@ -1,6 +1,7 @@
 import { query, updateOne } from "./db.js";
 import { noteFailure, pushFailures } from "./webpush.js";
 import { recoverStuck } from "./recover.js";
+import { runDueReminders } from "./reminders.js";
 import { runScheduledSends, tickBudget, CHUNK } from "./scheduler.js";
 import { loadVerifiedTemplates } from "../routes/templates.js";
 import { sendToCustomer, parseVariables, storedHeaderMedia } from "../routes/templateSend.js";
@@ -19,6 +20,11 @@ export async function runDueWork(env) {
     await recoverStuck(env, { afterAccepted }); // settle rows stuck on 'sending', never throws
   } catch (err) {
     console.error("recover failed", msg(err));
+  }
+  try {
+    await runDueReminders(env); // follow-up reminders for staff, never throws
+  } catch (err) {
+    console.error("reminders failed", msg(err));
   }
   const budget = tickBudget(env);
   const deadline = Date.now() + TICK_SECONDS * 1000;

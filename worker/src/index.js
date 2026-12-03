@@ -17,6 +17,7 @@ import { createSequence, listSequences, enrollContacts, stopSequence, updateSequ
 import { listSegments, createSegment, deleteSegment } from "./routes/segments.js";
 import { listSavedRepliesRoute, createSavedReplyRoute, updateSavedReplyRoute, deleteSavedReplyRoute } from "./routes/savedReplies.js";
 import { listNotesRoute, addNoteRoute, deleteNoteRoute } from "./routes/conversationNotes.js";
+import { listRemindersRoute, addReminderRoute, finishReminderRoute, listDueRemindersRoute } from "./routes/reminders.js";
 import { runScheduledHttp } from "./routes/runScheduled.js";
 import { updateCustomerConsent } from "./routes/conversations.js";
 import { json, errorResponse, HttpError } from "./lib/http.js";
@@ -142,6 +143,10 @@ const routes = [
   ["GET", "/api/conversations/:id/notes", listNotesRoute],
   ["POST", "/api/conversations/:id/notes", addNoteRoute],
   ["DELETE", "/api/conversations/:id/notes/:noteId", deleteNoteRoute],
+  ["GET", "/api/conversations/:id/reminders", listRemindersRoute],
+  ["POST", "/api/conversations/:id/reminders", addReminderRoute],
+  ["POST", "/api/conversations/:id/reminders/:rid/done", finishReminderRoute],
+  ["GET", "/api/reminders/due", listDueRemindersRoute],
 
   ["POST", "/api/dev/simulate-message", simulateMessage],
 

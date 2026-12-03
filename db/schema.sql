@@ -500,3 +500,21 @@ create table if not exists conversation_notes (
 );
 create index if not exists conversation_notes_conv_idx on conversation_notes (conversation_id, created_at);
 alter table conversation_notes enable row level security;
+
+-- Follow-up reminders on a conversation (C4). The scheduler tick pushes them once
+-- when due (pending -> fired); the owner marks them done.
+create table if not exists conversation_reminders (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references businesses(id) on delete cascade,
+  conversation_id uuid not null references conversations(id) on delete cascade,
+  created_by text not null,
+  due_at timestamptz not null,
+  note text not null default '',
+  status text not null default 'pending' check (status in ('pending', 'fired', 'done')),
+  fired_at timestamptz,
+  done_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists conversation_reminders_due_idx on conversation_reminders (status, due_at);
+create index if not exists conversation_reminders_conv_idx on conversation_reminders (conversation_id);
+alter table conversation_reminders enable row level security;

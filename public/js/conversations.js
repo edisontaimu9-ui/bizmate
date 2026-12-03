@@ -6,7 +6,10 @@ import { apiFetch } from "./api.js";
 initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
   if (!user) window.location.href = "../index.html";
-  else loadConversations();
+  else {
+    loadConversations();
+    loadFollowUps();
+  }
 });
 
 const listEl = document.getElementById("conv-list");
@@ -14,6 +17,32 @@ const emptyState = document.getElementById("empty-state");
 const simForm = document.getElementById("simulate-form");
 const simBtn = document.getElementById("simulate-btn");
 const simError = document.getElementById("sim-error");
+
+const followCard = document.getElementById("followups-card");
+const followList = document.getElementById("followups-list");
+
+// Reminders that are due now. Based on the time, so it shows even if the push never arrived.
+async function loadFollowUps() {
+  try {
+    const list = await apiFetch("/api/reminders/due");
+    followList.innerHTML = "";
+    followCard.style.display = list.length ? "block" : "none";
+    for (const r of list) {
+      const a = document.createElement("a");
+      a.href = `conversation.html?id=${r.conversation_id}`;
+      a.className = "conv-item";
+      a.innerHTML = `
+        <div class="conv-top">
+          <span class="conv-name">${escapeHtml(r.customer_name || "Customer")}</span>
+          <span class="conv-time">${escapeHtml(formatTime(r.due_at))}</span>
+        </div>
+        ${r.note ? `<div class="conv-preview">${escapeHtml(r.note)}</div>` : ""}`;
+      followList.appendChild(a);
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
 
 let allConversations = [];
 const searchInput = document.getElementById("conv-search");

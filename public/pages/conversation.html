@@ -74,6 +74,19 @@
         </form>
         <div class="chat-hint" id="reply-hint" style="padding: 12px; margin: 0;"></div>
       </div>
+      <div class="form-card" id="reminders-card" style="margin-top:12px">
+        <h3>Follow-up reminder</h3>
+        <p class="simulate-note">BizMate sends you a notification when it is due. Customers never see it.</p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+          <button type="button" class="small-btn secondary-btn" data-quick="1h">In 1 hour</button>
+          <button type="button" class="small-btn secondary-btn" data-quick="tomorrow">Tomorrow 9:00</button>
+          <button type="button" class="small-btn secondary-btn" data-quick="2d">In 2 days</button>
+        </div>
+        <input id="rem-when" type="datetime-local" />
+        <input id="rem-note" type="text" maxlength="200" placeholder="Note (optional), e.g. ask if the order arrived" style="margin-top:8px" />
+        <button type="button" id="rem-add" class="small-btn" style="margin-top:8px">Set reminder</button>
+        <div id="rem-list" style="margin-top:8px"></div>
+      </div>
       <div class="form-card" id="notes-card" style="margin-top:12px">
         <h3>Internal notes</h3>
         <p class="simulate-note">Only you see these. They are never sent to the customer.</p>
@@ -85,7 +98,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/conversation.js?v=12"></script>
+  <script type="module" src="../js/conversation.js?v=13"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>

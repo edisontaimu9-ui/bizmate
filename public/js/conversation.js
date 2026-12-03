@@ -55,6 +55,7 @@ function render(conv) {
   document.getElementById("saved-row").style.display = conv.status === "human" ? "flex" : "none";
   currentCustomer = conv.customer || null;
   loadNotes();
+  loadReminders();
   if (conv.status === "human") loadSavedReplies();
   replyHint.textContent =
     conv.status === "assistant"
@@ -425,6 +426,95 @@ function renderCollected(customer) {
 }
 function escapeHtmlC(str) {
   return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// Follow-up reminders: BizMate pushes a notification when one is due.
+const remWhen = document.getElementById("rem-when");
+const remNote = document.getElementById("rem-note");
+const remAddBtn = document.getElementById("rem-add");
+const remListEl = document.getElementById("rem-list");
+let remindersLoaded = false;
+
+function toLocalInput(d) {
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+document.querySelectorAll("#reminders-card [data-quick]").forEach((b) =>
+  b.addEventListener("click", () => {
+    const d = new Date();
+    if (b.dataset.quick === "1h") d.setHours(d.getHours() + 1);
+    else if (b.dataset.quick === "2d") d.setDate(d.getDate() + 2);
+    else {
+      d.setDate(d.getDate() + 1);
+      d.setHours(9, 0, 0, 0);
+    }
+    remWhen.value = toLocalInput(d);
+  })
+);
+
+async function loadReminders() {
+  if (remindersLoaded || !conversationId) return;
+  try {
+    renderReminders(await apiFetch(`/api/conversations/${conversationId}/reminders`));
+    remindersLoaded = true;
+  } catch (err) {
+    remListEl.textContent = `Could not load reminders: ${err.message}`;
+  }
+}
+
+function renderReminders(list) {
+  remListEl.innerHTML = "";
+  if (!list.length) {
+    remListEl.innerHTML = '<div class="item-meta">No open reminders.</div>';
+    return;
+  }
+  for (const r of list) {
+    const due = Date.parse(r.due_at) <= Date.now();
+    const when = new Date(r.due_at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const card = document.createElement("div");
+    card.className = "item-card";
+    card.innerHTML = `
+      <div class="item-body">
+        <div class="item-title">${escapeHtmlC(when)} ${due ? '<span class="badge">Due</span>' : ""}</div>
+        ${r.note ? `<div class="item-desc">${escapeHtmlC(r.note)}</div>` : ""}
+        <div class="item-actions"><button class="small-btn secondary-btn" data-action="done">${due ? "Done" : "Cancel"}</button></div>
+      </div>`;
+    card.querySelector('[data-action="done"]').addEventListener("click", () => finishReminder(r));
+    remListEl.appendChild(card);
+  }
+}
+
+remAddBtn.addEventListener("click", async () => {
+  if (!remWhen.value) return showError("Pick a date and time for the reminder first.");
+  const when = new Date(remWhen.value);
+  if (Number.isNaN(when.getTime())) return showError("That date and time is not valid.");
+  hideError();
+  remAddBtn.disabled = true;
+  try {
+    await apiFetch(`/api/conversations/${conversationId}/reminders`, {
+      method: "POST",
+      body: { dueAt: when.toISOString(), note: remNote.value.trim() },
+    });
+    remWhen.value = "";
+    remNote.value = "";
+    remindersLoaded = false;
+    await loadReminders();
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    remAddBtn.disabled = false;
+  }
+});
+
+async function finishReminder(r) {
+  hideError();
+  try {
+    await apiFetch(`/api/conversations/${conversationId}/reminders/${r.id}/done`, { method: "POST" });
+    remindersLoaded = false;
+    await loadReminders();
+  } catch (err) {
+    showError(err.message);
+  }
 }
 
 // Internal notes: staff only, kept in their own table, never sent to the customer.
