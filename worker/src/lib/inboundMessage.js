@@ -3,6 +3,7 @@ import { findOrCreateCustomer, findOrCreateActiveConversation } from "./conversa
 import { buildBusinessContext, buildSystemPrompt } from "./assistantContext.js";
 import { generateAssistantReply } from "./assistantReply.js";
 import { withinLimit } from "./rateLimit.js";
+import { findKeywordRule, countKeywordHit } from "./keywordReply.js";
 
 const MAX_HISTORY_MESSAGES = 12;
 const MAX_LLM_MESSAGE_CHARS = 1500; // per history entry sent to the LLM (stored text is untouched)
@@ -111,6 +112,32 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
 
   if (conversation.status === "human") {
     return { conversation, customerMessage, assistantMessage: null };
+  }
+
+  // Keyword auto-reply: a fixed answer, no LLM call. Still bounded per customer.
+  if (await withinLimit(env, "RL_CUSTOMER", `${businessId}:${whatsappNumber}`)) {
+    let rule = null;
+    try {
+      rule = await findKeywordRule(env, businessId, text);
+    } catch (err) {
+      console.error("keyword lookup failed", err instanceof Error ? err.message : String(err));
+    }
+    if (rule) {
+      const assistantMessage = await insertOne(env, "messages", {
+        business_id: businessId,
+        conversation_id: conversation.id,
+        sender: "assistant",
+        text: rule.reply,
+      });
+      const updates = {
+        last_message_preview: rule.reply.slice(0, 200),
+        last_message_at: new Date().toISOString(),
+      };
+      if (rule.handoff) updates.status = "human";
+      await updateOne(env, "conversations", { id: conversation.id }, updates);
+      await countKeywordHit(env, rule.id);
+      return { conversation: { ...conversation, ...updates }, customerMessage, assistantMessage, keywordRuleId: rule.id };
+    }
   }
 
   // Abuse guard on LLM spend: one customer number can't flood a business,

@@ -341,3 +341,22 @@ alter table template_sends enable row level security;
 -- date for Analytics and the engagement report.
 create index if not exists template_sends_business_created_idx on template_sends (business_id, created_at desc);
 create index if not exists template_sends_wamid_idx on template_sends (wamid) where wamid is not null;
+
+-- Keyword auto-replies. A customer message that matches a rule gets the fixed
+-- reply with no LLM call. match_type: 'exact' (whole message equals a keyword)
+-- or 'contains' (keyword appears as whole words). handoff: switch the chat to
+-- human after replying.
+create table if not exists keyword_rules (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references businesses(id) on delete cascade,
+  keywords text[] not null,
+  match_type text not null default 'contains' check (match_type in ('exact', 'contains')),
+  reply text not null,
+  handoff boolean not null default false,
+  enabled boolean not null default true,
+  hits integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_keyword_rules_business on keyword_rules(business_id);
+alter table keyword_rules enable row level security;

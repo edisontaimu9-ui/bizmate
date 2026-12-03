@@ -22,6 +22,7 @@ import { createProfile, getProfile, updateProfileName } from "./routes/auth.js";
 import { createBusiness, getBusiness, updateBusiness, updateBusinessSettings } from "./routes/business.js";
 import { listProducts, createProduct, updateProduct, deleteProduct } from "./routes/products.js";
 import { listKnowledge, createKnowledge, updateKnowledge, deleteKnowledge } from "./routes/knowledge.js";
+import { listKeywordRules, createKeywordRule, updateKeywordRule, deleteKeywordRule } from "./routes/keywordRules.js";
 import { signUpload, uploadDirect } from "./routes/uploads.js";
 import { testChat } from "./routes/assistant.js";
 import {
@@ -54,6 +55,11 @@ const routes = [
   ["POST", "/api/knowledge", createKnowledge],
   ["PATCH", "/api/knowledge/:id", updateKnowledge],
   ["DELETE", "/api/knowledge/:id", deleteKnowledge],
+
+  ["GET", "/api/keyword-rules", listKeywordRules],
+  ["POST", "/api/keyword-rules", createKeywordRule],
+  ["PATCH", "/api/keyword-rules/:id", updateKeywordRule],
+  ["DELETE", "/api/keyword-rules/:id", deleteKeywordRule],
 
   ["POST", "/api/uploads/sign", signUpload],
   ["POST", "/api/uploads/direct", uploadDirect],

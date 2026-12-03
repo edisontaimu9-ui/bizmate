@@ -23,6 +23,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - Bump ?v= on any page script import whose JS file changes.
 - Review: after major changes, run Sonnet on Termux (`python ~/ask.py <file>
   "<question>"`) and triage the answer.
+- Full-tree zips (paths inside match the repo, MEMORY.md included): unzip -o ~/storage/downloads/<name>.zip -d ~/bizmate && cd ~/bizmate && git add -A && git commit -m "<message>" && git --no-pager push origin main. Run the unzip from any folder, NOT after cd with a bare zip name (that fails). Claude always gives the zip plus this exact command.
 - Handoff: at about 90 percent of a chat's quota, write a concise handoff prompt
   and make sure this file is current first.
 
@@ -263,3 +264,4 @@ by BizMate: a third tenant pointed at shared mode would only fail at Meta.
 - 2026-12-02: post-refactor re-tests (manual send, scheduled Cancel, multi-contact batch) passed.
 - 2026-12-02: marked drip, stop on reply, Stop N waiting, edit/delete sequence and saved segments as verified live.
 - 2026-12-02: added MEMORY.md.
+- 2026-12-03: keyword auto-replies (B2). Table keyword_rules (run the new block at the end of db/schema.sql in Neon first). Worker: lib/keywordReply.js (matcher), routes/keywordRules.js (CRUD at /api/keyword-rules), hook in lib/inboundMessage.js after the human check and before the LLM (fixed reply, no LLM, optional handoff, hit counter). Dashboard page public/pages/keywords.html (Auto-replies in the nav). Exact rules beat contains rules, then longest keyword wins. Not verified live.

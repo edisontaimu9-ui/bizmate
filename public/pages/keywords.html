@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auto-replies — BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/button-feedback.js?v=1"></script>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="keywords.html" class="active">Auto-replies</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html">Conversations</a>
+      <a href="contacts.html">Contacts</a>
+      <a href="templates.html">Templates</a>
+      <a href="sequences.html">Sequences</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="me.html">Me</a>
+      <a href="settings.html">Settings</a>
+    </nav>
+
+    <div class="content">
+      <div class="page-title">Auto-replies</div>
+      <div class="page-subtitle">When a customer message matches a keyword, send a fixed reply instantly. No AI is used. Everything else goes to your assistant.</div>
+
+      <div class="form-card">
+        <h3 id="form-title">Add auto-reply</h3>
+        <form id="rule-form">
+          <input type="hidden" id="edit-id" />
+          <label for="keywords">Keywords (separate with commas)</label>
+          <input id="keywords" type="text" placeholder="e.g. price, prices, how much" />
+          <label for="match-type">Match</label>
+          <select id="match-type">
+            <option value="contains">Message contains the keyword</option>
+            <option value="exact">Message is exactly the keyword</option>
+          </select>
+          <label for="reply">Reply</label>
+          <textarea id="reply" rows="3" maxlength="1000" placeholder="e.g. Our prices start at MWK 5,000. Reply MENU to see everything."></textarea>
+          <label><input id="handoff" type="checkbox" style="width:auto" /> Hand the chat to a person after replying</label>
+          <button type="submit" id="submit-btn">Add</button>
+          <button type="button" id="cancel-edit" class="small-btn secondary-btn" style="display:none; margin-top:8px; width:100%;">Cancel edit</button>
+          <div class="error-text" id="error-text"></div>
+        </form>
+      </div>
+
+      <div class="item-list" id="rule-list"></div>
+      <div class="empty-state" id="empty-state" style="display:none">No auto-replies yet. Add your first one above.</div>
+    </div>
+  </div>
+
+  <script type="module" src="../js/keywords.js?v=1"></script>
+  <script src="../js/nav.js"></script>
+  <script type="module" src="../js/bell.js?v=2"></script>
+</body>
+</html>
