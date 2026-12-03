@@ -54,6 +54,7 @@ function render(conv) {
   document.getElementById("assist-row").style.display = conv.status === "human" ? "flex" : "none";
   document.getElementById("saved-row").style.display = conv.status === "human" ? "flex" : "none";
   currentCustomer = conv.customer || null;
+  loadNotes();
   if (conv.status === "human") loadSavedReplies();
   replyHint.textContent =
     conv.status === "assistant"
@@ -424,6 +425,72 @@ function renderCollected(customer) {
 }
 function escapeHtmlC(str) {
   return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// Internal notes: staff only, kept in their own table, never sent to the customer.
+const noteInput = document.getElementById("note-input");
+const noteAddBtn = document.getElementById("note-add");
+const notesListEl = document.getElementById("notes-list");
+let notesLoaded = false;
+
+async function loadNotes() {
+  if (notesLoaded || !conversationId) return;
+  try {
+    renderNotes(await apiFetch(`/api/conversations/${conversationId}/notes`));
+    notesLoaded = true;
+  } catch (err) {
+    notesListEl.textContent = `Could not load notes: ${err.message}`;
+  }
+}
+
+function renderNotes(notes) {
+  notesListEl.innerHTML = "";
+  if (!notes.length) {
+    notesListEl.innerHTML = '<div class="item-meta">No notes yet.</div>';
+    return;
+  }
+  for (const n of notes) {
+    const card = document.createElement("div");
+    card.className = "item-card";
+    const when = new Date(n.created_at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    card.innerHTML = `
+      <div class="item-body">
+        <div class="item-meta">${escapeHtmlC(when)}</div>
+        <div class="item-desc" style="white-space:pre-wrap">${escapeHtmlC(n.body)}</div>
+        <div class="item-actions"><button class="small-btn danger-btn" data-action="delete">Delete</button></div>
+      </div>`;
+    card.querySelector('[data-action="delete"]').addEventListener("click", () => removeNote(n));
+    notesListEl.appendChild(card);
+  }
+}
+
+noteAddBtn.addEventListener("click", async () => {
+  const body = noteInput.value.trim();
+  if (!body) return showError("Write the note first.");
+  hideError();
+  noteAddBtn.disabled = true;
+  try {
+    await apiFetch(`/api/conversations/${conversationId}/notes`, { method: "POST", body: { body } });
+    noteInput.value = "";
+    notesLoaded = false;
+    await loadNotes();
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    noteAddBtn.disabled = false;
+  }
+});
+
+async function removeNote(n) {
+  if (!confirm("Delete this note?")) return;
+  hideError();
+  try {
+    await apiFetch(`/api/conversations/${conversationId}/notes/${n.id}`, { method: "DELETE" });
+    notesLoaded = false;
+    await loadNotes();
+  } catch (err) {
+    showError(err.message);
+  }
 }
 
 // Saved replies: pick one, it fills the reply box (not sent). Edit, then Send.

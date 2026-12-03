@@ -74,11 +74,18 @@
         </form>
         <div class="chat-hint" id="reply-hint" style="padding: 12px; margin: 0;"></div>
       </div>
+      <div class="form-card" id="notes-card" style="margin-top:12px">
+        <h3>Internal notes</h3>
+        <p class="simulate-note">Only you see these. They are never sent to the customer.</p>
+        <textarea id="note-input" rows="2" maxlength="2000" placeholder="e.g. Promised delivery on Friday"></textarea>
+        <button type="button" id="note-add" class="small-btn" style="margin-top:8px">Add note</button>
+        <div id="notes-list" style="margin-top:8px"></div>
+      </div>
       <div class="error-text" id="error-text"></div>
     </div>
   </div>
 
-  <script type="module" src="../js/conversation.js?v=11"></script>
+  <script type="module" src="../js/conversation.js?v=12"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>

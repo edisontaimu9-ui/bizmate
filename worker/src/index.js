@@ -16,6 +16,7 @@ import { runDueWork } from "./lib/drip.js";
 import { createSequence, listSequences, enrollContacts, stopSequence, updateSequence, deleteSequence } from "./routes/sequences.js";
 import { listSegments, createSegment, deleteSegment } from "./routes/segments.js";
 import { listSavedRepliesRoute, createSavedReplyRoute, updateSavedReplyRoute, deleteSavedReplyRoute } from "./routes/savedReplies.js";
+import { listNotesRoute, addNoteRoute, deleteNoteRoute } from "./routes/conversationNotes.js";
 import { runScheduledHttp } from "./routes/runScheduled.js";
 import { updateCustomerConsent } from "./routes/conversations.js";
 import { json, errorResponse, HttpError } from "./lib/http.js";
@@ -138,6 +139,9 @@ const routes = [
   ["PATCH", "/api/conversations/:id", updateConversationStatus],
   ["POST", "/api/conversations/:id/messages", sendOwnerMessage],
   ["POST", "/api/conversations/:id/assist", assist],
+  ["GET", "/api/conversations/:id/notes", listNotesRoute],
+  ["POST", "/api/conversations/:id/notes", addNoteRoute],
+  ["DELETE", "/api/conversations/:id/notes/:noteId", deleteNoteRoute],
 
   ["POST", "/api/dev/simulate-message", simulateMessage],
 

@@ -488,3 +488,15 @@ create table if not exists saved_replies (
 );
 create index if not exists saved_replies_business_idx on saved_replies (business_id, title);
 alter table saved_replies enable row level security;
+
+-- Internal notes on a conversation (C3). Staff only, never sent to the customer.
+create table if not exists conversation_notes (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references businesses(id) on delete cascade,
+  conversation_id uuid not null references conversations(id) on delete cascade,
+  author_uid text not null,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists conversation_notes_conv_idx on conversation_notes (conversation_id, created_at);
+alter table conversation_notes enable row level security;
