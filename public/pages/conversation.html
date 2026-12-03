@@ -54,6 +54,13 @@
 
       <div class="chat-shell">
         <div class="chat-messages" id="messages"></div>
+        <div id="assist-row" style="display:none;flex-wrap:wrap;gap:6px;padding:8px 12px">
+          <button type="button" class="small-btn secondary-btn" data-assist="suggest">Suggest reply</button>
+          <button type="button" class="small-btn secondary-btn" data-assist="polish">Polish</button>
+          <button type="button" class="small-btn secondary-btn" data-assist="shorter">Shorter</button>
+          <button type="button" class="small-btn secondary-btn" data-assist="friendlier">Friendlier</button>
+          <button type="button" class="small-btn secondary-btn" data-assist="translate_out">Translate to customer's language</button>
+        </div>
         <form class="chat-input-row" id="reply-form" style="display:none">
           <button type="button" id="attach-btn" aria-label="Attach image" title="Attach image">📎</button>
           <input id="attach-input" type="file" accept="image/jpeg,image/png,image/webp" style="display:none" />
@@ -67,7 +74,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/conversation.js?v=9"></script>
+  <script type="module" src="../js/conversation.js?v=10"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>

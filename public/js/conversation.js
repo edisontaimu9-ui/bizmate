@@ -50,6 +50,7 @@ function render(conv) {
   // sending owner messages while the assistant is still active would be
   // confusing (customer would get two different "voices").
   replyForm.style.display = conv.status === "human" ? "flex" : "none";
+  document.getElementById("assist-row").style.display = conv.status === "human" ? "flex" : "none";
   replyHint.textContent =
     conv.status === "assistant"
       ? "The assistant is currently handling this conversation. Take over to reply yourself."
@@ -109,7 +110,23 @@ function renderMessages(messages) {
     }
     const isPlaceholder = m.media_type && /^\[(Image|Voice note)\]$/.test(m.text || "");
     const textHtml = isPlaceholder ? "" : escapeHtml(m.text);
-    row.innerHTML = `<div class="msg-bubble"><span class="msg-label">${label}</span>${textHtml}${media}</div>`;
+    const canTranslate = m.sender === "customer" && textHtml;
+    row.innerHTML = `<div class="msg-bubble"><span class="msg-label">${label}</span>${textHtml}${media}${canTranslate ? '<div><a href="#" data-translate="1" style="font-size:0.8rem">Translate</a><div data-out="1" style="font-size:0.85rem;margin-top:4px"></div></div>' : ""}</div>`;
+    if (canTranslate) {
+      const link = row.querySelector("[data-translate]");
+      const out = row.querySelector("[data-out]");
+      link.addEventListener("click", async (e) => {
+        e.preventDefault();
+        out.textContent = "Translating…";
+        try {
+          const r = await apiFetch(`/api/conversations/${conversationId}/assist`, { method: "POST", body: { action: "translate", messageId: m.id } });
+          out.textContent = `${r.language ? r.language + ": " : ""}${r.translation}`;
+        } catch (err) {
+          out.textContent = "";
+          showError(err.message);
+        }
+      });
+    }
     messagesEl.appendChild(row);
   }
   messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -404,3 +421,27 @@ function renderCollected(customer) {
 function escapeHtmlC(str) {
   return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+
+// Reply help: suggest, polish, shorten, soften, translate the draft.
+document.getElementById("assist-row").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-assist]");
+  if (!btn) return;
+  hideError();
+  const kind = btn.dataset.assist;
+  const draft = replyInput.value.trim();
+  if (kind !== "suggest" && !draft) return showError("Type a draft first.");
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Working…";
+  try {
+    const body = kind === "suggest" ? { action: "suggest" } : kind === "translate_out" ? { action: "translate_out", text: draft } : { action: "rewrite", text: draft, style: kind };
+    const r = await apiFetch(`/api/conversations/${conversationId}/assist`, { method: "POST", body });
+    replyInput.value = r.suggestion || r.text;
+    replyInput.focus();
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+});

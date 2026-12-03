@@ -26,6 +26,7 @@ import { listKeywordRules, createKeywordRule, updateKeywordRule, deleteKeywordRu
 import { listFlows, createFlow, updateFlow, deleteFlow } from "./routes/flows.js";
 import { getBookingSettings, updateBookingSettings, listAppointments, updateAppointment } from "./routes/appointments.js";
 import { listLeads } from "./routes/leads.js";
+import { assist } from "./routes/assist.js";
 import { signUpload, uploadDirect } from "./routes/uploads.js";
 import { testChat } from "./routes/assistant.js";
 import {
@@ -119,6 +120,7 @@ const routes = [
   ["PATCH", "/api/conversations/:id/consent", updateCustomerConsent],
   ["PATCH", "/api/conversations/:id", updateConversationStatus],
   ["POST", "/api/conversations/:id/messages", sendOwnerMessage],
+  ["POST", "/api/conversations/:id/assist", assist],
 
   ["POST", "/api/dev/simulate-message", simulateMessage],
 
