@@ -1,6 +1,8 @@
 import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { apiFetch } from "./api.js";
+import { API_BASE_URL } from "./firebase-config.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
 if (getApps().length === 0) initializeApp(firebaseConfig);
 
@@ -13,6 +15,71 @@ const btn = $("tc-btn");
 const cancelBtn = $("tc-cancel");
 const LOCKED = ["tc-name", "tc-category", "tc-lang"];
 let editId = null;
+// Media header sample: { handle, format, fileName, previewUrl } once Meta has the file.
+let media = null;
+let mediaBusy = false;
+const MEDIA_LABEL = { IMAGE: "Image", VIDEO: "Video", DOCUMENT: "Document" };
+
+function clearMedia() {
+  if (media && media.previewUrl) URL.revokeObjectURL(media.previewUrl);
+  media = null;
+  $("tc-media").value = "";
+  $("tc-media-note").textContent = "";
+  $("tc-media-clear").style.display = "none";
+  $("tc-header").disabled = false;
+  renderPreview();
+}
+
+// Sends the picked file to the Worker, which hands it to Meta and returns a handle.
+async function uploadSampleFile(file) {
+  const auth = getAuth();
+  await auth.authStateReady();
+  const user = auth.currentUser;
+  if (!user) throw new Error("Not signed in, please sign in again");
+  const idToken = await user.getIdToken();
+  const qs = new URLSearchParams({ name: file.name || "sample" });
+  const res = await fetch(`${API_BASE_URL}/api/templates/media-sample?${qs}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${idToken}`, "Content-Type": file.type },
+    body: file,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+  return data;
+}
+
+$("tc-media").addEventListener("change", async () => {
+  const file = $("tc-media").files && $("tc-media").files[0];
+  if (!file) return;
+  errEl.textContent = "";
+  if (media && media.previewUrl) URL.revokeObjectURL(media.previewUrl);
+  media = null;
+  mediaBusy = true;
+  btn.disabled = true;
+  $("tc-media-note").textContent = "Sending the sample to Meta...";
+  try {
+    const r = await uploadSampleFile(file);
+    media = {
+      handle: r.handle,
+      format: r.format,
+      fileName: r.fileName,
+      previewUrl: r.format === "IMAGE" ? URL.createObjectURL(file) : null,
+    };
+    $("tc-header").value = "";
+    $("tc-header").disabled = true;
+    $("tc-media-note").textContent = `${MEDIA_LABEL[r.format]} sample ready: ${r.fileName}. It replaces the text header.`;
+    $("tc-media-clear").style.display = "";
+  } catch (err) {
+    $("tc-media").value = "";
+    $("tc-media-note").textContent = "";
+    errEl.textContent = err && err.message ? err.message : String(err);
+  } finally {
+    mediaBusy = false;
+    btn.disabled = false;
+    renderPreview();
+  }
+});
+$("tc-media-clear").addEventListener("click", clearMedia);
 
 // One example box per variable found in the body, keeping what was typed.
 function syncExamples() {
@@ -54,11 +121,22 @@ function renderPreview() {
     parent.appendChild(d);
     return d;
   };
-  if (!header && !body.trim() && !footer && btns.length === 0) {
+  if (!media && !header && !body.trim() && !footer && btns.length === 0) {
     add(box, "pv-count", "The preview appears here as you type.");
     return;
   }
   const bubble = add(box, "pv-bubble", "");
+  if (media) {
+    const m = add(bubble, "pv-media", "");
+    if (media.previewUrl) {
+      const img = document.createElement("img");
+      img.src = media.previewUrl;
+      img.alt = media.fileName;
+      m.appendChild(img);
+    } else {
+      m.textContent = `${MEDIA_LABEL[media.format]}: ${media.fileName}`;
+    }
+  }
   if (header) add(bubble, "pv-h", header);
   if (body.trim()) add(bubble, "pv-b", fill(body));
   if (footer) add(bubble, "pv-f", footer);
@@ -92,8 +170,13 @@ function setValues(v) {
   renderPreview();
 }
 
+function setMediaControls(on) {
+  $("tc-media").disabled = !on;
+}
+
 function endEdit() {
   editId = null;
+  setMediaControls(true);
   $("tc-title").textContent = "Create a template";
   btn.textContent = "Send to Meta for review";
   cancelBtn.style.display = "none";
@@ -107,6 +190,8 @@ window.addEventListener("tpl-edit", (e) => {
   const t = e.detail;
   if (!t || !t.editable || !t.edit || !t.id) return;
   editId = t.id;
+  clearMedia();
+  setMediaControls(false);
   errEl.textContent = "";
   $("tc-title").textContent = `Edit ${t.name}`;
   $("tc-name").value = t.name;
@@ -143,7 +228,8 @@ btn.addEventListener("click", async () => {
     name: $("tc-name").value.trim(),
     category: $("tc-category").value,
     language: $("tc-lang").value,
-    header: $("tc-header").value,
+    header: media ? "" : $("tc-header").value,
+    headerMedia: !editId && media ? { format: media.format, handle: media.handle } : null,
     body: bodyEl.value,
     examples: [...exEl.querySelectorAll("input")].map((x) => x.value),
     footer: $("tc-footer").value,
@@ -151,6 +237,7 @@ btn.addEventListener("click", async () => {
     url: url || $("tc-url-text").value.trim() ? { text: $("tc-url-text").value, url, example: $("tc-url-ex").value } : null,
     phone: $("tc-phone").value.trim() || $("tc-phone-text").value.trim() ? { text: $("tc-phone-text").value, number: $("tc-phone").value } : null,
   };
+  if (mediaBusy) return;
   btn.disabled = true;
   try {
     if (editId) {
@@ -160,6 +247,7 @@ btn.addEventListener("click", async () => {
     } else {
       const r = await apiFetch("/api/templates/create", { method: "POST", body: payload });
       statusEl.textContent = `Sent to Meta as ${r.name} (${r.status}, ${r.category}). Approval can take minutes to a day. Refresh the list below to see it.`;
+      clearMedia();
     }
     const refresh = $("refresh-btn");
     if (refresh) refresh.click();

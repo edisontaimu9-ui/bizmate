@@ -13,6 +13,7 @@ const MAX_FOOTER = 60;
 const MAX_BTN_TEXT = 25;
 const MAX_QUICK = 3;
 const MAX_VARS = 10;
+const MEDIA_FORMATS = ["IMAGE", "VIDEO", "DOCUMENT"];
 
 function str(v, max) {
   return String(v ?? "").replace(/\r\n/g, "\n").trim().slice(0, max + 1);
@@ -21,7 +22,9 @@ function str(v, max) {
 // Pure: validates the request and returns the Meta payload. Throws HttpError 422.
 // Supported on purpose: text header (no variables), body with {{1}}..{{n}},
 // footer, up to 3 quick replies, one link button (static, or {{1}} at the very
-// end), one call button. Media headers and named variables are not created here.
+// end), one call button. A media header (IMAGE, VIDEO or DOCUMENT) is created
+// from a sample handle returned by /api/templates/media-sample; it replaces the
+// text header. Named variables are not created here.
 export function buildTemplatePayload(input) {
   const i = input && typeof input === "object" ? input : {};
   const bad = (m) => {
@@ -37,8 +40,16 @@ export function buildTemplatePayload(input) {
 
   const components = [];
 
+  const media = i.headerMedia && typeof i.headerMedia === "object" ? i.headerMedia : null;
   const header = str(i.header, MAX_HEADER);
-  if (header) {
+  if (media) {
+    const format = String(media.format ?? "").toUpperCase();
+    if (!MEDIA_FORMATS.includes(format)) bad("Media header must be IMAGE, VIDEO or DOCUMENT");
+    const handle = String(media.handle ?? "").trim();
+    if (!handle || handle.length > 2000 || /\s/.test(handle)) bad("Upload a sample file for the media header first");
+    if (header) bad("Use either a text header or a media header, not both");
+    components.push({ type: "HEADER", format, example: { header_handle: [handle] } });
+  } else if (header) {
     if (header.length > MAX_HEADER) bad(`Header is over ${MAX_HEADER} characters`);
     if (header.includes("{{")) bad("Header variables are not supported here");
     components.push({ type: "HEADER", format: "TEXT", text: header });
