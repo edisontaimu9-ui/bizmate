@@ -24,7 +24,7 @@ const stepsEl = document.getElementById("steps");
 let steps = [blankStep()];
 
 function blankStep() {
-  return { question: "", label: "", type: "text", choices: "", next: {}, goto: "" };
+  return { question: "", label: "", type: "text", choices: "", next: {}, goto: "", scores: {}, score_min: "", score_points: "" };
 }
 
 function renderSteps() {
@@ -50,15 +50,24 @@ function renderSteps() {
       ${isChoice ? `<label>Choices (one per line, 2 to 9)</label>
         <textarea rows="3" data-f="choices">${esc(s.choices)}</textarea>
         ${choiceList.map((c, ci) => `<label>If they pick "${esc(c)}", go to step (blank = next, 0 = finish)</label>
-          <input type="number" min="0" data-next="${ci}" value="${esc(s.next[ci] ?? "")}" />`).join("")}`
+          <input type="number" min="0" data-next="${ci}" value="${esc(s.next[ci] ?? "")}" />
+          <label>Points if they pick "${esc(c)}" (optional)</label>
+          <input type="number" min="-100" max="100" data-score="${ci}" value="${esc(s.scores[ci] ?? "")}" />`).join("")}`
       : `<label>After this go to step (blank = next, 0 = finish)</label>
-        <input type="number" min="0" data-f="goto" value="${esc(s.goto)}" />`}
+        <input type="number" min="0" data-f="goto" value="${esc(s.goto)}" />
+        ${s.type === "number" ? `<label>Add points if the number is at least (optional)</label>
+        <input type="number" data-f="score_min" value="${esc(s.score_min)}" />
+        <label>Points to add</label>
+        <input type="number" min="-100" max="100" data-f="score_points" value="${esc(s.score_points)}" />` : ""}`}
       <div class="item-actions"><button type="button" class="small-btn danger-btn" data-rm="1">Remove step</button></div>`;
     box.querySelectorAll("[data-f]").forEach((el) => {
       el.addEventListener("input", () => {
         s[el.dataset.f] = el.value;
         if (el.dataset.f === "type" || el.dataset.f === "choices") renderSteps();
       });
+    });
+    box.querySelectorAll("[data-score]").forEach((el) => {
+      el.addEventListener("input", () => { s.scores[el.dataset.score] = el.value; });
     });
     box.querySelectorAll("[data-next]").forEach((el) => {
       el.addEventListener("input", () => { s.next[el.dataset.next] = el.value; });
@@ -85,6 +94,8 @@ function stepsPayload() {
     const out = { question: s.question, label: s.label, type: s.type };
     if (s.type === "choice") {
       out.choices = s.choices.split("\n").map((c) => c.trim()).filter(Boolean);
+      out.scores = {};
+      for (const [k, v] of Object.entries(s.scores)) if (v !== "" && Number(v)) out.scores[k] = Number(v);
       out.next = {};
       for (const [k, v] of Object.entries(s.next)) {
         const t = toIdx(v);
@@ -93,6 +104,10 @@ function stepsPayload() {
     } else {
       const g = toIdx(s.goto);
       if (g != null) out.goto = g;
+      if (s.type === "number" && s.score_min !== "" && s.score_points !== "") {
+        out.score_min = Number(s.score_min);
+        out.score_points = Number(s.score_points);
+      }
     }
     return out;
   });
@@ -136,6 +151,7 @@ function startEdit(f) {
   document.getElementById("name").value = f.name;
   document.getElementById("triggers").value = (f.trigger_keywords || []).join(", ");
   document.getElementById("completion").value = f.completion_message;
+  document.getElementById("hot").value = f.hot_threshold || 0;
   steps = (f.steps || []).map((s) => ({
     question: s.question,
     label: s.label || "",
@@ -143,6 +159,9 @@ function startEdit(f) {
     choices: (s.choices || []).join("\n"),
     next: Object.fromEntries(Object.entries(s.next || {}).map(([k, v]) => [k, fromIdx(v)])),
     goto: fromIdx(s.goto),
+    scores: Object.fromEntries(Object.entries(s.scores || {}).map(([k, v]) => [k, String(v)])),
+    score_min: s.score_min != null ? String(s.score_min) : "",
+    score_points: s.score_points != null ? String(s.score_points) : "",
   }));
   if (!steps.length) steps = [blankStep()];
   renderSteps();
@@ -191,6 +210,7 @@ form.addEventListener("submit", async (e) => {
       name: document.getElementById("name").value,
       trigger_keywords: document.getElementById("triggers").value,
       completion_message: document.getElementById("completion").value,
+      hot_threshold: Number(document.getElementById("hot").value) || 0,
       steps: stepsPayload(),
     };
     const editId = editIdField.value;

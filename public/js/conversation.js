@@ -386,6 +386,7 @@ if (consentEl) {
 function renderCollected(customer) {
   let el = document.getElementById("collected-info");
   const entries = Object.entries((customer && customer.collected) || {});
+  if (customer && customer.lead_status) entries.unshift(["Lead", `${customer.lead_status} (score ${customer.lead_score})`]);
   if (!entries.length) {
     if (el) el.remove();
     return;

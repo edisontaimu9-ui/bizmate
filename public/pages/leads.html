@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Leads — BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/button-feedback.js?v=1"></script>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="keywords.html">Auto-replies</a>
+      <a href="flows.html">Flows</a>
+      <a href="appointments.html">Appointments</a>
+      <a href="leads.html" class="active">Leads</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html">Conversations</a>
+      <a href="contacts.html">Contacts</a>
+      <a href="templates.html">Templates</a>
+      <a href="sequences.html">Sequences</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="me.html">Me</a>
+      <a href="settings.html">Settings</a>
+    </nav>
+
+    <div class="content">
+      <div class="page-title">Leads</div>
+      <div class="page-subtitle">Customers scored by your Flows. Hot leads first. Turn scoring on by setting a hot lead score on a flow.</div>
+      <div class="error-text" id="error-text"></div>
+      <div class="item-list" id="lead-list"></div>
+      <div class="empty-state" id="empty-state" style="display:none">No leads yet. Add points to a flow and a hot lead score, then customers who finish it appear here.</div>
+    </div>
+  </div>
+
+  <script type="module" src="../js/leads.js?v=1"></script>
+  <script src="../js/nav.js"></script>
+  <script type="module" src="../js/bell.js?v=2"></script>
+</body>
+</html>

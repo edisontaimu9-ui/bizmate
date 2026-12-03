@@ -209,14 +209,16 @@ async function handleInboundMessage(env, account, message, contacts) {
   // Finished info-collection flow: tell the owner what the customer answered.
   if (result.flowCompleted) {
     await pushToBusiness(env, businessId, {
-      body: `${contactName || whatsappNumber} completed "${result.flowCompleted.flowName}".`,
+      body: result.flowCompleted.lead?.status === "hot"
+        ? `HOT LEAD: ${contactName || whatsappNumber} completed "${result.flowCompleted.flowName}".`
+        : `${contactName || whatsappNumber} completed "${result.flowCompleted.flowName}".`,
       conversationId: result.conversation?.id,
     }); // never throws
     await forwardToOwner(env, account, {
       conversation: result.conversation,
       whatsappNumber,
       customerName: contactName,
-      text: summarize(result.flowCompleted.flowName, result.flowCompleted.answers),
+      text: summarize(result.flowCompleted.flowName, result.flowCompleted.answers, result.flowCompleted.lead),
     });
   }
 

@@ -442,3 +442,14 @@ create index if not exists idx_booking_sessions_conv on booking_sessions(convers
 alter table booking_settings enable row level security;
 alter table appointments enable row level security;
 alter table booking_sessions enable row level security;
+
+-- Lead qualification. Choice steps can carry points (step.scores) and number
+-- steps can add points above a minimum (step.score_min, step.score_points).
+-- A finished flow with hot_threshold > 0 labels the customer hot (score >=
+-- threshold), warm (score >= half) or cold, stored on customers.
+alter table flows add column if not exists hot_threshold integer not null default 0;
+alter table flow_sessions add column if not exists score integer not null default 0;
+alter table customers add column if not exists lead_score integer;
+alter table customers add column if not exists lead_status text;
+alter table customers add column if not exists lead_flow text;
+alter table customers add column if not exists lead_at timestamptz;

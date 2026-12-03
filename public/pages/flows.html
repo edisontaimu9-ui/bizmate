@@ -24,6 +24,7 @@
       <a href="keywords.html">Auto-replies</a>
       <a href="flows.html" class="active">Flows</a>
       <a href="appointments.html">Appointments</a>
+      <a href="leads.html">Leads</a>
       <a href="test-chat.html">Test Chat</a>
       <a href="conversations.html">Conversations</a>
       <a href="contacts.html">Contacts</a>
@@ -48,6 +49,9 @@
           <input id="triggers" type="text" placeholder="e.g. book, appointment" />
           <label for="completion">Message when finished</label>
           <textarea id="completion" rows="2" maxlength="600">Thanks, we have your details. Someone will be in touch soon.</textarea>
+          <label for="hot">Hot lead score (optional, 0 = no scoring)</label>
+          <input id="hot" type="number" min="0" max="1000" value="0" />
+          <div class="item-meta">Give points to answers in the steps below. A customer whose total reaches this score is a hot lead. Half of it is warm, less is cold.</div>
           <label>Steps</label>
           <div id="steps"></div>
           <button type="button" id="add-step" class="small-btn secondary-btn" style="width:100%;margin:8px 0">+ Add step</button>
@@ -62,7 +66,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/flows.js?v=1"></script>
+  <script type="module" src="../js/flows.js?v=2"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>

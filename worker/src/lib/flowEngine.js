@@ -46,9 +46,26 @@ export function nextIndex(steps, idx, step, choiceIndex) {
 
 const labelOf = (step, idx) => (step.label && String(step.label).trim()) || `Question ${idx + 1}`;
 
-export function summarize(flowName, answers) {
+// Pure: points earned by one answer.
+export function pointsFor(step, parsed) {
+  if (step.type === "choice") return Number(step.scores?.[String(parsed.choiceIndex)]) || 0;
+  if (step.type === "number" && step.score_min != null && step.score_points) {
+    return Number(parsed.value) >= Number(step.score_min) ? Number(step.score_points) : 0;
+  }
+  return 0;
+}
+
+// Pure: hot / warm / cold from a total score. Null when scoring is off.
+export function leadStatus(score, threshold) {
+  if (!threshold || threshold <= 0) return null;
+  if (score >= threshold) return "hot";
+  return score >= threshold / 2 ? "warm" : "cold";
+}
+
+export function summarize(flowName, answers, lead) {
   const lines = Object.entries(answers).map(([k, v]) => `${k}: ${v}`);
-  return `Completed "${flowName}"\n${lines.join("\n")}`.slice(0, 900);
+  const head = lead ? `${lead.status.toUpperCase()} LEAD (score ${lead.score})\n` : "";
+  return `${head}Completed "${flowName}"\n${lines.join("\n")}`.slice(0, 900);
 }
 
 // Returns { reply, completed? } when the flow engine handled the message, else null.
@@ -105,23 +122,28 @@ async function continueFlow(env, businessId, conversation, flow, session, text) 
   }
 
   const answers = { ...(session.answers || {}), [labelOf(step, idx)]: parsed.value };
+  const score = (session.score || 0) + pointsFor(step, parsed);
   const taken = (session.taken || 0) + 1;
   const next = taken >= MAX_TAKEN ? -1 : nextIndex(steps, idx, step, parsed.choiceIndex);
 
   if (next >= 0) {
-    await updateOne(env, "flow_sessions", { id: session.id }, { answers, step_index: next, taken, updated_at: now });
+    await updateOne(env, "flow_sessions", { id: session.id }, { answers, step_index: next, taken, score, updated_at: now });
     return { reply: renderQuestion(steps[next]) };
   }
 
-  await updateOne(env, "flow_sessions", { id: session.id }, { answers, taken, status: "completed", updated_at: now });
+  await updateOne(env, "flow_sessions", { id: session.id }, { answers, taken, score, status: "completed", updated_at: now });
+  let lead = null;
   try {
     const customer = await selectOne(env, "customers", { id: conversation.customer_id, business_id: businessId });
+    const status = leadStatus(score, flow.hot_threshold);
+    lead = status ? { score, status } : null;
     await updateOne(env, "customers", { id: conversation.customer_id, business_id: businessId }, {
       collected: { ...(customer?.collected || {}), ...answers },
+      ...(lead ? { lead_score: score, lead_status: status, lead_flow: flow.name, lead_at: now } : {}),
     });
     await query(env, "UPDATE flows SET completions = completions + 1 WHERE id = $1", [flow.id]);
   } catch (err) {
     console.error("flow save failed", err instanceof Error ? err.message : String(err));
   }
-  return { reply: flow.completion_message, completed: { flowName: flow.name, answers } };
+  return { reply: flow.completion_message, completed: { flowName: flow.name, answers, lead } };
 }

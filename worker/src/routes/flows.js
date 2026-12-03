@@ -43,6 +43,13 @@ export function cleanSteps(v) {
       if (choices.length < 2 || choices.length > MAX_CHOICES) throw new HttpError(`Step ${n}: give 2 to ${MAX_CHOICES} choices`, 422);
       if (choices.some((c) => c.length > MAX_CHOICE_LEN)) throw new HttpError(`Step ${n}: choices can be at most ${MAX_CHOICE_LEN} characters`, 422);
       step.choices = choices;
+      step.scores = {};
+      for (const [k, pts] of Object.entries(s.scores || {})) {
+        const ci = Number(k), n = Number(pts);
+        if (!Number.isInteger(ci) || ci < 0 || ci >= choices.length || !n) continue;
+        if (!Number.isInteger(n) || n < -100 || n > 100) throw new HttpError(`Step ${n}: points must be a whole number from -100 to 100`, 422);
+        step.scores[String(ci)] = n;
+      }
       step.next = {};
       for (const [k, t] of Object.entries(s.next || {})) {
         const ci = Number(k);
@@ -53,6 +60,12 @@ export function cleanSteps(v) {
     } else {
       const g = cleanTarget(s.goto, v.length, `Step ${n}`);
       if (g != null) step.goto = g;
+      if (type === "number" && s.score_min != null && s.score_min !== "" && s.score_points) {
+        const min = Number(s.score_min), pts = Number(s.score_points);
+        if (!Number.isFinite(min) || !Number.isInteger(pts) || pts < -100 || pts > 100) throw new HttpError(`Step ${n}: check the minimum and points`, 422);
+        step.score_min = min;
+        step.score_points = pts;
+      }
     }
     return step;
   });
@@ -71,6 +84,11 @@ function validate(body, partial) {
     const m = String(body.completion_message ?? "").trim();
     if (!m || m.length > MAX_COMPLETION) throw new HttpError(`Completion message is required (max ${MAX_COMPLETION} characters)`, 422);
     data.completion_message = m;
+  }
+  if ("hot_threshold" in body) {
+    const t = Number(body.hot_threshold);
+    if (!Number.isInteger(t) || t < 0 || t > 1000) throw new HttpError("Hot lead score must be a whole number from 0 to 1000 (0 turns scoring off)", 422);
+    data.hot_threshold = t;
   }
   if ("enabled" in body) {
     if (typeof body.enabled !== "boolean") throw new HttpError("enabled must be true or false", 422);

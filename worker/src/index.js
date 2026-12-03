@@ -25,6 +25,7 @@ import { listKnowledge, createKnowledge, updateKnowledge, deleteKnowledge } from
 import { listKeywordRules, createKeywordRule, updateKeywordRule, deleteKeywordRule } from "./routes/keywordRules.js";
 import { listFlows, createFlow, updateFlow, deleteFlow } from "./routes/flows.js";
 import { getBookingSettings, updateBookingSettings, listAppointments, updateAppointment } from "./routes/appointments.js";
+import { listLeads } from "./routes/leads.js";
 import { signUpload, uploadDirect } from "./routes/uploads.js";
 import { testChat } from "./routes/assistant.js";
 import {
@@ -72,6 +73,8 @@ const routes = [
   ["PATCH", "/api/booking-settings", updateBookingSettings],
   ["GET", "/api/appointments", listAppointments],
   ["PATCH", "/api/appointments/:id", updateAppointment],
+
+  ["GET", "/api/leads", listLeads],
 
   ["POST", "/api/uploads/sign", signUpload],
   ["POST", "/api/uploads/direct", uploadDirect],
