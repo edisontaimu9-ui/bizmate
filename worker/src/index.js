@@ -29,6 +29,7 @@ import { listLeads } from "./routes/leads.js";
 import { assist } from "./routes/assist.js";
 import { extractProducts } from "./routes/catalogue.js";
 import { importUrl, importText } from "./routes/knowledgeImport.js";
+import { getCatalogSettings, updateCatalogSettings, exportCatalog, syncCatalog, setCatalogVisibility } from "./routes/catalog.js";
 import { signUpload, uploadDirect } from "./routes/uploads.js";
 import { testChat } from "./routes/assistant.js";
 import {
@@ -81,6 +82,12 @@ const routes = [
   ["PATCH", "/api/appointments/:id", updateAppointment],
 
   ["GET", "/api/leads", listLeads],
+
+  ["GET", "/api/catalog-settings", getCatalogSettings],
+  ["PATCH", "/api/catalog-settings", updateCatalogSettings],
+  ["POST", "/api/catalog/export", exportCatalog],
+  ["POST", "/api/catalog/sync", syncCatalog],
+  ["POST", "/api/catalog/visibility", setCatalogVisibility],
 
   ["POST", "/api/uploads/sign", signUpload],
   ["POST", "/api/uploads/direct", uploadDirect],

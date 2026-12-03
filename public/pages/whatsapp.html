@@ -78,6 +78,23 @@
         </form>
       </div>
 
+      <div class="form-card" id="catalog-card">
+        <h3>WhatsApp catalogue</h3>
+        <div class="item-meta">Show your products in the catalogue on your WhatsApp profile. First create a catalogue in Meta Commerce Manager and connect it to your WhatsApp account in WhatsApp Manager.</div>
+        <label for="cat-id">Catalogue ID</label>
+        <input id="cat-id" type="text" inputmode="numeric" placeholder="e.g. 1234567890123456" />
+        <label for="cat-site">Website address (used as each product's link)</label>
+        <input id="cat-site" type="url" placeholder="https://yourbusiness.com" />
+        <label for="cat-brand">Brand name (optional, defaults to your business name)</label>
+        <input id="cat-brand" type="text" maxlength="100" />
+        <button type="button" id="cat-save">Save catalogue settings</button>
+        <button type="button" id="cat-sync" class="small-btn secondary-btn" style="margin-top:8px;width:100%">Sync products to WhatsApp catalogue</button>
+        <button type="button" id="cat-csv" class="small-btn secondary-btn" style="margin-top:8px;width:100%">Download catalogue file (CSV) to upload by hand</button>
+        <button type="button" id="cat-visible" class="small-btn secondary-btn" style="margin-top:8px;width:100%">Show catalogue on my profile</button>
+        <div class="item-meta" id="cat-result" style="margin-top:8px"></div>
+        <div class="error-text" id="cat-error"></div>
+      </div>
+
       <div class="form-card" id="webhook-card" style="display:none;">
         <h3>3. Set up the webhook in Meta</h3>
         <p style="color:#6b7573; font-size:14px;">In your Meta app → WhatsApp → Configuration → Webhook, click Edit and enter:</p>
@@ -100,7 +117,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/whatsapp.js"></script>
+  <script type="module" src="../js/whatsapp.js?v=2"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>

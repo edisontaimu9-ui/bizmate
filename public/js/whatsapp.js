@@ -115,3 +115,97 @@ document.querySelectorAll("[data-copy]").forEach((btn) => {
 function escapeHtml(str) {
   return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+
+// WhatsApp catalogue: settings, sync, CSV download, profile visibility.
+const catId = document.getElementById("cat-id");
+const catSite = document.getElementById("cat-site");
+const catBrand = document.getElementById("cat-brand");
+const catResult = document.getElementById("cat-result");
+const catError = document.getElementById("cat-error");
+const catVisibleBtn = document.getElementById("cat-visible");
+let catVisible = false;
+
+function catFail(msg) {
+  catError.textContent = msg;
+  catError.classList.add("visible");
+}
+function catSkipText(skipped) {
+  if (!skipped || !skipped.length) return "";
+  const show = skipped.slice(0, 8).map((s) => `${s.name || "(no name)"} (${s.reason})`).join(", ");
+  return ` Skipped: ${show}${skipped.length > 8 ? ", …" : ""}.`;
+}
+function paintVisible() {
+  catVisibleBtn.textContent = catVisible ? "Hide catalogue from my profile" : "Show catalogue on my profile";
+}
+async function withBusy(btn, label, fn) {
+  catError.classList.remove("visible");
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = label;
+  try {
+    await fn();
+  } catch (err) {
+    catFail(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+    if (btn === catVisibleBtn) paintVisible();
+  }
+}
+
+(async () => {
+  try {
+    const s = await apiFetch("/api/catalog-settings");
+    catId.value = s.catalog_id || "";
+    catSite.value = s.website_url || "";
+    catBrand.value = s.brand || "";
+    catVisible = !!s.visible;
+    paintVisible();
+    if (s.last_synced_at) catResult.textContent = `Last sync: ${new Date(s.last_synced_at).toLocaleString()}. ${s.last_sync_summary || ""}`;
+  } catch (err) {
+    catFail(err.message);
+  }
+})();
+
+const catSaveBtn = document.getElementById("cat-save");
+async function saveCatalogSettings() {
+  await apiFetch("/api/catalog-settings", {
+    method: "PATCH",
+    body: { catalog_id: catId.value, website_url: catSite.value, brand: catBrand.value },
+  });
+}
+catSaveBtn.addEventListener("click", () =>
+  withBusy(catSaveBtn, "Saving…", async () => {
+    await saveCatalogSettings();
+    catResult.textContent = "Saved.";
+  })
+);
+const catSyncBtn = document.getElementById("cat-sync");
+catSyncBtn.addEventListener("click", () =>
+  withBusy(catSyncBtn, "Syncing…", async () => {
+    await saveCatalogSettings();
+    const r = await apiFetch("/api/catalog/sync", { method: "POST", body: {} });
+    catResult.textContent = `${r.summary}${catSkipText(r.skipped)}${r.problems.length ? " Meta rejected: " + r.problems.join(" | ") : ""} Meta may take a few minutes to show the items.`;
+  })
+);
+const catCsvBtn = document.getElementById("cat-csv");
+catCsvBtn.addEventListener("click", () =>
+  withBusy(catCsvBtn, "Preparing…", async () => {
+    await saveCatalogSettings();
+    const r = await apiFetch("/api/catalog/export", { method: "POST", body: {} });
+    const url = URL.createObjectURL(new Blob([r.csv], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "bizmate-meta-catalog.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+    catResult.textContent = `Downloaded ${r.count} products.${catSkipText(r.skipped)} Upload it in Commerce Manager under Data sources.`;
+  })
+);
+catVisibleBtn.addEventListener("click", () =>
+  withBusy(catVisibleBtn, "Working…", async () => {
+    const r = await apiFetch("/api/catalog/visibility", { method: "POST", body: { visible: !catVisible } });
+    catVisible = r.visible;
+    catResult.textContent = catVisible ? "The catalogue icon should now appear on your profile." : "The catalogue is hidden from your profile.";
+  })
+);

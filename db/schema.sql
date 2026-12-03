@@ -460,3 +460,18 @@ alter table knowledge_items add column if not exists source_url text;
 -- What the customer wants, set by the assistant on each reply:
 -- sales, support, complaint, booking or other.
 alter table conversations add column if not exists intent text;
+
+-- WhatsApp catalogue sync. catalog_id is the Meta Commerce Manager catalogue
+-- connected to the business's WhatsApp account; website_url is used as each
+-- product's required link.
+create table if not exists catalog_settings (
+  business_id uuid primary key references businesses(id) on delete cascade,
+  catalog_id text not null default '',
+  website_url text not null default '',
+  brand text not null default '',
+  visible boolean not null default false,
+  last_synced_at timestamptz,
+  last_sync_summary text not null default '',
+  updated_at timestamptz not null default now()
+);
+alter table catalog_settings enable row level security;
