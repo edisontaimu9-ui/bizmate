@@ -5,6 +5,7 @@ import { generateAssistantReply } from "./assistantReply.js";
 import { withinLimit } from "./rateLimit.js";
 import { findKeywordRule, countKeywordHit } from "./keywordReply.js";
 import { handleFlow } from "./flowEngine.js";
+import { handleBooking } from "./bookingEngine.js";
 
 const MAX_HISTORY_MESSAGES = 12;
 const MAX_LLM_MESSAGE_CHARS = 1500; // per history entry sent to the LLM (stored text is untouched)
@@ -117,6 +118,28 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
 
   // Keyword auto-reply: a fixed answer, no LLM call. Still bounded per customer.
   if (await withinLimit(env, "RL_CUSTOMER", `${businessId}:${whatsappNumber}`)) {
+    // Appointment booking (a running booking chat, or a booking keyword).
+    let bookingResult = null;
+    try {
+      bookingResult = await handleBooking(env, businessId, conversation, text);
+    } catch (err) {
+      console.error("booking failed", err instanceof Error ? err.message : String(err));
+    }
+    if (bookingResult) {
+      const assistantMessage = await insertOne(env, "messages", {
+        business_id: businessId,
+        conversation_id: conversation.id,
+        sender: "assistant",
+        text: bookingResult.reply,
+      });
+      const updates = {
+        last_message_preview: bookingResult.reply.slice(0, 200),
+        last_message_at: new Date().toISOString(),
+      };
+      await updateOne(env, "conversations", { id: conversation.id }, updates);
+      return { conversation: { ...conversation, ...updates }, customerMessage, assistantMessage, bookingRequested: bookingResult.requested || null };
+    }
+
     // Information-collection flows take priority over single keyword replies.
     let flowResult = null;
     try {

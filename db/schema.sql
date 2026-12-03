@@ -398,3 +398,47 @@ create index if not exists idx_flow_sessions_conv on flow_sessions(conversation_
 alter table flow_sessions enable row level security;
 
 alter table customers add column if not exists collected jsonb not null default '{}';
+
+-- Appointment booking. One settings row per business; customers book in chat
+-- (booking_sessions holds the conversation state), the owner confirms or
+-- declines on the Appointments page. status: pending, confirmed, declined,
+-- cancelled. Times are stored in UTC and shown in booking_settings.tz.
+create table if not exists booking_settings (
+  business_id uuid primary key references businesses(id) on delete cascade,
+  enabled boolean not null default false,
+  trigger_keywords text[] not null default '{appointment,book,booking}',
+  work_days integer[] not null default '{1,2,3,4,5,6}',
+  open_time text not null default '08:00',
+  close_time text not null default '17:00',
+  slot_minutes integer not null default 60,
+  days_ahead integer not null default 7,
+  capacity integer not null default 1,
+  tz text not null default 'Africa/Blantyre',
+  updated_at timestamptz not null default now()
+);
+create table if not exists appointments (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references businesses(id) on delete cascade,
+  customer_id uuid not null references customers(id) on delete cascade,
+  conversation_id uuid references conversations(id) on delete set null,
+  service text not null default '',
+  starts_at timestamptz not null,
+  status text not null default 'pending',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_appointments_business on appointments(business_id, starts_at);
+create table if not exists booking_sessions (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references businesses(id) on delete cascade,
+  conversation_id uuid not null references conversations(id) on delete cascade,
+  state text not null default 'service',
+  data jsonb not null default '{}',
+  status text not null default 'active',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_booking_sessions_conv on booking_sessions(conversation_id, status);
+alter table booking_settings enable row level security;
+alter table appointments enable row level security;
+alter table booking_sessions enable row level security;

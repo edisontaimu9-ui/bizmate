@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Appointments — BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/button-feedback.js?v=1"></script>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="keywords.html">Auto-replies</a>
+      <a href="flows.html">Flows</a>
+      <a href="appointments.html" class="active">Appointments</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html">Conversations</a>
+      <a href="contacts.html">Contacts</a>
+      <a href="templates.html">Templates</a>
+      <a href="sequences.html">Sequences</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="me.html">Me</a>
+      <a href="settings.html">Settings</a>
+    </nav>
+
+    <div class="content">
+      <div class="page-title">Appointments</div>
+      <div class="page-subtitle">Customers book by messaging a keyword like "book". Pick the day, time and service in chat. You confirm or decline here.</div>
+
+      <div class="form-card">
+        <h3>Booking settings</h3>
+        <form id="settings-form">
+          <label><input id="enabled" type="checkbox" style="width:auto" /> Accept bookings on WhatsApp</label>
+          <label for="keywords">Keywords that start a booking (separate with commas)</label>
+          <input id="keywords" type="text" />
+          <label>Working days</label>
+          <div id="days">
+            <label><input type="checkbox" value="1" style="width:auto" /> Mon</label>
+            <label><input type="checkbox" value="2" style="width:auto" /> Tue</label>
+            <label><input type="checkbox" value="3" style="width:auto" /> Wed</label>
+            <label><input type="checkbox" value="4" style="width:auto" /> Thu</label>
+            <label><input type="checkbox" value="5" style="width:auto" /> Fri</label>
+            <label><input type="checkbox" value="6" style="width:auto" /> Sat</label>
+            <label><input type="checkbox" value="0" style="width:auto" /> Sun</label>
+          </div>
+          <label for="open">Opens</label>
+          <input id="open" type="time" />
+          <label for="close">Closes</label>
+          <input id="close" type="time" />
+          <label for="slot">Length of each appointment (minutes)</label>
+          <input id="slot" type="number" min="15" max="480" step="5" />
+          <label for="ahead">How many days ahead customers can book</label>
+          <input id="ahead" type="number" min="1" max="30" />
+          <label for="capacity">Bookings allowed at the same time</label>
+          <input id="capacity" type="number" min="1" max="20" />
+          <label for="tz">Time zone</label>
+          <input id="tz" type="text" />
+          <button type="submit" id="save-btn">Save settings</button>
+          <div class="error-text" id="error-text"></div>
+          <div class="item-meta" id="saved-text" style="display:none">Saved.</div>
+        </form>
+      </div>
+
+      <h3 style="margin:16px 0 8px">Upcoming</h3>
+      <div class="item-list" id="appt-list"></div>
+      <div class="empty-state" id="empty-state" style="display:none">No appointments yet.</div>
+    </div>
+  </div>
+
+  <script type="module" src="../js/appointments.js?v=1"></script>
+  <script src="../js/nav.js"></script>
+  <script type="module" src="../js/bell.js?v=2"></script>
+</body>
+</html>

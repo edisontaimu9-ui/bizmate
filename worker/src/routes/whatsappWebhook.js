@@ -191,6 +191,21 @@ async function handleInboundMessage(env, account, message, contacts) {
     }
   }
 
+  // New appointment request: tell the owner so they can confirm or decline.
+  if (result.bookingRequested) {
+    const b = result.bookingRequested;
+    await pushToBusiness(env, businessId, {
+      body: `${contactName || whatsappNumber} wants to book ${b.when}.`,
+      conversationId: result.conversation?.id,
+    }); // never throws
+    await forwardToOwner(env, account, {
+      conversation: result.conversation,
+      whatsappNumber,
+      customerName: contactName,
+      text: `Appointment request${b.service ? " for " + b.service : ""}: ${b.when}. Confirm or decline on the Appointments page.`,
+    });
+  }
+
   // Finished info-collection flow: tell the owner what the customer answered.
   if (result.flowCompleted) {
     await pushToBusiness(env, businessId, {
