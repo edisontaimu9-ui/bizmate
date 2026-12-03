@@ -2,6 +2,7 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectOne, selectMany, insertOne, updateOne, query } from "../lib/db.js";
 import { parseConversationFilters, buildConversationQuery } from "../lib/conversationSearch.js";
+import { ownerMediaKind, ownerMediaRule, cleanFileName } from "../lib/chatMedia.js";
 import { sendWhatsAppMessage, sendWhatsAppMedia } from "../lib/whatsapp.js";
 import { isOwnedFileUrl } from "../lib/storage.js";
 import { json, HttpError } from "../lib/http.js";
@@ -156,14 +157,13 @@ async function sendOwnerImage(env, { businessId, conversation, params, body }) {
   const head = await fetch(url, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(5000) }).catch(() => null);
   if (!head || !head.ok) throw new HttpError("Uploaded file not found", 422);
   const mime = (head.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-  const kind = body.mediaKind === "audio" ? "audio" : "image";
-  const okTypes = kind === "audio" ? ["audio/mp4", "audio/ogg", "audio/mpeg"] : ["image/jpeg", "image/png", "image/webp"];
-  if (!okTypes.includes(mime)) {
-    throw new HttpError(kind === "audio" ? "Only MP3, MP4 or OGG voice notes are supported" : "Only JPEG, PNG or WebP images are supported", 422);
-  }
+  const kind = ownerMediaKind(body.mediaKind);
+  const rule = ownerMediaRule(kind);
+  if (!rule.types.includes(mime)) throw new HttpError(rule.bad, 422);
   const len = Number(head.headers.get("content-length"));
   if (!Number.isFinite(len) || len <= 0) throw new HttpError("Could not verify file size", 422);
-  if (len > 5 * 1024 * 1024) throw new HttpError(kind === "audio" ? "Voice note is too large (max 5 MB)" : "Image is too large (max 5 MB)", 422);
+  if (len > rule.max) throw new HttpError(rule.big, 422);
+  const fileName = kind === "document" ? cleanFileName(body.fileName) : null;
 
   const [customer, account] = await Promise.all([
     selectOne(env, "customers", { id: conversation.customer_id, business_id: businessId }),
@@ -176,7 +176,8 @@ async function sendOwnerImage(env, { businessId, conversation, params, body }) {
         to: customer.whatsapp_number,
         kind,
         url,
-        caption: kind === "image" ? caption : "",
+        caption: kind === "audio" ? "" : caption,
+        filename: fileName,
         phoneNumberId: account.phone_number_id,
       });
       sent = true;
@@ -189,7 +190,7 @@ async function sendOwnerImage(env, { businessId, conversation, params, body }) {
     }
   }
 
-  const text = kind === "audio" ? "[Voice note]" : caption || "[Image]";
+  const text = kind === "audio" ? rule.placeholder : caption || rule.placeholder;
   let message;
   try {
     message = await insertOne(env, "messages", {
@@ -200,6 +201,7 @@ async function sendOwnerImage(env, { businessId, conversation, params, body }) {
       media_type: kind,
       media_url: url,
       media_mime: mime,
+      media_filename: fileName,
     });
   } catch (err) {
     if (sent) {

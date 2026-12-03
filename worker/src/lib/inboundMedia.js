@@ -6,26 +6,13 @@ import { getAccessTokenForBusiness } from "./credentials.js";
 import { forwardToOwner, forwardMediaToOwner } from "./ownerRelay.js";
 import { withinLimit } from "./rateLimit.js";
 import { pushToBusiness } from "./webpush.js";
+import { inboundSpec, INBOUND_KINDS, KIND_WORDS, cleanFileName } from "./chatMedia.js";
 
-// Inbound images and voice notes (v1). The bot cannot understand media, so
+// Inbound images, voice notes, video and documents. The bot cannot understand media, so
 // the message is saved, the chat is switched to human handoff, the customer
 // gets a short acknowledgement and the owner is notified. No AI on media.
 
 const GRAPH = "https://graph.facebook.com/v21.0";
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
-
-const TYPES = {
-  "image/jpeg": { kind: "image", ext: "jpg" },
-  "image/png": { kind: "image", ext: "png" },
-  "image/webp": { kind: "image", ext: "webp" },
-  "audio/ogg": { kind: "audio", ext: "ogg" },
-  "audio/mpeg": { kind: "audio", ext: "mp3" },
-  "audio/mp4": { kind: "audio", ext: "m4a" },
-  "audio/aac": { kind: "audio", ext: "aac" },
-  "audio/amr": { kind: "audio", ext: "amr" },
-};
-
 const errMsg = (err) => (err instanceof Error ? err.message : String(err));
 
 // Download from WhatsApp, upload to Neon Object Storage. Throws on any problem.
@@ -38,10 +25,10 @@ export async function downloadAndStore(env, businessId, mediaId, kind) {
 
   // "audio/ogg; codecs=opus" -> "audio/ogg"
   const mime = String(meta.mime_type || "").split(";")[0].trim().toLowerCase();
-  const spec = TYPES[mime];
+  const spec = inboundSpec(mime);
   if (!spec || spec.kind !== kind) throw new Error(`unsupported media type: ${mime || "unknown"}`);
 
-  const max = kind === "image" ? MAX_IMAGE_BYTES : MAX_AUDIO_BYTES;
+  const max = spec.max;
   if (Number(meta.file_size) > max) throw new Error("media too large");
   if (!/^https:\/\//i.test(String(meta.url || ""))) throw new Error("media url missing");
 
@@ -60,7 +47,7 @@ export async function downloadAndStore(env, businessId, mediaId, kind) {
 
 export async function handleInboundMedia(env, account, message, contacts) {
   const businessId = account.business_id;
-  const kind = message.type === "image" ? "image" : message.type === "audio" ? "audio" : null;
+  const kind = INBOUND_KINDS.includes(message.type) ? message.type : null;
   if (!kind || !message.id) return;
 
   // Meta retries deliveries: already stored means done.
@@ -78,8 +65,11 @@ export async function handleInboundMedia(env, account, message, contacts) {
   }
 
   const contactName = contacts?.find((c) => c.wa_id === whatsappNumber)?.profile?.name || null;
-  const label = kind === "image" ? "Image" : "Voice note";
-  const caption = kind === "image" ? String(message.image?.caption || "").trim() : "";
+  const words = KIND_WORDS[kind];
+  const label = words.label;
+  // Images, video and documents can carry a caption. Voice notes cannot.
+  const caption = kind === "audio" ? "" : String(message[kind]?.caption || "").trim().slice(0, 1000);
+  const fileName = kind === "document" ? cleanFileName(message.document?.filename) : null;
 
   let media = null;
   try {
@@ -105,6 +95,7 @@ export async function handleInboundMedia(env, account, message, contacts) {
       media_type: media ? kind : null,
       media_url: media ? media.url : null,
       media_mime: media ? media.mime : null,
+      media_filename: media ? fileName : null,
     });
   } catch (err) {
     const raced = await selectOne(env, "messages", {
@@ -128,7 +119,7 @@ export async function handleInboundMedia(env, account, message, contacts) {
 
   // First handoff only: tell the customer the owner will reply.
   if (!wasHuman) {
-    const ack = `Thanks, I received your ${label.toLowerCase()}. The owner will get back to you shortly.`;
+    const ack = `Thanks, I received your ${words.ack}. The owner will get back to you shortly.`;
     try {
       await sendWhatsAppMessage(env, {
         to: whatsappNumber,
@@ -146,11 +137,12 @@ export async function handleInboundMedia(env, account, message, contacts) {
     }
   }
 
+  const what = kind === "image" ? "an image" : words.push;
   const note = media
-    ? `Sent ${kind === "image" ? "an image" : "a voice note"}${caption ? `: ${caption}` : ""}. Open the dashboard to view it.`
-    : `Sent ${kind === "image" ? "an image" : "a voice note"} that could not be saved (too large or unsupported).`;
+    ? `Sent ${what}${fileName ? ` (${fileName})` : ""}${caption ? `: ${caption}` : ""}. Open the dashboard to view it.`
+    : `Sent ${what} that could not be saved (too large or unsupported).`;
   await pushToBusiness(env, businessId, {
-    body: `${contactName || whatsappNumber} sent ${kind === "image" ? "a photo" : "a voice note"}.`,
+    body: `${contactName || whatsappNumber} sent ${words.push}.`,
     conversationId: conversation.id,
   }); // never throws
   await forwardToOwner(env, account, {
@@ -160,6 +152,6 @@ export async function handleInboundMedia(env, account, message, contacts) {
     text: note,
   });
   if (media) {
-    await forwardMediaToOwner(env, account, { conversation, kind, url: media.url, caption });
+    await forwardMediaToOwner(env, account, { conversation, kind, url: media.url, caption, filename: fileName });
   }
 }

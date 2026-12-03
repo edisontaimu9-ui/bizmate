@@ -113,8 +113,13 @@ function renderMessages(messages) {
       media = `<a href="${safeUrl}" target="_blank" rel="noopener"><img src="${safeUrl}" alt="Image" loading="lazy" style="display:block;max-width:100%;max-height:320px;border-radius:8px;margin-top:6px"></a>`;
     } else if (safeUrl && m.media_type === "audio") {
       media = `<audio controls preload="none" src="${safeUrl}" style="display:block;max-width:100%;margin-top:6px"></audio>`;
+    } else if (safeUrl && m.media_type === "video") {
+      media = `<video controls preload="none" playsinline src="${safeUrl}" style="display:block;max-width:100%;max-height:320px;border-radius:8px;margin-top:6px"></video>`;
+    } else if (safeUrl && m.media_type === "document") {
+      const name = escapeHtml(m.media_filename || "Document");
+      media = `<a href="${safeUrl}" target="_blank" rel="noopener" style="display:block;margin-top:6px">📄 ${name}</a>`;
     }
-    const isPlaceholder = m.media_type && /^\[(Image|Voice note)\]$/.test(m.text || "");
+    const isPlaceholder = m.media_type && /^\[(Image|Voice note|Video|Document)\]$/.test(m.text || "");
     const textHtml = isPlaceholder ? "" : escapeHtml(m.text);
     const canTranslate = m.sender === "customer" && textHtml;
     row.innerHTML = `<div class="msg-bubble"><span class="msg-label">${label}</span>${textHtml}${media}${canTranslate ? '<div><a href="#" data-translate="1" style="font-size:0.8rem">Translate</a><div data-out="1" style="font-size:0.85rem;margin-top:4px"></div></div>' : ""}</div>`;
@@ -155,8 +160,15 @@ replyForm.addEventListener("submit", async (e) => {
 
 const attachBtn = document.getElementById("attach-btn");
 const attachInput = document.getElementById("attach-input");
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MB = 1024 * 1024;
+// What the owner can send from here. The Worker checks the same rules again.
+const ATTACH_RULES = {
+  "image/jpeg": { kind: "image", max: 5 * MB, big: "Image is too large (max 5 MB)." },
+  "image/png": { kind: "image", max: 5 * MB, big: "Image is too large (max 5 MB)." },
+  "image/webp": { kind: "image", max: 5 * MB, big: "Image is too large (max 5 MB)." },
+  "video/mp4": { kind: "video", max: 16 * MB, big: "Video is too large (max 16 MB)." },
+  "application/pdf": { kind: "document", max: 10 * MB, big: "Document is too large (max 10 MB)." },
+};
 
 attachBtn.addEventListener("click", () => attachInput.click());
 attachInput.addEventListener("change", async () => {
@@ -164,12 +176,13 @@ attachInput.addEventListener("change", async () => {
   attachInput.value = "";
   if (!file) return;
   hideError();
-  if (!IMAGE_TYPES.includes(file.type)) {
-    showError("Only JPEG, PNG or WebP images can be sent.");
+  const rule = ATTACH_RULES[file.type];
+  if (!rule) {
+    showError("You can send JPEG, PNG or WebP images, MP4 video or PDF documents.");
     return;
   }
-  if (file.size > MAX_IMAGE_BYTES) {
-    showError("Image is too large (max 5 MB).");
+  if (file.size > rule.max) {
+    showError(rule.big);
     return;
   }
   attachBtn.disabled = true;
@@ -177,7 +190,7 @@ attachInput.addEventListener("change", async () => {
     const publicUrl = await uploadFile(file, "chat");
     await apiFetch(`/api/conversations/${conversationId}/messages`, {
       method: "POST",
-      body: { text: replyInput.value.trim(), mediaUrl: publicUrl },
+      body: { text: replyInput.value.trim(), mediaUrl: publicUrl, mediaKind: rule.kind, fileName: file.name },
     });
     replyInput.value = "";
     loadConversation();

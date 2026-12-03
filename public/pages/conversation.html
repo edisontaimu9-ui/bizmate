@@ -66,8 +66,8 @@
           <a href="saved-replies.html" class="small-btn secondary-btn" style="text-decoration:none;white-space:nowrap">Manage</a>
         </div>
         <form class="chat-input-row" id="reply-form" style="display:none">
-          <button type="button" id="attach-btn" aria-label="Attach image" title="Attach image">📎</button>
-          <input id="attach-input" type="file" accept="image/jpeg,image/png,image/webp" style="display:none" />
+          <button type="button" id="attach-btn" aria-label="Attach file" title="Attach an image, MP4 video or PDF">📎</button>
+          <input id="attach-input" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,application/pdf" style="display:none" />
           <button type="button" id="mic-btn" aria-label="Record voice note" title="Record voice note">🎤</button>
           <input id="reply-input" type="text" placeholder="Reply to this customer…" autocomplete="off" />
           <button type="submit">Send</button>
@@ -98,7 +98,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/conversation.js?v=13"></script>
+  <script type="module" src="../js/conversation.js?v=14"></script>
   <script src="../js/nav.js"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>

@@ -158,10 +158,10 @@ async function handleInboundMessage(env, account, message, contacts) {
 
   await markTemplateReply(env, businessId, message.from, message.context && message.context.id);
 
-  // MVP limitation: only text messages are understood for now. Images,
-  // voice notes, etc. are silently ignored rather than breaking the
-  // pipeline — a future phase could handle these explicitly.
-  if (message.type === "image" || message.type === "audio") {
+  // Text is understood by the bot. Images, voice notes, video and documents are saved
+  // and handed to the owner (handleInboundMedia). Other types (stickers, locations...)
+  // are ignored rather than breaking the pipeline.
+  if (message.type === "image" || message.type === "audio" || message.type === "video" || message.type === "document") {
     await handleInboundMedia(env, account, message, contacts);
     return;
   }

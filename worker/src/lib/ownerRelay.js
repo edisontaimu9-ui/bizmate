@@ -288,7 +288,7 @@ async function relayOwnerReply(env, account, message) {
 // Forward an inbound image or voice note to the owner's WhatsApp by link.
 // The wamid is stored too, so swipe-replying to the media also works.
 // Never throws.
-export async function forwardMediaToOwner(env, account, { conversation, kind, url, caption }) {
+export async function forwardMediaToOwner(env, account, { conversation, kind, url, caption, filename }) {
   try {
     const { number: ownerNumber, lastAt } = await getOwnerInfo(env, account.business_id);
     if (!ownerNumber) return;
@@ -298,7 +298,8 @@ export async function forwardMediaToOwner(env, account, { conversation, kind, ur
     const from = String(account.phone_number_id || "").trim();
     const token = await getAccessToken(env, from);
     const media = { link: url };
-    if (kind === "image" && caption) media.caption = String(caption).slice(0, 1000);
+    if (kind !== "audio" && caption) media.caption = String(caption).slice(0, 1000);
+    if (kind === "document" && filename) media.filename = String(filename).slice(0, 100);
     const res = await fetch(`https://graph.facebook.com/v21.0/${from}/messages`, {
       method: "POST",
       headers: {

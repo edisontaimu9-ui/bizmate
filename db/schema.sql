@@ -518,3 +518,13 @@ create table if not exists conversation_reminders (
 create index if not exists conversation_reminders_due_idx on conversation_reminders (status, due_at);
 create index if not exists conversation_reminders_conv_idx on conversation_reminders (conversation_id);
 alter table conversation_reminders enable row level security;
+
+-- Media on chat messages: image, audio (voice note), video and document (C11).
+-- media_type, media_url and media_mime already exist on the live database;
+-- these statements are safe to run again.
+alter table messages add column if not exists media_type text;
+alter table messages add column if not exists media_url text;
+alter table messages add column if not exists media_mime text;
+alter table messages add column if not exists media_filename text;
+alter table messages drop constraint if exists messages_media_type_check;
+alter table messages add constraint messages_media_type_check check (media_type is null or media_type in ('image', 'audio', 'video', 'document'));

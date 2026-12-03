@@ -52,6 +52,33 @@ export async function signUpload(request, env) {
   });
 }
 
+const MB = 1024 * 1024;
+
+// Which files each purpose accepts, and the size limit. Throws a 422 for a type
+// that purpose does not take. Chats also carry MP4 video (16 MB) and PDF (10 MB).
+export function uploadLimitFor(purpose, contentType) {
+  if (purpose === "campaign" && contentType === "image/webp") {
+    throw new HttpError("WhatsApp headers accept JPEG or PNG images, or a PDF.", 422);
+  }
+  const isAudio = purpose === "chat" && ["audio/mp4", "audio/ogg", "audio/mpeg"].includes(contentType);
+  // MP4 video: campaign files (template headers, free-form messages) and chats.
+  const isVideo = (purpose === "campaign" || purpose === "chat") && contentType === "video/mp4";
+  const isChatPdf = purpose === "chat" && contentType === "application/pdf";
+  if (!ALLOWED_CONTENT_TYPES.has(contentType) && !isAudio && !isVideo) {
+    throw new HttpError(
+      purpose === "campaign" ? "Unsupported file type. Allowed: JPEG, PNG, PDF, MP4 video." : purpose === "chat" ? "Unsupported file type. Allowed: JPEG, PNG, WebP, PDF, MP4 video." : "Unsupported file type. Allowed: JPEG, PNG, WebP, PDF.",
+      422
+    );
+  }
+  if ((purpose === "avatar" || purpose === "chat") && !contentType.startsWith("image/") && !isAudio && !isVideo && !isChatPdf) {
+    throw new HttpError(purpose === "chat" ? "A chat file must be an image, a voice note, MP4 video or a PDF." : "This upload must be a JPEG, PNG or WebP image.", 422);
+  }
+  // WhatsApp allows video up to 16 MB; other chat and campaign files stay at 5 MB, chat PDFs 10 MB.
+  if (isVideo) return 16 * MB;
+  if (isChatPdf) return 10 * MB;
+  return purpose === "chat" || purpose === "campaign" ? 5 * MB : 10 * MB;
+}
+
 // POST /api/uploads/direct?purpose=<purpose>&name=<fileName>
 // Raw file bytes in the body, Content-Type = the file's type. The Worker
 // validates, stores the file in the bucket itself (server to server, so the
@@ -69,21 +96,7 @@ export async function uploadDirect(request, env) {
   if (!["product", "knowledge", "avatar", "chat", "campaign"].includes(purpose)) {
     throw new HttpError("purpose must be 'product', 'knowledge', 'avatar', 'chat' or 'campaign'", 422);
   }
-  if (purpose === "campaign" && contentType === "image/webp") {
-    throw new HttpError("WhatsApp headers accept JPEG or PNG images, or a PDF.", 422);
-  }
-  const isAudio = purpose === "chat" && ["audio/mp4", "audio/ogg", "audio/mpeg"].includes(contentType);
-  // MP4 video is accepted for campaign files only (template headers and free-form messages).
-  const isVideo = purpose === "campaign" && contentType === "video/mp4";
-  if (!ALLOWED_CONTENT_TYPES.has(contentType) && !isAudio && !isVideo) {
-    throw new HttpError(purpose === "campaign" ? "Unsupported file type. Allowed: JPEG, PNG, PDF, MP4 video." : "Unsupported file type. Allowed: JPEG, PNG, WebP, PDF.", 422);
-  }
-  if ((purpose === "avatar" || purpose === "chat") && !contentType.startsWith("image/") && !isAudio) {
-    throw new HttpError("This upload must be a JPEG, PNG or WebP image.", 422);
-  }
-
-  // WhatsApp allows video up to 16 MB; images and PDFs here stay at 5 MB.
-  const max = isVideo ? 16 * 1024 * 1024 : purpose === "chat" || purpose === "campaign" ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
+  const max = uploadLimitFor(purpose, contentType);
   const declared = Number(request.headers.get("content-length"));
   if (!Number.isFinite(declared) || declared <= 0) throw new HttpError("Content-Length is required", 411);
   if (declared > max) throw new HttpError(`File is too large (max ${max / 1024 / 1024} MB).`, 413);

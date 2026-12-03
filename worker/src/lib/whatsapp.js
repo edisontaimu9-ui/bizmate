@@ -39,12 +39,14 @@ export async function sendWhatsAppMessage(env, { to, text, phoneNumberId }) {
 }
 
 // Send an image or audio file to a customer by public link.
-export async function sendWhatsAppMedia(env, { to, kind, url, caption, phoneNumberId }) {
+export async function sendWhatsAppMedia(env, { to, kind, url, caption, filename, phoneNumberId }) {
   const from = fromId(phoneNumberId);
-  if (kind !== "image" && kind !== "audio") throw new Error("Unsupported media kind");
+  if (!["image", "audio", "video", "document"].includes(kind)) throw new Error("Unsupported media kind");
   const token = await getAccessToken(env, from);
   const media = { link: url };
-  if (kind === "image" && caption) media.caption = String(caption).slice(0, 1000);
+  // Voice notes take no caption. Images, video and documents do.
+  if (kind !== "audio" && caption) media.caption = String(caption).slice(0, 1000);
+  if (kind === "document" && filename) media.filename = String(filename).slice(0, 100);
   const res = await fetch(`https://graph.facebook.com/v21.0/${from}/messages`, {
     method: "POST",
     headers: {
