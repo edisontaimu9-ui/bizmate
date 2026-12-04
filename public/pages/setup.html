@@ -20,6 +20,14 @@
       <div class="brand">Tell us about your business</div>
       <div class="tagline">This is what your assistant will use to help your customers.</div>
 
+      <div id="join-box" style="margin:0 0 18px;padding:14px;border:1px solid var(--border);border-radius:10px">
+        <div style="font-weight:600;font-size:14px">Joining a team?</div>
+        <div style="font-size:13px;color:var(--muted);margin:4px 0 8px">If someone invited you, enter the code they gave you instead of setting up a business.</div>
+        <input id="join-code" type="text" placeholder="Invite code" autocomplete="off" autocapitalize="characters" />
+        <button type="button" id="join-btn" class="small-btn secondary-btn" style="margin-top:8px">Join team</button>
+        <div class="error-text" id="join-error"></div>
+      </div>
+
       <form id="setup-form">
         <label for="name">Business name</label>
         <input id="name" type="text" required />
@@ -39,6 +47,6 @@
     </div>
   </div>
 
-  <script type="module" src="../js/setup.js"></script>
+  <script type="module" src="../js/setup.js?v=2"></script>
 </body>
 </html>

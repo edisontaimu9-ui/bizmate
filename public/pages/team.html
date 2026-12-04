@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Team — BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/button-feedback.js?v=1"></script>
+  <style>
+    .tm-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+    .tm-row:first-child { border-top: 0; }
+    .tm-who { min-width: 0; flex: 1 1 160px; }
+    .tm-name { font-weight: 600; font-size: 14px; word-break: break-word; }
+    .tm-sub { font-size: 12px; color: var(--muted); word-break: break-word; }
+    .tm-acts { display: flex; gap: 6px; align-items: center; }
+    .tm-acts select { width: auto; margin: 0; padding: 6px 8px; font-size: 13px; }
+    .tm-code { font-size: 22px; font-weight: 700; letter-spacing: 2px; word-break: break-all; margin: 8px 0; }
+    .tm-note { font-size: 13px; color: var(--muted); margin: 6px 0; }
+    .tm-roles { font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .tm-roles b { color: inherit; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="keywords.html">Auto-replies</a>
+      <a href="flows.html">Flows</a>
+      <a href="appointments.html">Appointments</a>
+      <a href="leads.html">Leads</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html">Conversations</a>
+      <a href="contacts.html">Contacts</a>
+      <a href="templates.html">Templates</a>
+      <a href="sequences.html">Sequences</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="team.html" class="active">Team</a>
+      <a href="me.html">Me</a>
+      <a href="settings.html">Settings</a>
+    </nav>
+
+    <div class="content">
+      <div class="page-title">Team</div>
+      <div class="page-subtitle">Invite people to help with customer chats. They sign up with their own login and join with a code.</div>
+
+      <div class="form-card">
+        <h3>Invite someone</h3>
+        <label for="inv-role">Role</label>
+        <select id="inv-role">
+          <option value="agent">Agent (chats only)</option>
+          <option value="manager" id="inv-manager-opt">Manager (everything except WhatsApp connection and roles)</option>
+        </select>
+        <button type="button" id="inv-btn">Create invite</button>
+        <div class="error-text" id="inv-error"></div>
+        <div id="inv-result" style="display:none">
+          <div class="tm-note">Give this code to the person. It works once and expires in 7 days. It is shown only now.</div>
+          <div class="tm-code" id="inv-code"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="small-btn secondary-btn" id="copy-code">Copy code</button>
+            <button type="button" class="small-btn secondary-btn" id="copy-link">Copy link</button>
+          </div>
+          <div class="tm-note">They open the link, sign up or sign in, and are added to your team. Or they enter the code on the setup page.</div>
+        </div>
+      </div>
+
+      <div class="form-card">
+        <h3>People</h3>
+        <div id="members"><div class="tm-sub">Loading…</div></div>
+        <div class="error-text" id="mem-error"></div>
+      </div>
+
+      <div class="form-card">
+        <h3>Open invites</h3>
+        <div id="invites"><div class="tm-sub">Loading…</div></div>
+      </div>
+
+      <div class="form-card">
+        <h3>What each role can do</h3>
+        <div class="tm-roles">
+          <b>Owner</b>: everything, including the WhatsApp connection, the business profile and roles.<br>
+          <b>Manager</b>: everything except the WhatsApp connection, the business profile and roles. Can invite and remove agents.<br>
+          <b>Agent</b>: conversations only: read and reply, take over, notes, follow-ups, saved replies. No contacts, campaigns or settings.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="../js/team.js?v=1"></script>
+  <script src="../js/nav.js?v=2"></script>
+  <script type="module" src="../js/bell.js?v=2"></script>
+</body>
+</html>

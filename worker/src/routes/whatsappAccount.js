@@ -1,5 +1,5 @@
 import { requireAuth } from "../middleware/requireAuth.js";
-import { requireBusiness } from "../middleware/requireBusiness.js";
+import { requireBusiness, OWNER } from "../middleware/requireBusiness.js";
 import { selectOne, insertOne, updateOne } from "../lib/db.js";
 import {
   isAllowedPhoneNumberId,
@@ -72,7 +72,7 @@ async function describe(request, env, account, businessId, { live = false } = {}
 // GET /api/whatsapp
 export async function getWhatsAppAccount(request, env) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const businessId = await requireBusiness(env, uid, { roles: OWNER });
   const account = await selectOne(env, "whatsapp_accounts", { business_id: businessId });
   return json(await describe(request, env, account, businessId, { live: true }));
 }
@@ -90,7 +90,7 @@ export async function getWhatsAppAccount(request, env) {
 // enforced by a unique index).
 export async function updateWhatsAppAccount(request, env) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const businessId = await requireBusiness(env, uid, { roles: OWNER });
 
   const body = await request.json().catch(() => ({}));
   const phoneNumberId = String(body.phoneNumberId ?? "").trim();
@@ -152,7 +152,7 @@ export async function updateWhatsAppAccount(request, env) {
 // credentials and webhook key. Sending and receiving stop immediately.
 export async function disconnectWhatsAppAccount(request, env) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const businessId = await requireBusiness(env, uid, { roles: OWNER });
   const existing = await selectOne(env, "whatsapp_accounts", { business_id: businessId });
   if (!existing) return json({ business_id: businessId, status: "disconnected" });
   const account = await updateOne(env, "whatsapp_accounts", { business_id: businessId }, {

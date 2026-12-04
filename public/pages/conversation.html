@@ -63,7 +63,7 @@
         </div>
         <div id="saved-row" style="display:none;gap:6px;padding:0 12px 8px;align-items:center">
           <select id="saved-select" style="flex:1;min-width:0"><option value="">Saved replies…</option></select>
-          <a href="saved-replies.html" class="small-btn secondary-btn" style="text-decoration:none;white-space:nowrap">Manage</a>
+          <a href="saved-replies.html" class="small-btn secondary-btn" data-manager-only style="text-decoration:none;white-space:nowrap">Manage</a>
         </div>
         <form class="chat-input-row" id="reply-form" style="display:none">
           <button type="button" id="attach-btn" aria-label="Attach file" title="Attach an image, MP4 video or PDF">📎</button>
@@ -99,7 +99,7 @@
   </div>
 
   <script type="module" src="../js/conversation.js?v=14"></script>
-  <script src="../js/nav.js"></script>
+  <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>
 </html>

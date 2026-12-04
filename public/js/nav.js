@@ -31,3 +31,69 @@
     if (window.innerWidth > 820) setOpen(false);
   });
 })();
+
+// Role-aware menu (C5). The server is the real gate: every route checks the
+// role. This only hides what a person cannot use and sends an agent to the
+// pages that are theirs. The role is cached for a minute so the menu does not
+// flash; a fresh answer from GET /api/business always wins.
+(function () {
+  var KEY = "bizmate_role";
+  var AT = "bizmate_role_at";
+  var AGENT_PAGES = ["conversations.html", "conversation.html", "me.html", "settings.html"];
+  var page = (location.pathname.split("/").pop() || "");
+  var nav = document.querySelector(".topnav");
+  if (!nav) return;
+
+  function read(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+  function write(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  var teamLink = null;
+  function apply(role, fresh) {
+    // Hide with display:none and put back with "" so a later, different role
+    // (another person on the same phone) gets the full menu again.
+    var links = nav.querySelectorAll("a");
+    for (var i = 0; i < links.length; i++) {
+      if (links[i] === teamLink) continue;
+      var href = (links[i].getAttribute("href") || "").split("?")[0];
+      var show = true;
+      if (role === "agent" && AGENT_PAGES.indexOf(href) < 0) show = false;
+      if (role === "manager" && href === "whatsapp.html") show = false;
+      links[i].style.display = show ? "" : "none";
+    }
+    var isTeam = role === "owner" || role === "manager";
+    if (!teamLink) {
+      teamLink = nav.querySelector('a[href="team.html"]');
+      if (!teamLink && isTeam) {
+        teamLink = document.createElement("a");
+        teamLink.href = "team.html";
+        teamLink.textContent = "Team";
+        nav.insertBefore(teamLink, nav.querySelector('a[href="me.html"]') || null);
+      }
+    }
+    if (teamLink) teamLink.style.display = isTeam ? "" : "none";
+    var mo = document.querySelectorAll("[data-manager-only]");
+    for (var j = 0; j < mo.length; j++) mo[j].style.display = role === "agent" ? "none" : "";
+    var oo = document.querySelectorAll("[data-owner-only]");
+    for (var k = 0; k < oo.length; k++) oo[k].style.display = role === "owner" ? "" : "none";
+    // Only a fresh answer may move someone off a page, never the cached one.
+    if (fresh && role === "agent" && page && AGENT_PAGES.indexOf(page) < 0) {
+      location.replace("conversations.html");
+    }
+  }
+
+  var cached = read(KEY);
+  if (cached) apply(cached, false);
+
+  var age = Date.now() - Number(read(AT) || 0);
+  function refresh() {
+    import("./api.js").then(function (m) { return m.apiFetch("/api/business"); }).then(function (b) {
+      if (b && b.role) {
+        write(KEY, b.role);
+        write(AT, String(Date.now()));
+        apply(b.role, true);
+      }
+    }).catch(function () {});
+  }
+  if (document.readyState === "complete") refresh();
+  else window.addEventListener("load", refresh);
+})();

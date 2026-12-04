@@ -1,5 +1,5 @@
 import { requireAuth } from "../middleware/requireAuth.js";
-import { requireBusiness } from "../middleware/requireBusiness.js";
+import { requireBusiness, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { selectOne, selectMany, insertOne, updateOne, query } from "../lib/db.js";
 import { parseConversationFilters, buildConversationQuery } from "../lib/conversationSearch.js";
 import { ownerMediaKind, ownerMediaRule, cleanFileName } from "../lib/chatMedia.js";
@@ -15,7 +15,7 @@ const DUPLICATE_WINDOW_MS = 5000; // identical owner text within this window = d
 // same list as before, newest first, capped at 500.
 export async function listConversations(request, env) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const businessId = await requireBusiness(env, uid, { roles: ANY_ROLE });
   const filters = parseConversationFilters(new URL(request.url).searchParams);
   const { text, values } = buildConversationQuery(businessId, filters);
   return json(await query(env, text, values));
@@ -24,7 +24,7 @@ export async function listConversations(request, env) {
 // GET /api/conversations/:id
 export async function getConversation(request, env, params) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const businessId = await requireBusiness(env, uid, { roles: ANY_ROLE });
 
   const conversation = await selectOne(env, "conversations", { id: params.id, business_id: businessId });
   if (!conversation) throw new HttpError("Conversation not found", 404);
@@ -43,7 +43,7 @@ export async function getConversation(request, env, params) {
 // the Phase 5 webhook) until this is set back to "assistant".
 export async function updateConversationStatus(request, env, params) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const businessId = await requireBusiness(env, uid, { roles: ANY_ROLE });
 
   const existing = await selectOne(env, "conversations", { id: params.id, business_id: businessId });
   if (!existing) throw new HttpError("Conversation not found", 404);
@@ -61,7 +61,7 @@ export async function updateConversationStatus(request, env, params) {
 // The owner replying directly while they've taken a conversation over.
 export async function sendOwnerMessage(request, env, params) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const businessId = await requireBusiness(env, uid, { roles: ANY_ROLE });
 
   const conversation = await selectOne(env, "conversations", { id: params.id, business_id: businessId });
   if (!conversation) throw new HttpError("Conversation not found", 404);
@@ -226,7 +226,7 @@ async function sendOwnerImage(env, { businessId, conversation, params, body }) {
 // The owner sets the marketing consent of the customer in this conversation.
 export async function updateCustomerConsent(request, env, params) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const businessId = await requireBusiness(env, uid, { roles: ANY_ROLE });
 
   const conversation = await selectOne(env, "conversations", { id: params.id, business_id: businessId });
   if (!conversation) throw new HttpError("Conversation not found", 404);

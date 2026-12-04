@@ -1,5 +1,5 @@
 import { requireAuth } from "../middleware/requireAuth.js";
-import { requireBusiness } from "../middleware/requireBusiness.js";
+import { requireMember, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { createSignedUploadUrl, buildPublicUrl } from "../lib/storage.js";
 import { json, HttpError } from "../lib/http.js";
 
@@ -26,7 +26,7 @@ function safeFileName(name) {
 // use exactly the validated contentType. Avatars must be images.
 export async function signUpload(request, env) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const { businessId, role } = await requireMember(env, uid, ANY_ROLE);
 
   const body = await request.json().catch(() => ({}));
   const { fileName, contentType, purpose } = body;
@@ -34,6 +34,7 @@ export async function signUpload(request, env) {
   if (!["product", "knowledge", "avatar", "chat"].includes(purpose)) {
     throw new HttpError("purpose must be 'product', 'knowledge' or 'avatar'", 422);
   }
+  if (role === "agent" && purpose !== "chat") throw new HttpError("Your role does not allow this", 403);
   if (!contentType || !ALLOWED_CONTENT_TYPES.has(contentType)) {
     throw new HttpError("Unsupported file type. Allowed: JPEG, PNG, WebP, PDF.", 422);
   }
@@ -86,7 +87,7 @@ export function uploadLimitFor(purpose, contentType) {
 // Same path layout and type rules as signUpload.
 export async function uploadDirect(request, env) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const { businessId, role } = await requireMember(env, uid, ANY_ROLE);
 
   const url = new URL(request.url);
   const purpose = url.searchParams.get("purpose");
@@ -96,6 +97,7 @@ export async function uploadDirect(request, env) {
   if (!["product", "knowledge", "avatar", "chat", "campaign"].includes(purpose)) {
     throw new HttpError("purpose must be 'product', 'knowledge', 'avatar', 'chat' or 'campaign'", 422);
   }
+  if (role === "agent" && purpose !== "chat") throw new HttpError("Your role does not allow this", 403);
   const max = uploadLimitFor(purpose, contentType);
   const declared = Number(request.headers.get("content-length"));
   if (!Number.isFinite(declared) || declared <= 0) throw new HttpError("Content-Length is required", 411);

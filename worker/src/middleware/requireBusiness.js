@@ -1,15 +1,33 @@
 import { selectMany } from "../lib/db.js";
 import { HttpError } from "../lib/http.js";
 
+// Roles, from most to least access. Owner: everything. Manager: everything
+// except owner-only routes (WhatsApp connection, business profile, changing
+// roles). Agent: the chat tools only.
+export const OWNER = ["owner"];
+export const MANAGER_UP = ["owner", "manager"];
+export const ANY_ROLE = ["owner", "manager", "agent"];
+
 // Core of BizMate's tenant isolation: business_id is NEVER taken from the
 // client. It's always derived from the caller's membership row in Postgres.
-export async function requireBusiness(env, uid, { requireOne = true } = {}) {
-  const memberships = await selectMany(env, "business_members", { uid });
+// The role is read from the same row, so a role check costs no extra query.
+//
+// `roles` lists who may call the route. The default is owner and manager, so
+// a route that was never reviewed for agents stays closed to them. Agent-safe
+// routes pass ANY_ROLE on purpose. An unknown role (for example a leftover
+// "staff" row) gets no access.
+export async function requireMember(env, uid, roles = MANAGER_UP) {
+  const memberships = await selectMany(env, "business_members", { uid }, { order: "created_at.asc" });
   if (memberships.length === 0) {
     throw new HttpError("No business found for this account", 404);
   }
-  if (requireOne) {
-    return memberships[0].business_id;
+  const m = memberships[0];
+  if (!roles.includes(m.role)) {
+    throw new HttpError("Your role does not allow this", 403);
   }
-  return memberships.map((m) => m.business_id);
+  return { businessId: m.business_id, role: m.role };
+}
+
+export async function requireBusiness(env, uid, { roles = MANAGER_UP } = {}) {
+  return (await requireMember(env, uid, roles)).businessId;
 }

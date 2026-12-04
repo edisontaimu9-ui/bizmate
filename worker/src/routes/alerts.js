@@ -1,5 +1,5 @@
 import { requireAuth } from "../middleware/requireAuth.js";
-import { requireBusiness } from "../middleware/requireBusiness.js";
+import { requireMember, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { query } from "../lib/db.js";
 import { json } from "../lib/http.js";
 
@@ -92,6 +92,7 @@ export async function buildAlerts(env, businessId) {
 // GET /api/alerts  (read-only)
 export async function listAlerts(request, env) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const { businessId, role } = await requireMember(env, uid, ANY_ROLE);
+  if (role === "agent") return json({ alerts: [] });
   return json({ alerts: await buildAlerts(env, businessId) });
 }

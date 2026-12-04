@@ -1,16 +1,16 @@
 import { requireAuth } from "../middleware/requireAuth.js";
-import { requireBusiness } from "../middleware/requireBusiness.js";
+import { requireBusiness, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { json } from "../lib/http.js";
 import { listSavedReplies, createSavedReply, updateSavedReply, deleteSavedReply } from "../lib/savedReplies.js";
 
-async function who(request, env) {
+async function who(request, env, roles) {
   const { uid } = await requireAuth(request, env);
-  return requireBusiness(env, uid);
+  return requireBusiness(env, uid, roles ? { roles } : undefined);
 }
 
 // GET /api/saved-replies
 export async function listSavedRepliesRoute(request, env) {
-  return json(await listSavedReplies(env, await who(request, env)));
+  return json(await listSavedReplies(env, await who(request, env, ANY_ROLE)));
 }
 
 // POST /api/saved-replies { title, body }

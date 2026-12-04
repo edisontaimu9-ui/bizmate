@@ -18,6 +18,7 @@ import { listSegments, createSegment, deleteSegment } from "./routes/segments.js
 import { listSavedRepliesRoute, createSavedReplyRoute, updateSavedReplyRoute, deleteSavedReplyRoute } from "./routes/savedReplies.js";
 import { listNotesRoute, addNoteRoute, deleteNoteRoute } from "./routes/conversationNotes.js";
 import { listRemindersRoute, addReminderRoute, finishReminderRoute, listDueRemindersRoute } from "./routes/reminders.js";
+import { getTeam, postInvite, deleteInvite, joinTeam, patchMember, deleteMember } from "./routes/team.js";
 import { runScheduledHttp } from "./routes/runScheduled.js";
 import { updateCustomerConsent } from "./routes/conversations.js";
 import { json, errorResponse, HttpError } from "./lib/http.js";
@@ -147,6 +148,13 @@ const routes = [
   ["POST", "/api/conversations/:id/reminders", addReminderRoute],
   ["POST", "/api/conversations/:id/reminders/:rid/done", finishReminderRoute],
   ["GET", "/api/reminders/due", listDueRemindersRoute],
+
+  ["GET", "/api/team", getTeam],
+  ["POST", "/api/team/invites", postInvite],
+  ["DELETE", "/api/team/invites/:id", deleteInvite],
+  ["POST", "/api/team/join", joinTeam],
+  ["PATCH", "/api/team/members/:uid", patchMember],
+  ["DELETE", "/api/team/members/:uid", deleteMember],
 
   ["POST", "/api/dev/simulate-message", simulateMessage],
 

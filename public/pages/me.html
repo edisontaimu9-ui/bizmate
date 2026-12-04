@@ -334,10 +334,13 @@
       const rows = $("me-biz-rows");
       rows.textContent = "";
       addRow(rows, "Name", business.name || "-");
-      addRow(rows, "Description", business.description || "-");
-      addRow(rows, "Location", business.location || "-");
-      addRow(rows, "Phone", business.phone || "-");
-      addRow(rows, "Owner WhatsApp", business.owner_whatsapp_number || "-");
+      if (business.role !== "agent") {
+        addRow(rows, "Description", business.description || "-");
+        addRow(rows, "Location", business.location || "-");
+        addRow(rows, "Phone", business.phone || "-");
+        addRow(rows, "Owner WhatsApp", business.owner_whatsapp_number || "-");
+      }
+      if (business.role) addRow(rows, "Your role", business.role.charAt(0).toUpperCase() + business.role.slice(1));
     }
     function openBizEdit() {
       $("b-name").value = business.name || "";
@@ -399,7 +402,7 @@
       try {
         business = await apiFetch("/api/business");
         renderBusiness();
-        $("biz-edit-btn").hidden = false;
+        $("biz-edit-btn").hidden = business.role !== "owner";
       } catch (err) {
         const rows = $("me-biz-rows");
         rows.textContent = "";
@@ -407,7 +410,7 @@
       }
     });
   </script>
-  <script src="../js/nav.js"></script>
+  <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>
 </html>

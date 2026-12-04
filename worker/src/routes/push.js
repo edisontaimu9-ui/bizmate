@@ -1,5 +1,5 @@
 import { requireAuth } from "../middleware/requireAuth.js";
-import { requireBusiness } from "../middleware/requireBusiness.js";
+import { requireBusiness, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { selectOne, insertOne, updateOne, deleteOne } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 import { pushConfigured, pushToBusiness, isAllowedPushEndpoint } from "../lib/webpush.js";
@@ -13,7 +13,7 @@ export async function getPushKey(request, env) {
 // POST /api/push/subscribe  { endpoint, keys: { p256dh, auth } }
 export async function subscribePush(request, env) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const businessId = await requireBusiness(env, uid, { roles: ANY_ROLE });
   const body = await request.json().catch(() => ({}));
   const endpoint = String(body.endpoint || "");
   const p256dh = String(body.keys?.p256dh || "");
@@ -51,7 +51,7 @@ export async function subscribePush(request, env) {
 // POST /api/push/unsubscribe  { endpoint }
 export async function unsubscribePush(request, env) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const businessId = await requireBusiness(env, uid, { roles: ANY_ROLE });
   const body = await request.json().catch(() => ({}));
   const endpoint = String(body.endpoint || "");
   if (!endpoint) throw new HttpError("Missing endpoint", 400);
@@ -62,7 +62,7 @@ export async function unsubscribePush(request, env) {
 // POST /api/push/test  -> sends a push to every device of the caller's business
 export async function testPush(request, env) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const businessId = await requireBusiness(env, uid, { roles: ANY_ROLE });
   if (!pushConfigured(env)) throw new HttpError("Push is not set up on the server", 400);
   const r = await pushToBusiness(env, businessId, { body: "Test notification. Push is working." });
   return json({ sent: r.sent, removed: r.removed, failed: r.failed });

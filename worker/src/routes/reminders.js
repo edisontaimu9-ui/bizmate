@@ -1,11 +1,11 @@
 import { requireAuth } from "../middleware/requireAuth.js";
-import { requireBusiness } from "../middleware/requireBusiness.js";
+import { requireBusiness, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { json } from "../lib/http.js";
 import { listConversationReminders, addReminder, finishReminder, listDueReminders } from "../lib/reminders.js";
 
 async function who(request, env) {
   const { uid } = await requireAuth(request, env);
-  return { uid, businessId: await requireBusiness(env, uid) };
+  return { uid, businessId: await requireBusiness(env, uid, { roles: ANY_ROLE }) };
 }
 
 // GET /api/conversations/:id/reminders

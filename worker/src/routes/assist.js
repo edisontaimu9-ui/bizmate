@@ -1,5 +1,5 @@
 import { requireAuth } from "../middleware/requireAuth.js";
-import { requireBusiness } from "../middleware/requireBusiness.js";
+import { requireBusiness, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { selectOne, selectMany } from "../lib/db.js";
 import { buildBusinessContext, buildSystemPrompt } from "../lib/assistantContext.js";
 import { chatCompletion } from "../lib/llm.js";
@@ -56,7 +56,7 @@ const clip = (t) => String(t ?? "").slice(0, MAX_IN);
 // { action: "translate_out", text }              put the owner's draft into the customer's language
 export async function assist(request, env, params) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const businessId = await requireBusiness(env, uid, { roles: ANY_ROLE });
   await enforceRateLimit(env, "RL_LLM", businessId);
 
   const conversation = await selectOne(env, "conversations", { id: params.id, business_id: businessId });

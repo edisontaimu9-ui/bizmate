@@ -1,5 +1,5 @@
 import { requireAuth } from "../middleware/requireAuth.js";
-import { requireBusiness } from "../middleware/requireBusiness.js";
+import { requireBusiness, requireMember, OWNER, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { selectOne, selectMany, insertOne, updateOne } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 
@@ -45,19 +45,22 @@ export async function createBusiness(request, env) {
 // GET /api/business — the caller's own business + settings
 export async function getBusiness(request, env) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const { businessId, role } = await requireMember(env, uid, ANY_ROLE);
 
   const [business, settings] = await Promise.all([
     selectOne(env, "businesses", { id: businessId }),
     selectOne(env, "business_settings", { business_id: businessId }),
   ]);
-  return json({ ...business, settings });
+  // An agent only gets what the app shell needs, not the owner's number or
+  // the business settings.
+  if (role === "agent") return json({ id: business.id, name: business.name, role });
+  return json({ ...business, settings, role });
 }
 
 // PATCH /api/business — update profile fields
 export async function updateBusiness(request, env) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid);
+  const businessId = await requireBusiness(env, uid, { roles: OWNER });
 
   const body = await request.json().catch(() => ({}));
   const allowed = ["name", "description", "location", "phone", "owner_whatsapp_number"];

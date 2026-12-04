@@ -148,9 +148,13 @@ onAuthStateChanged(auth, async (user) => {
   try {
     // Does this account already have a business? If yes, go to the dashboard.
     // If not, send them to business setup. A 404 from /api/business means "no business yet".
-    await apiFetch("/api/business");
+    const biz = await apiFetch("/api/business");
     clearTimeout(watchdog);
-    window.location.href = "pages/dashboard.html";
+    try {
+      localStorage.setItem("bizmate_role", biz.role || "");
+      localStorage.setItem("bizmate_role_at", String(Date.now()));
+    } catch {}
+    window.location.href = biz.role === "agent" ? "pages/conversations.html" : "pages/dashboard.html";
   } catch {
     clearTimeout(watchdog);
     window.location.href = "pages/setup.html";

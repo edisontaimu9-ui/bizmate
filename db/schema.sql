@@ -30,7 +30,7 @@ create table business_members (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references businesses(id) on delete cascade,
   uid text not null references users(id),
-  role text not null default 'owner' check (role in ('owner', 'staff')),
+  role text not null default 'agent' check (role in ('owner', 'manager', 'agent')),
   created_at timestamptz not null default now(),
   unique (business_id, uid)
 );
@@ -528,3 +528,30 @@ alter table messages add column if not exists media_mime text;
 alter table messages add column if not exists media_filename text;
 alter table messages drop constraint if exists messages_media_type_check;
 alter table messages add constraint messages_media_type_check check (media_type is null or media_type in ('image', 'audio', 'video', 'document'));
+
+-- ---------------------------------------------------------------------------
+-- Team accounts and roles (C5). Roles are owner, manager, agent. "staff" was an
+-- unused early role and becomes agent. One account belongs to one business.
+-- Run on the live database one statement at a time (see MEMORY.md).
+-- ---------------------------------------------------------------------------
+alter table business_members drop constraint if exists business_members_role_check;
+update business_members set role = 'agent' where role = 'staff';
+alter table business_members add constraint business_members_role_check check (role in ('owner', 'manager', 'agent'));
+alter table business_members alter column role set default 'agent';
+create unique index if not exists uq_business_members_uid on business_members (uid);
+
+-- Invites: the code is shown once, only its SHA-256 is stored. Single use,
+-- expires after 7 days, the role is fixed when the invite is made.
+create table if not exists team_invites (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references businesses(id) on delete cascade,
+  code_hash text not null unique,
+  role text not null check (role in ('manager', 'agent')),
+  created_by text not null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  used_by text
+);
+create index if not exists team_invites_business_idx on team_invites (business_id);
+alter table team_invites enable row level security;
