@@ -13,6 +13,18 @@
   <link rel="stylesheet" href="/css/theme.css">
   <script src="/js/theme.js"></script>
   <script src="/js/button-feedback.js?v=1"></script>
+  <style>
+    .method{border:1px solid var(--border);border-radius:12px;margin-bottom:12px;overflow:hidden}
+    .method>summary{cursor:pointer;padding:14px 16px;font-weight:700;font-size:15px;list-style:none}
+    .method>summary::-webkit-details-marker{display:none}
+    .method>summary small{display:block;font-weight:400;font-size:13px;color:#6b7573;margin-top:2px}
+    .method .body{padding:0 16px 16px;font-size:14px;line-height:1.6}
+    .method h4{margin:16px 0 6px;font-size:14px}
+    .method ol,.method ul{padding-left:20px;margin:6px 0}
+    .method li{margin-bottom:8px}
+    .method .note{background:rgba(15,122,110,.09);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13px}
+    .method .warn{background:rgba(180,83,9,.1);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13px}
+  </style>
 </head>
 <body>
   <div class="shell">
@@ -37,7 +49,7 @@
 
     <div class="content">
       <div class="page-title">WhatsApp</div>
-      <div class="page-subtitle">Connect your business to its own WhatsApp number so customers can message you directly. You use your own free Meta account, so BizMate never shares a number with anyone else.</div>
+      <div class="page-subtitle">Connect a WhatsApp number so customers can message your business and the assistant can reply. Choose the method that fits you below, then save your connection.</div>
 
       <div class="form-card">
         <h3>Connection status</h3>
@@ -46,19 +58,135 @@
       </div>
 
       <div class="form-card">
-        <h3>1. Get your details from Meta</h3>
-        <ol style="font-size:14px; color:#6b7573; padding-left:18px; line-height:1.6;">
-          <li>Go to <strong>developers.facebook.com</strong>, create an app (type: Business) and add the <strong>WhatsApp</strong> product. Meta gives you a free test number to start, or you can add your own real number.</li>
-          <li>In WhatsApp → API Setup, copy the <strong>Phone number ID</strong> and the <strong>WhatsApp Business Account ID</strong>.</li>
-          <li>In App settings → Basic, copy the <strong>App secret</strong>.</li>
-          <li>Create a permanent token: Meta Business Settings → Users → System users → add a system user → assign your app → Generate token with <strong>whatsapp_business_messaging</strong> and <strong>whatsapp_business_management</strong>, expiry <strong>Never</strong>. (The temporary token on the API Setup page stops working after 24 hours.)</li>
-        </ol>
+        <h3>How to connect</h3>
+        <p style="color:#6b7573;font-size:14px;margin-bottom:12px;">There are two ways. Open the one that matches you, follow the steps, then fill in the form under it.</p>
+
+        <details class="method" open>
+          <summary>Method 1: Use a number from BizMate<small>Quickest. No Meta account needed. About 2 minutes.</small></summary>
+          <div class="body">
+            <p>BizMate gives your business a WhatsApp number that it manages for you. You only need the number's <strong>Phone Number ID</strong>. You do not need a Meta account, a token or an app secret.</p>
+
+            <h4>What you need</h4>
+            <ul>
+              <li>A BizMate account with your business created on the <strong>My Business</strong> page.</li>
+              <li>The <strong>Phone Number ID</strong> for the number assigned to your business. BizMate sends it to you. It is a long number such as <code class="code-inline">123456789012345</code>.</li>
+            </ul>
+
+            <h4>Steps</h4>
+            <ol>
+              <li>Ask the BizMate team for your Phone Number ID, and for the WhatsApp Business Account ID if you plan to use message templates.</li>
+              <li>Scroll down to <strong>Save your connection</strong> on this page.</li>
+              <li>Type the Phone Number ID into the <strong>Phone Number ID</strong> box.</li>
+              <li>Leave <strong>Access token</strong> and <strong>App secret</strong> <strong>empty</strong>. Shared numbers do not use them.</li>
+              <li>Tap <strong>Save connection</strong>. The status at the top should change to <strong>connected</strong>.</li>
+              <li>Test it: from a different phone, send a WhatsApp message to your BizMate number. It should appear in <a href="conversations.html">Conversations</a> within a few seconds and the assistant should reply.</li>
+            </ol>
+
+            <div class="note">There is no webhook step. BizMate has already set that up for its numbers.</div>
+
+            <h4>Good to know</h4>
+            <ul>
+              <li>Each number belongs to one business only. If you see "already connected to another business", the ID is assigned elsewhere. Check it with BizMate.</li>
+              <li>The <strong>Sync products to WhatsApp catalogue</strong> button does not work on shared numbers. Use <strong>Download catalogue file (CSV)</strong> and upload it in Meta Commerce Manager instead.</li>
+              <li>If you see "Paste your WhatsApp access token from Meta", that Phone Number ID is not a BizMate number. Either it has a typo, or you should use Method 2.</li>
+              <li>To stop, use <strong>Disconnect WhatsApp</strong> at the bottom of the page.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="method">
+          <summary>Method 2: Use your own Meta app and number<small>You own the number and the Meta account. About 20 to 30 minutes the first time.</small></summary>
+          <div class="body">
+            <p>Your business uses its own free Meta developer account and its own WhatsApp number. Nothing is shared with anyone, and the token and secret you save are encrypted.</p>
+
+            <h4>What you need</h4>
+            <ul>
+              <li>A Facebook account.</li>
+              <li>A phone number that can receive an SMS or a call, to verify it with Meta.</li>
+              <li>About 20 to 30 minutes and a browser. A laptop is easiest, but a phone browser in "Desktop site" mode also works.</li>
+            </ul>
+            <div class="warn"><strong>Important:</strong> a number that is already registered in the WhatsApp or WhatsApp Business app cannot be used with the API until you delete it from that app (or use Meta's coexistence option where it is offered). Meta also gives every new app a free <strong>test number</strong>. You can start with that and add your real number later.</div>
+
+            <h4>Part A: Create your Meta app</h4>
+            <ol>
+              <li>Go to <strong>developers.facebook.com</strong> and log in with Facebook. If asked, register as a developer and verify your phone number.</li>
+              <li>Tap <strong>My Apps</strong>, then <strong>Create App</strong>.</li>
+              <li>Enter an app name (for example your business name) and your contact email.</li>
+              <li>When asked for the use case, choose <strong>Connect with customers through WhatsApp</strong>. If Meta asks for an app type instead, choose <strong>Business</strong>.</li>
+              <li>Pick your <strong>business portfolio</strong>. If you do not have one, create it at <strong>business.facebook.com</strong> first, then come back. Finish creating the app.</li>
+              <li>In the left menu, open <strong>WhatsApp</strong>, then <strong>API Setup</strong>.</li>
+            </ol>
+
+            <h4>Part B: Get your number and IDs</h4>
+            <ol>
+              <li>On the <strong>API Setup</strong> page, Meta shows a free <strong>test number</strong>. To use your own number instead, tap <strong>Add phone number</strong>, enter your business name and number, and confirm the code Meta sends by SMS or call.</li>
+              <li>Copy the <strong>Phone number ID</strong> shown under your number. This is not the phone number itself. It is a long numeric ID.</li>
+              <li>Copy the <strong>WhatsApp Business Account ID</strong> from the same page. It is needed for message templates.</li>
+              <li>Paste both somewhere safe, such as a notes app.</li>
+            </ol>
+
+            <h4>Part C: Get your App secret</h4>
+            <ol>
+              <li>In the left menu, open <strong>App settings</strong>, then <strong>Basic</strong>.</li>
+              <li>Next to <strong>App secret</strong>, tap <strong>Show</strong>. Meta may ask for your Facebook password.</li>
+              <li>Copy the secret and save it with your IDs.</li>
+            </ol>
+
+            <h4>Part D: Create a permanent access token</h4>
+            <p>The temporary token on the API Setup page stops working after 24 hours. Use this one instead, because it never expires.</p>
+            <ol>
+              <li>Go to <strong>business.facebook.com</strong> and open <strong>Business settings</strong> for the same business portfolio.</li>
+              <li>Open <strong>Users</strong>, then <strong>System users</strong>, and tap <strong>Add</strong>.</li>
+              <li>Name it (for example "BizMate") and set the role to <strong>Admin</strong>.</li>
+              <li>Tap <strong>Add assets</strong>. Under <strong>Apps</strong>, choose your app and turn on <strong>Full control</strong>. Under <strong>WhatsApp accounts</strong>, choose your account and turn on <strong>Full control</strong>. Save.</li>
+              <li>Tap <strong>Generate token</strong> and select your app.</li>
+              <li>Set <strong>Token expiration</strong> to <strong>Never</strong>.</li>
+              <li>Tick both permissions: <strong>whatsapp_business_messaging</strong> and <strong>whatsapp_business_management</strong>.</li>
+              <li>Tap <strong>Generate token</strong> and copy it right away. Meta shows it only once.</li>
+            </ol>
+
+            <h4>Part E: Save everything in BizMate</h4>
+            <ol>
+              <li>Scroll down to <strong>Save your connection</strong> on this page.</li>
+              <li>Fill in <strong>Phone Number ID</strong>, <strong>WhatsApp Business Account ID</strong>, <strong>Access token</strong> and <strong>App secret</strong> with the values you collected.</li>
+              <li>Tap <strong>Save connection</strong>. BizMate checks the token with Meta first. If something is wrong you will see "Meta did not accept these details" and the reason.</li>
+              <li>When it works, a new card appears with your own <strong>Callback URL</strong> and <strong>Verify token</strong>. You need them for Part F.</li>
+            </ol>
+
+            <h4>Part F: Connect the webhook in Meta</h4>
+            <p>This is how Meta delivers your customers' messages to BizMate.</p>
+            <ol>
+              <li>In your Meta app, open <strong>WhatsApp</strong>, then <strong>Configuration</strong>.</li>
+              <li>Under <strong>Webhook</strong>, tap <strong>Edit</strong>.</li>
+              <li>Paste the <strong>Callback URL</strong> and the <strong>Verify token</strong> from the BizMate card. Use the Copy buttons to avoid typing mistakes.</li>
+              <li>Tap <strong>Verify and save</strong>. If Meta says it could not verify, check that the URL and token were pasted completely, with no spaces.</li>
+              <li>Under <strong>Webhook fields</strong>, find <strong>messages</strong> and tap <strong>Subscribe</strong>.</li>
+            </ol>
+
+            <h4>Part G: Go live and test</h4>
+            <ol>
+              <li>If you are using Meta's test number, add your own phone under <strong>API Setup</strong> in the <strong>To</strong> field and confirm the code. Only listed people can message a test number.</li>
+              <li>To receive messages from real customers, switch the app from <strong>Development</strong> to <strong>Live</strong> using the toggle at the top of the Meta dashboard. Meta needs a <strong>Privacy Policy URL</strong> for this under <strong>App settings, Basic</strong>. Use your BizMate address followed by <code class="code-inline">/pages/privacy.html</code>, and for the data deletion URL use <code class="code-inline">/pages/data-deletion.html</code>.</li>
+              <li>Send a WhatsApp message to your number from a different phone. It should appear in <a href="conversations.html">Conversations</a> and the assistant should reply.</li>
+            </ol>
+
+            <h4>If something goes wrong</h4>
+            <ul>
+              <li><strong>"Meta did not accept these details":</strong> the Phone Number ID is wrong, or the token does not have <strong>Full control</strong> of your WhatsApp account, or one of the two permissions is missing. Generate a new token and save again.</li>
+              <li><strong>Status shows "token problem":</strong> the token expired or was revoked. If you used the temporary token, replace it with the permanent one from Part D.</li>
+              <li><strong>Saved but no messages arrive:</strong> check that <strong>messages</strong> is subscribed (Part F), the app is <strong>Live</strong> (Part G), and the <strong>App secret</strong> is correct. A wrong secret makes BizMate reject every message from Meta.</li>
+              <li><strong>Messages arrive but there is no reply:</strong> the token is probably invalid. Use the status line at the top of this page to check.</li>
+              <li><strong>"Already connected to another business":</strong> that Phone Number ID is saved under a different BizMate account.</li>
+              <li>Leave the token or secret box blank when saving again to keep the saved values.</li>
+            </ul>
+          </div>
+        </details>
       </div>
 
       <div class="form-card">
-        <h3>2. Save them here</h3>
+        <h3>Save your connection</h3>
         <p style="color:#6b7573; font-size:14px; margin-bottom: 14px;">
-          Your token and app secret are stored encrypted and are never shown again. When updating, leave them blank to keep the saved ones.
+          <strong>Method 1 (BizMate number):</strong> fill in only the Phone Number ID. <strong>Method 2 (your own Meta app):</strong> fill in all four boxes. Your token and app secret are stored encrypted and are never shown again. When updating, leave them blank to keep the saved ones.
         </p>
         <form id="whatsapp-form" autocomplete="off">
           <label for="phone-number-id">Phone Number ID</label>
@@ -96,7 +224,7 @@
       </div>
 
       <div class="form-card" id="webhook-card" style="display:none;">
-        <h3>3. Set up the webhook in Meta</h3>
+        <h3>Method 2 only: set up the webhook in Meta</h3>
         <p style="color:#6b7573; font-size:14px;">In your Meta app → WhatsApp → Configuration → Webhook, click Edit and enter:</p>
         <p style="margin-bottom:2px; font-size:13px; font-weight:600;">Callback URL</p>
         <code class="code-inline" id="webhook-url" style="word-break:break-all;"></code>
@@ -108,7 +236,7 @@
       </div>
 
       <div class="form-card" id="test-card" style="display:none;">
-        <h3>4. Test it</h3>
+        <h3>Test it</h3>
         <p style="color:#6b7573; font-size:14px;">
           If you are using Meta's test number, add your own phone as a test recipient first. Then message the number on WhatsApp. It should show up in <a href="conversations.html">Conversations</a> and get a reply. If nothing arrives, double-check the app secret and the webhook fields above.
         </p>
