@@ -34,7 +34,7 @@ function render(d) {
     '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">' +
       '<div style="flex:1;min-width:0"><strong>' + esc(n.label || "Number") + "</strong>" +
       '<div class="item-meta">' + esc(n.phone_number_id) + (n.inUse ? " · in use" : "") + "</div></div>" +
-      '<button type="button" class="secondary-btn" data-del="' + esc(n.phone_number_id) + '">Remove</button></div>'
+      '<button type="button" class="secondary-btn" style="width:auto;flex:none;margin:0;padding:8px 14px" data-del="' + esc(n.phone_number_id) + '">Remove</button></div>'
   ).join("");
   list.querySelectorAll("[data-del]").forEach((b) => {
     b.addEventListener("click", async () => {

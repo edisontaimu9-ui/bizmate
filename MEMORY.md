@@ -51,11 +51,14 @@ Two ways. Both end up as one row in whatsapp_accounts (phone_number_id is unique
 across businesses, so a number can belong to only one tenant).
 1. Shared (the operator's Meta account, "mode: shared" in GET /api/whatsapp-account).
    INTERIM: used until the operator's Meta business is verified. The number belongs
-   to the operator's WABA and sends with the Worker-wide secret WHATSAPP_ACCESS_TOKEN.
-   Inbound comes in on the shared webhook /webhooks/whatsapp, verified with
-   WHATSAPP_APP_SECRET and WHATSAPP_WEBHOOK_VERIFY_TOKEN. A number counts as shared
-   only if its id is WHATSAPP_PHONE_NUMBER_ID or listed in the ALLOWED_PHONE_NUMBER_IDS
-   var (comma-separated; read in credentials.js, set it in wrangler.toml [vars]).
+   to the operator's WABA and sends with the shared token saved in Neon (table
+   platform_whatsapp, encrypted, set on pages/admin-whatsapp.html, platform_admins only).
+   Inbound comes in on the shared webhook /webhooks/whatsapp, verified with the shared
+   app secret and verify token from the same table. A number counts as shared only if it
+   is listed in shared_numbers (admin page). The old Worker secrets WHATSAPP_ACCESS_TOKEN,
+   WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_APP_SECRET, WHATSAPP_WEBHOOK_VERIFY_TOKEN and
+   ALLOWED_PHONE_NUMBER_IDS are only a fallback and were deleted from Cloudflare on
+   2026-12-05.
    The tenant only saves the Phone Number ID on the WhatsApp page; no token is
    stored. LIMITS while unverified: the operator's account is capped at 2 phone
    numbers, so at most 2 tenants fit here, and the 250 business-initiated
@@ -259,6 +262,7 @@ Notes: C7 depends on C5 and C6. C8, C9 and C10 depend on C5 and C6. Customer rep
   page.
 
 ## Change log (newest first)
+- 2026-12-05: Shared WhatsApp numbers verified live end to end. Saved the shared token and app secret on the admin page, pointed the Meta webhook to https://api.trybizmate.online/webhooks/whatsapp (it still had the old workers.dev URL, which is why nothing arrived), subscribed to messages. Number 1383632511511383 (Oasis CNST, +265 881 71 92 67) moved from the Oasis test business to Taimu Legacy Holdings (a number belongs to one business, freed with one UPDATE on whatsapp_accounts). A customer message arrived, the bot replied and the chat handed off to human. Deleted from Cloudflare: WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_APP_SECRET, WHATSAPP_WEBHOOK_VERIFY_TOKEN, ALLOWED_PHONE_NUMBER_IDS, OWNER_WHATSAPP_NUMBER. The owner relay number now comes only from Me, My business, Owner WhatsApp (businesses.owner_whatsapp_number), relay to the owner's phone verified live. The connected Cloud API number cannot be the relay target (WhatsApp does not let a number message itself). Kept: CREDENTIALS_ENCRYPTION_KEY. Admin page number row no longer squashes on a phone (Remove button was full width). Thanzi coach account and thanzicoachbot untouched.
 - 2026-12-04: C6 manual assignment and the shared inbox built (see the C6 line in Build plan C for rules, tests and the 3 SQL statements). C5 marked verified by the owner. New: worker/src/lib/assignment.js. Changed: routes/conversations.js (assignment route, counts route, scope on every chat route, sent_by on replies, names on messages), conversationNotes.js, reminders.js, assist.js, appointments.js (sent_by), lib/conversationSearch.js (view, assignee, agent scope, assigned_name), lib/reminders.js (due list scoped), index.js (2 routes), public/js/conversations.js and conversation.js, pages conversations.html and conversation.html, css/style.css and theme.css, sw.js, db/schema.sql. SQL must be run on the live database first. Next in the queue: C7 availability, workload and automatic routing.
 - 2026-12-04: C5 staff accounts and roles built (see the C5 line in Build plan C for the full list). New files: worker/src/lib/team.js, worker/src/routes/team.js, public/pages/team.html, public/js/team.js. Changed: middleware/requireBusiness.js (roles, default owner and manager), routes for conversations, notes, reminders, assist, saved replies, push, alerts, uploads, business and whatsappAccount, index.js, public/js/nav.js, setup.js, auth.js, me.html, conversations.html, conversation.html, sw.js, db/schema.sql. SQL must be run on the live database first. Next in the queue: C6 manual assignment and the shared inbox (built 2026-12-04, see below).
 - 2026-12-03: owner relay takes video and documents. The owner's swipe-reply from his own WhatsApp used to answer "Only text replies are supported for now." to anything but text, photo and voice note. relayOwnerReply in lib/ownerRelay.js now accepts image, audio, video and document (INBOUND_KINDS); relayOwnerMedia sends the file to the customer with its caption (not for voice notes) and file name for documents, saves it as an owner message with media_filename, and the placeholder text is [Video] or [Document]. Same limits as inbound (video 16 MB, documents 10 MB in the inbound allowlist: PDF, Word, Excel, PowerPoint, TXT, CSV); anything else is refused and the owner is told the supported sizes. Other message types (stickers, locations) get a message listing what is supported. Tested on a real Postgres engine with stubbed WhatsApp and storage, 13 cases (video with caption, PDF with a path in its file name cleaned, no caption, voice note and photo and text still work, 30 MB video refused and owner told, zip refused, no swipe-reply hint, same delivery twice stored once, sticker hint). Not tested: real WhatsApp. The earlier C11 tests still pass.
