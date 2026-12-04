@@ -1,5 +1,11 @@
 // PWA: register service worker and show an install prompt.
 (function () {
+  // Time-of-day icon and logo (loaded here so every page gets it).
+  if (!document.querySelector('script[src^="/js/brand.js"]')) {
+    var bs = document.createElement("script");
+    bs.src = "/js/brand.js?v=1";
+    document.head.appendChild(bs);
+  }
   function showUpdateBar() {
     window.__updateReady = true;
     window.dispatchEvent(new Event("bizmate-update"));
@@ -57,7 +63,7 @@
       "border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.28);padding:14px 16px;display:flex;" +
       "align-items:center;gap:12px;font-family:inherit;font-size:14px";
     bar.innerHTML =
-      '<img src="/icons/icon-192.png" alt="" width="40" height="40" style="border-radius:10px;flex:none">' +
+      '<img src="' + ((window.bizmateBrand && window.bizmateBrand.icon) || "/icons/icon-192.png") + '" alt="" width="40" height="40" style="border-radius:10px;flex:none">' +
       '<div style="flex:1;min-width:0"><strong style="display:block;font-size:15px">Install BizMate</strong>' +
       '<span style="opacity:.75">' + text + "</span></div>" +
       (actionLabel
