@@ -2,6 +2,7 @@ import { selectOne, insertOne, updateOne } from "./db.js";
 import { sendWhatsAppMessage, sendWhatsAppMedia } from "./whatsapp.js";
 import { getAccessToken } from "./credentials.js";
 import { downloadAndStore } from "./inboundMedia.js";
+import { INBOUND_KINDS, KIND_WORDS, cleanFileName } from "./chatMedia.js";
 
 // Owner relay: lets the owner answer human-handoff chats from their own
 // WhatsApp instead of the dashboard.
@@ -191,11 +192,11 @@ export async function handleOwnerMessage(env, account, message) {
 
 async function relayOwnerReply(env, account, message) {
   const ownerNumber = digits(message.from);
-  const mediaKind = message.type === "image" ? "image" : message.type === "audio" ? "audio" : null;
+  const mediaKind = INBOUND_KINDS.includes(message.type) ? message.type : null;
   const text = message.type === "text" ? message.text?.body?.trim() : "";
   if (!text && !mediaKind) {
     if (message.type !== "text") {
-      await hintOwner(env, account, ownerNumber, "Only text replies are supported for now.");
+      await hintOwner(env, account, ownerNumber, "You can reply with text, a photo, a voice note, a video or a document. Other kinds of message are not supported.");
     }
     return;
   }
@@ -328,16 +329,18 @@ export async function forwardMediaToOwner(env, account, { conversation, kind, ur
   }
 }
 
-// Owner swipe-replied with an image or voice note: store it, send it to the
+// Owner swipe-replied with a photo, voice note, video or document: store it, send it to the
 // customer by link, and record it as an owner message.
 async function relayOwnerMedia(env, account, { message, kind, ownerNumber, businessId, conversation, customer }) {
-  const caption = kind === "image" ? String(message.image?.caption || "").trim() : "";
+  // Photos, video and documents can carry a caption. Voice notes cannot.
+  const caption = kind === "audio" ? "" : String(message[kind]?.caption || "").trim().slice(0, 1000);
+  const fileName = kind === "document" ? cleanFileName(message.document?.filename) : null;
   let media;
   try {
     media = await downloadAndStore(env, businessId, message[message.type]?.id, kind);
   } catch (err) {
     console.error("Owner media download failed:", err instanceof Error ? err.message : String(err));
-    await hintOwner(env, account, ownerNumber, "Could not read that file. Images up to 5 MB and voice notes up to 10 MB are supported.");
+    await hintOwner(env, account, ownerNumber, "Could not read that file. Photos up to 5 MB, voice notes up to 10 MB, video up to 16 MB and documents (PDF, Word, Excel, PowerPoint, TXT, CSV) up to 10 MB are supported.");
     return;
   }
 
@@ -347,6 +350,7 @@ async function relayOwnerMedia(env, account, { message, kind, ownerNumber, busin
       kind,
       url: media.url,
       caption,
+      filename: fileName,
       phoneNumberId: account.phone_number_id,
     });
   } catch (err) {
@@ -355,7 +359,7 @@ async function relayOwnerMedia(env, account, { message, kind, ownerNumber, busin
     return;
   }
 
-  const text = caption || (kind === "image" ? "[Image]" : "[Voice note]");
+  const text = caption || `[${KIND_WORDS[kind].label}]`;
   try {
     await insertOne(env, "messages", {
       business_id: businessId,
@@ -366,6 +370,7 @@ async function relayOwnerMedia(env, account, { message, kind, ownerNumber, busin
       media_type: kind,
       media_url: media.url,
       media_mime: media.mime,
+      media_filename: fileName,
     });
     await updateOne(env, "conversations", { id: conversation.id, business_id: businessId }, {
       last_message_preview: text.slice(0, 200),
