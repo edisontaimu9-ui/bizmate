@@ -19,7 +19,7 @@ function randomHex(bytes) {
 
 // Ask Meta whether this token can see this phone number. Proves the owner
 // pasted a working token that belongs to that number.
-async function checkWithMeta(accessToken, phoneNumberId) {
+export async function checkWithMeta(accessToken, phoneNumberId) {
   let res;
   try {
     res = await fetch(`${GRAPH}/${phoneNumberId}?fields=display_phone_number,verified_name`, {
@@ -84,8 +84,9 @@ export async function getWhatsAppAccount(request, env) {
 //    token and app secret are encrypted at rest, the token is checked against
 //    Meta, and the business gets its own webhook URL + verify token. On later
 //    saves a blank token/secret keeps the stored one.
-//  - shared (legacy): the number is one of yours (WHATSAPP_PHONE_NUMBER_ID /
-//    ALLOWED_PHONE_NUMBER_IDS) and uses the Worker-wide secrets.
+//  - shared (legacy): the number is one of yours (added on the admin page,
+//    stored in the shared_numbers table) and uses the shared token from the
+//    database.
 // A phone_number_id can belong to only ONE business (checked here and
 // enforced by a unique index).
 export async function updateWhatsAppAccount(request, env) {
@@ -111,7 +112,7 @@ export async function updateWhatsAppAccount(request, env) {
   }
 
   const existing = await selectOne(env, "whatsapp_accounts", { business_id: businessId });
-  const ownMode = Boolean(accessToken || appSecret || (existing && existing.access_token_enc) || !isAllowedPhoneNumberId(env, phoneNumberId));
+  const ownMode = Boolean(accessToken || appSecret || (existing && existing.access_token_enc) || !(await isAllowedPhoneNumberId(env, phoneNumberId)));
 
   const data = {
     phone_number_id: phoneNumberId,

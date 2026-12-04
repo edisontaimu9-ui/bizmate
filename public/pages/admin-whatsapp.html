@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shared WhatsApp — BizMate</title>
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/button-feedback.js?v=1"></script>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="admin-whatsapp.html" class="active">Shared numbers</a>
+    </nav>
+
+    <div class="content">
+      <div class="page-title">Shared WhatsApp numbers</div>
+      <div class="page-subtitle">Numbers you own, run on one shared token. Add one here and any business can use it by pasting just its Phone Number ID on the WhatsApp page. No Worker secrets or redeploys.</div>
+
+      <div class="form-card" id="denied" style="display:none;">
+        <h3>Not allowed</h3>
+        <p style="font-size:14px;color:#6b7573;">This page is only for BizMate platform admins.</p>
+      </div>
+
+      <div id="panel" style="display:none;">
+        <div class="form-card">
+          <h3>Shared credentials</h3>
+          <p id="cred-status" style="font-size:14px;color:#6b7573;margin-bottom:6px;"></p>
+          <p id="env-note" style="display:none;font-size:13px;color:#b45309;margin-bottom:10px;">Still using old Worker secrets as a fallback. Save the token and secret below, then delete the WHATSAPP_* secrets in Cloudflare.</p>
+          <form id="cred-form" autocomplete="off">
+            <label for="a-token">Shared access token (permanent system-user token)</label>
+            <input id="a-token" type="password" autocomplete="new-password" placeholder="Paste token" />
+            <label for="a-secret">Meta app secret</label>
+            <input id="a-secret" type="password" autocomplete="new-password" placeholder="Paste app secret" />
+            <button type="submit" id="cred-btn">Save credentials</button>
+            <div class="error-text" id="cred-error"></div>
+          </form>
+        </div>
+
+        <div class="form-card">
+          <h3>Webhook for shared numbers</h3>
+          <p style="color:#6b7573;font-size:14px;">In the Meta app that owns these numbers: WhatsApp → Configuration → Webhook → Edit.</p>
+          <p style="margin-bottom:2px;font-size:13px;font-weight:600;">Callback URL</p>
+          <code class="code-inline" id="a-url" style="word-break:break-all;"></code>
+          <button type="button" class="secondary-btn" data-copy="a-url" style="margin:6px 0 12px;">Copy</button>
+          <p style="margin-bottom:2px;font-size:13px;font-weight:600;">Verify token</p>
+          <code class="code-inline" id="a-verify" style="word-break:break-all;"></code>
+          <button type="button" class="secondary-btn" data-copy="a-verify" style="margin:6px 0 12px;">Copy</button>
+          <p style="font-size:14px;color:#6b7573;">Subscribe to the <strong>messages</strong> field.</p>
+        </div>
+
+        <div class="form-card">
+          <h3>Shared numbers</h3>
+          <div id="num-list" style="margin-bottom:12px;"></div>
+          <form id="num-form" autocomplete="off">
+            <label for="n-id">Phone Number ID</label>
+            <input id="n-id" type="text" inputmode="numeric" required placeholder="e.g. 123456789012345" />
+            <label for="n-label">Label (optional)</label>
+            <input id="n-label" type="text" maxlength="80" placeholder="e.g. Main line" />
+            <button type="submit" id="num-btn">Add number</button>
+            <div class="error-text" id="num-error"></div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="../js/admin-whatsapp.js?v=1"></script>
+</body>
+</html>

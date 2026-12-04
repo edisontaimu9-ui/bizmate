@@ -28,7 +28,7 @@ export async function verifyIdToken(env, idToken) {
   }
 
   if (!payload.sub) throw new AuthError("Token missing subject");
-  return { uid: payload.sub, email: payload.email };
+  return { uid: payload.sub, email: payload.email, emailVerified: payload.email_verified === true };
 }
 
 export class AuthError extends Error {}

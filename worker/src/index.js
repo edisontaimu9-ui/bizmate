@@ -47,6 +47,7 @@ import {
 import { simulateMessage } from "./routes/simulate.js";
 import { getWhatsAppAccount, updateWhatsAppAccount, disconnectWhatsAppAccount } from "./routes/whatsappAccount.js";
 import { verifyWebhook, receiveWebhook } from "./routes/whatsappWebhook.js";
+import { getAdminWhatsapp, updateAdminWhatsapp, addSharedNumber, removeSharedNumber } from "./routes/adminWhatsapp.js";
 
 // path patterns support a single ":id" segment — enough for this API's shape.
 const routes = [
@@ -165,6 +166,12 @@ const routes = [
   ["GET", "/api/whatsapp", getWhatsAppAccount],
   ["PATCH", "/api/whatsapp", updateWhatsAppAccount],
   ["DELETE", "/api/whatsapp", disconnectWhatsAppAccount],
+
+  // Platform admin: shared WhatsApp numbers and token, kept in the database.
+  ["GET", "/api/admin/whatsapp", getAdminWhatsapp],
+  ["PATCH", "/api/admin/whatsapp", updateAdminWhatsapp],
+  ["POST", "/api/admin/whatsapp/numbers", addSharedNumber],
+  ["DELETE", "/api/admin/whatsapp/numbers/:id", removeSharedNumber],
 
   // Public — no bearer token. Meta calls these directly; auth is via the
   // verify token (GET) and X-Hub-Signature-256 (POST) instead.

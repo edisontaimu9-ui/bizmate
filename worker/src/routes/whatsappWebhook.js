@@ -3,7 +3,7 @@ import { summarize } from "../lib/flowEngine.js";
 import { processInboundMessage } from "../lib/inboundMessage.js";
 import { sendWhatsAppMessage, sendWhatsAppMedia } from "../lib/whatsapp.js";
 import { verifyWhatsAppSignature } from "../lib/whatsappSignature.js";
-import { decryptSecret, secretContext } from "../lib/credentials.js";
+import { decryptSecret, secretContext, getSharedConfig } from "../lib/credentials.js";
 import { isOwnerNumber, handleOwnerMessage, forwardToOwner, markOwnerActive } from "../lib/ownerRelay.js";
 import { handleInboundMedia } from "../lib/inboundMedia.js";
 import { recordTemplateStatus, markTemplateReply } from "../lib/templateStatus.js";
@@ -46,8 +46,10 @@ export async function verifyWebhook(request, env, params = {}) {
     return new Response("Forbidden", { status: 403 });
   }
 
-  // Reject if the verify token isn't configured (empty/undefined must never match).
-  if (mode === "subscribe" && env.WHATSAPP_WEBHOOK_VERIFY_TOKEN && token === env.WHATSAPP_WEBHOOK_VERIFY_TOKEN) {
+  // Shared endpoint: the verify token comes from the database (env fallback).
+  // Reject if it isn't configured (empty/undefined must never match).
+  const shared = await getSharedConfig(env);
+  if (mode === "subscribe" && shared.verifyToken && safeEqual(token || "", shared.verifyToken)) {
     return new Response(challenge, { status: 200 });
   }
   return new Response("Forbidden", { status: 403 });
@@ -65,7 +67,8 @@ export async function receiveWebhook(request, env, params = {}) {
   // Per-business URL: verify with THAT business's app secret, and only ever
   // process messages for that business's own number.
   let scopedAccount = null;
-  let appSecret = env.WHATSAPP_APP_SECRET;
+  let appSecret = null;
+  if (!params.key) appSecret = (await getSharedConfig(env)).appSecret;
   if (params.key) {
     scopedAccount = await accountForKey(env, params.key);
     if (!scopedAccount || !scopedAccount.app_secret_enc) {

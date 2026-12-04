@@ -570,3 +570,30 @@ alter table conversations
   add column if not exists assigned_by text;
 create index if not exists conversations_assigned_idx on conversations (business_id, assigned_to);
 alter table messages add column if not exists sent_by text;
+
+-- Shared WhatsApp setup (your own numbers), managed on /pages/admin-whatsapp.html
+-- instead of Worker secrets. Run this block once in the Neon SQL editor.
+create table if not exists platform_whatsapp (
+  id int primary key default 1 check (id = 1),
+  access_token_enc text,
+  app_secret_enc text,
+  verify_token text,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists shared_numbers (
+  phone_number_id text primary key,
+  label text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists platform_admins (
+  email text primary key
+);
+
+alter table platform_whatsapp enable row level security;
+alter table shared_numbers enable row level security;
+alter table platform_admins enable row level security;
+
+-- Make yourself the admin (use the email you sign in with, already verified):
+-- insert into platform_admins (email) values ('your-email@example.com') on conflict do nothing;

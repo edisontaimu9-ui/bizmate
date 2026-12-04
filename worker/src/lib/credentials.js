@@ -1,4 +1,4 @@
-import { selectOne } from "./db.js";
+import { selectOne, selectMany } from "./db.js";
 
 // Per-business WhatsApp credentials.
 //
@@ -6,9 +6,14 @@ import { selectOne } from "./db.js";
 // secret, stored encrypted (AES-GCM) in whatsapp_accounts. The encryption key
 // is the CREDENTIALS_ENCRYPTION_KEY secret (32 random bytes, base64).
 //
-// The Worker-wide WHATSAPP_ACCESS_TOKEN / WHATSAPP_PHONE_NUMBER_ID /
-// ALLOWED_PHONE_NUMBER_IDS still work for numbers you own yourself ("shared"
-// mode); every other number must have its own stored token.
+// "Shared" mode is for numbers you own yourself. Its token, app secret, verify
+// token and the list of shared numbers live in the database (platform_whatsapp
+// and shared_numbers, managed on the admin page), encrypted the same way, so
+// adding a number needs no Worker redeploy. The old env values
+// (WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, ALLOWED_PHONE_NUMBER_IDS,
+// WHATSAPP_APP_SECRET, WHATSAPP_WEBHOOK_VERIFY_TOKEN) are only a fallback and
+// can be deleted once the database holds the same values. Every other number
+// must have its own stored token.
 
 const ID_RE = /^\d{5,32}$/;
 const PREFIX = "v1";
@@ -69,17 +74,60 @@ export async function decryptSecret(env, stored, context) {
 export const tokenContext = (businessId) => `${businessId}:access_token`;
 export const secretContext = (businessId) => `${businessId}:app_secret`;
 
-// Phone numbers that use the Worker-wide token (your own numbers).
-export function isAllowedPhoneNumberId(env, phoneNumberId) {
+export const PLATFORM_TOKEN_CONTEXT = "platform:access_token";
+export const PLATFORM_SECRET_CONTEXT = "platform:app_secret";
+
+// Shared-mode settings, read from the database (env as a fallback) and cached
+// for 30 seconds per Worker instance so sends do not hit the database twice.
+let sharedCache = { at: 0, cfg: null };
+
+export function clearSharedConfigCache() {
+  sharedCache = { at: 0, cfg: null };
+}
+
+export async function getSharedConfig(env) {
+  if (sharedCache.cfg && Date.now() - sharedCache.at < 30000) return sharedCache.cfg;
+
+  let row = null;
+  let rows = [];
+  try {
+    row = await selectOne(env, "platform_whatsapp", { id: 1 });
+    rows = await selectMany(env, "shared_numbers");
+  } catch (err) {
+    // Tables not created yet: fall back to env only.
+    console.error("Shared WhatsApp settings unavailable:", err instanceof Error ? err.message : String(err));
+  }
+
+  const numbers = new Set(rows.map((r) => String(r.phone_number_id).trim()));
+  for (const n of String(env.ALLOWED_PHONE_NUMBER_IDS || "").split(",")) {
+    if (n.trim()) numbers.add(n.trim());
+  }
+  if (env.WHATSAPP_PHONE_NUMBER_ID) numbers.add(String(env.WHATSAPP_PHONE_NUMBER_ID).trim());
+
+  let accessToken = env.WHATSAPP_ACCESS_TOKEN || null;
+  let appSecret = env.WHATSAPP_APP_SECRET || null;
+  try {
+    if (row && row.access_token_enc) accessToken = await decryptSecret(env, row.access_token_enc, PLATFORM_TOKEN_CONTEXT);
+    if (row && row.app_secret_enc) appSecret = await decryptSecret(env, row.app_secret_enc, PLATFORM_SECRET_CONTEXT);
+  } catch (err) {
+    console.error("Could not decrypt shared WhatsApp credentials:", err instanceof Error ? err.message : String(err));
+  }
+
+  const cfg = {
+    numbers,
+    accessToken,
+    appSecret,
+    verifyToken: (row && row.verify_token) || env.WHATSAPP_WEBHOOK_VERIFY_TOKEN || null,
+  };
+  sharedCache = { at: Date.now(), cfg };
+  return cfg;
+}
+
+// Phone numbers that use the shared token (your own numbers).
+export async function isAllowedPhoneNumberId(env, phoneNumberId) {
   if (typeof phoneNumberId !== "string") return false;
-  const allowed = new Set(
-    String(env.ALLOWED_PHONE_NUMBER_IDS || "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-  );
-  if (env.WHATSAPP_PHONE_NUMBER_ID) allowed.add(String(env.WHATSAPP_PHONE_NUMBER_ID).trim());
-  return allowed.has(phoneNumberId.trim());
+  const cfg = await getSharedConfig(env);
+  return cfg.numbers.has(phoneNumberId.trim());
 }
 
 // The access token to use when sending FROM this phone number. Throws if the
@@ -88,9 +136,10 @@ export async function getAccessToken(env, phoneNumberId) {
   const id = typeof phoneNumberId === "string" ? phoneNumberId.trim() : "";
   if (!ID_RE.test(id)) throw new Error("WhatsApp phone number id is required");
 
-  if (isAllowedPhoneNumberId(env, id)) {
-    if (!env.WHATSAPP_ACCESS_TOKEN) throw new Error("WHATSAPP_ACCESS_TOKEN is not set");
-    return env.WHATSAPP_ACCESS_TOKEN;
+  const shared = await getSharedConfig(env);
+  if (shared.numbers.has(id)) {
+    if (!shared.accessToken) throw new Error("Shared WhatsApp access token is not set");
+    return shared.accessToken;
   }
 
   const account = await selectOne(env, "whatsapp_accounts", { phone_number_id: id });
