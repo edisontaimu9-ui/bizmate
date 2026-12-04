@@ -14,20 +14,16 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
 
-let mode = "signin"; // "signin" | "signup"
+// Each auth page sets its own mode: login.html = "signin", register.html = "signup".
+const mode = document.body.dataset.mode === "signup" ? "signup" : "signin";
 
 const form = document.getElementById("auth-form");
 const emailEl = document.getElementById("email");
 const passwordEl = document.getElementById("password");
 const displayNameEl = document.getElementById("displayName");
-const nameField = document.getElementById("name-field");
 const submitBtn = document.getElementById("submit-btn");
 const errorText = document.getElementById("error-text");
-const switchLink = document.getElementById("switch-link");
-const switchCopy = document.getElementById("switch-copy");
 const googleBtn = document.getElementById("google-btn");
-const cardTitle = document.getElementById("card-title");
-const cardSub = document.getElementById("card-sub");
 const loaderEl = document.getElementById("loader");
 const loaderText = document.getElementById("loader-text");
 
@@ -50,23 +46,10 @@ function resetButtons() {
   setLoading(googleBtn, false);
 }
 
-// The page starts with the loader up (see index.html). If Firebase never
+// The page starts with the loader up (see login.html and register.html). If Firebase never
 // answers, do not leave it up forever.
 let firstAuthEvent = true;
 const bootTimer = setTimeout(hideLoader, 8000);
-
-switchLink.addEventListener("click", (e) => {
-  e.preventDefault();
-  mode = mode === "signin" ? "signup" : "signin";
-  const isSignup = mode === "signup";
-  submitBtn.textContent = isSignup ? "Create account" : "Sign in";
-  switchCopy.textContent = isSignup ? "Already have an account?" : "Don't have an account?";
-  switchLink.textContent = isSignup ? "Sign in" : "Sign up";
-  cardTitle.textContent = isSignup ? "Create your account" : "Welcome back";
-  cardSub.textContent = isSignup ? "Set up your business assistant." : "Sign in to manage your assistant.";
-  nameField.style.display = isSignup ? "block" : "none";
-  hideError();
-});
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -135,7 +118,7 @@ onAuthStateChanged(auth, async (user) => {
   try {
     await apiFetch("/api/auth/profile", {
       method: "POST",
-      body: { displayName: displayNameEl.value || user.displayName || "" },
+      body: { displayName: (displayNameEl && displayNameEl.value) || user.displayName || "" },
     });
   } catch (err) {
     clearTimeout(watchdog);

@@ -391,12 +391,12 @@
       try {
         await signOut(auth);
       } finally {
-        window.location.href = "../index.html";
+        window.location.href = "../login.html";
       }
     });
 
     onAuthStateChanged(auth, async (user) => {
-      if (!user) return (window.location.href = "../index.html");
+      if (!user) return (window.location.href = "../login.html");
       currentUser = user;
       renderAccount();
       try {

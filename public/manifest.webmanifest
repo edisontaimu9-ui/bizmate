@@ -3,7 +3,7 @@
   "short_name": "BizMate",
   "description": "Your business. Your knowledge. Your assistant.",
   "id": "/",
-  "start_url": "/index.html?source=pwa",
+  "start_url": "/login.html?source=pwa",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

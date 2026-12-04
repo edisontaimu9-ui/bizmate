@@ -7,7 +7,7 @@ import { uploadFile } from "./upload.js";
 
 initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
-  if (!user) window.location.href = "../index.html";
+  if (!user) window.location.href = "../login.html";
   else loadItems();
 });
 

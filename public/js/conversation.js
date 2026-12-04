@@ -7,7 +7,7 @@ import { fillSavedReply } from "./saved-reply-fill.js";
 
 initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
-  if (!user) window.location.href = "../index.html";
+  if (!user) window.location.href = "../login.html";
   else loadConversation();
 });
 

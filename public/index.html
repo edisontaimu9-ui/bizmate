@@ -3,96 +3,420 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BizMate — Your business assistant</title>
+  <title>BizMate | WhatsApp assistant and customer management for small businesses</title>
+  <meta name="description" content="BizMate answers your customers on WhatsApp from your own products and FAQs, and brings contacts, follow-ups, catalogue and reports into one dashboard. Create an account or sign in." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="BizMate" />
+  <meta property="og:title" content="BizMate: your business, your knowledge, your assistant" />
+  <meta property="og:description" content="A WhatsApp business assistant and customer management platform for small businesses." />
+  <meta property="og:image" content="https://trybizmate.online/icons/icon-512.png" />
+  <meta name="twitter:card" content="summary" />
   <link rel="stylesheet" href="css/style.css" />
-  <link rel="stylesheet" href="css/landing.css" />
-  <noscript><style>.loader { display: none !important; }</style></noscript>
-  <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#0f7a6e">
-  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/theme.css" />
+  <link rel="stylesheet" href="css/home.css?v=1" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#0f7a6e" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <script src="/js/pwa.js" defer></script>
-  <link rel="stylesheet" href="/css/theme.css">
   <script src="/js/theme.js"></script>
-  <script src="/js/button-feedback.js?v=1"></script>
+  <script src="js/home.js?v=1" defer></script>
 </head>
-<body class="landing">
-  <div class="loader visible" id="loader" role="status" aria-live="polite">
-    <div class="spinner"></div>
-    <div id="loader-text">Checking your session…</div>
-  </div>
-  <script>
-    // Safety net: never leave the loader up if the app script fails to load.
-    setTimeout(function () {
-      var l = document.getElementById("loader");
-      if (l) l.classList.remove("visible");
-    }, 10000);
-  </script>
+<body class="home">
+  <a class="hm-skip" href="#main">Skip to content</a>
 
-  <main class="landing-shell">
-    <section class="hero">
-      <div class="hero-logo">
-        <svg width="48" height="48" viewBox="0 0 44 44" aria-hidden="true">
-          <rect width="44" height="44" rx="12" fill="#fff" fill-opacity="0.16" />
-          <rect x="9" y="10" width="26" height="18" rx="6" fill="#fff" />
-          <path d="M15 28l-3 6 9-6z" fill="#fff" />
-        </svg>
+  <!-- Icon sprite: every icon on the page is referenced with <use href="#i-name"> -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+      <symbol id="i-trend" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></symbol>
+      <symbol id="i-usercheck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+      <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></symbol>
+      <symbol id="i-team" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></symbol>
+      <symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-bag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></symbol>
+      <symbol id="i-briefcase" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+      <symbol id="i-repeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- Header -->
+  <header class="hm-header">
+    <div class="hm-wrap hm-header-in">
+      <a class="brand" href="index.html" aria-label="BizMate home">BizMate</a>
+
+      <nav class="hm-nav" aria-label="Main">
+        <a href="#about">About</a>
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#why">Why BizMate</a>
+      </nav>
+
+      <div class="hm-actions">
+        <a class="hm-btn hm-btn-ghost hm-btn-sm" href="login.html">Sign in</a>
+        <a class="hm-btn hm-btn-primary hm-btn-sm hm-hide-xs" href="register.html">Get started</a>
+        <details class="hm-menu" id="hm-menu">
+          <summary aria-label="Open menu"><svg width="22" height="22" aria-hidden="true"><use href="#i-menu"/></svg></summary>
+          <div class="hm-menu-panel">
+            <a href="#about">About</a>
+            <a href="#features">Features</a>
+            <a href="#how">How it works</a>
+            <a href="#why">Why BizMate</a>
+            <a href="#access">Sign in or register</a>
+            <a class="hm-btn hm-btn-primary" href="register.html">Get started</a>
+          </div>
+        </details>
       </div>
-      <h1>BizMate</h1>
-      <p class="hero-lead">Your business. Your knowledge. Your assistant.</p>
-      <ul class="hero-points">
-        <li><span class="tick"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-          <span>Answers your customers on WhatsApp, day and night, using your own products and FAQs.</span></li>
-        <li><span class="tick"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-          <span>Take over any chat when you want, and reply straight from your own WhatsApp.</span></li>
-        <li><span class="tick"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-          <span>Set up in minutes from your phone. No technical skills needed.</span></li>
-      </ul>
-    </section>
+    </div>
+  </header>
 
-    <div class="card">
-      <div class="card-title" id="card-title">Welcome back</div>
-      <div class="tagline" id="card-sub">Sign in to manage your assistant.</div>
-
-      <form id="auth-form">
-        <div id="name-field" style="display:none">
-          <label for="displayName">Your name</label>
-          <input id="displayName" type="text" autocomplete="name" />
+  <main id="main">
+    <!-- Hero -->
+    <section class="hm-hero" aria-labelledby="hero-title">
+      <div class="hm-wrap hm-hero-in">
+        <div class="hm-hero-copy">
+          <span class="hm-pill">WhatsApp assistant for small businesses</span>
+          <h1 id="hero-title">Answer customers on WhatsApp, and keep every relationship in one place.</h1>
+          <p class="hm-lead">BizMate replies to your customers using your own products and FAQs, hands the chat to you when it should, and brings your contacts, follow-ups and reports into one simple dashboard.</p>
+          <div class="hm-hero-cta">
+            <a class="hm-btn hm-btn-light" href="register.html">Get started <svg width="18" height="18" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            <a class="hm-btn hm-btn-outline" href="login.html">Sign in</a>
+          </div>
+          <ul class="hm-points">
+            <li><span class="hm-tick"><svg width="12" height="12" aria-hidden="true"><use href="#i-check"/></svg></span><span>Answers only from the information you add, and says so when it is not sure.</span></li>
+            <li><span class="hm-tick"><svg width="12" height="12" aria-hidden="true"><use href="#i-check"/></svg></span><span>Take over any chat whenever you want and reply yourself.</span></li>
+            <li><span class="hm-tick"><svg width="12" height="12" aria-hidden="true"><use href="#i-check"/></svg></span><span>Set up from your phone. No technical skills needed.</span></li>
+          </ul>
+          <p class="hm-tagline">Your business. Your knowledge. Your assistant.</p>
         </div>
 
-        <label for="email">Email</label>
-        <input id="email" type="email" required autocomplete="email" />
-
-        <label for="password">Password</label>
-        <input id="password" type="password" required autocomplete="current-password" minlength="6" />
-
-        <button type="submit" id="submit-btn">Sign in</button>
-        <div class="error-text" id="error-text"></div>
-      </form>
-
-      <div class="divider"><span>or</span></div>
-
-      <button type="button" id="google-btn" class="google-btn">
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-          <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.91c1.7-1.57 2.69-3.88 2.69-6.62z"/>
-          <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.91-2.26c-.81.54-1.84.86-3.05.86-2.34 0-4.33-1.58-5.04-3.71H.96v2.33A9 9 0 0 0 9 18z"/>
-          <path fill="#FBBC05" d="M3.96 10.71A5.4 5.4 0 0 1 3.68 9c0-.59.1-1.17.28-1.71V4.96H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.04l3-2.33z"/>
-          <path fill="#EA4335" d="M9 3.58c1.32 0 2.51.45 3.44 1.35l2.58-2.58C13.47.89 11.43 0 9 0A9 9 0 0 0 .96 4.96l3 2.33C4.67 5.16 6.66 3.58 9 3.58z"/>
-        </svg>
-        Continue with Google
-      </button>
-
-      <div class="switch-link">
-        <span id="switch-copy">Don't have an account?</span>
-        <a href="#" id="switch-link">Sign up</a>
+        <figure class="hm-phone-wrap">
+          <div class="hm-phone" role="img" aria-label="Example WhatsApp conversation: a customer asks about opening hours and the BizMate assistant answers, then a customer asks about a bulk order and the chat is handed to a person.">
+            <div class="hm-phone-screen">
+              <div class="hm-phone-bar">
+                <span class="hm-avatar">B</span>
+                <span class="hm-phone-name">Your business<small>WhatsApp</small></span>
+              </div>
+              <div class="hm-chat">
+                <div class="hm-bubble hm-in">What time do you open on Saturdays?</div>
+                <div class="hm-bubble hm-out"><b>BizMate assistant</b>We are open from 8:00 to 17:00 on Saturdays. Anything else I can help with?</div>
+                <div class="hm-bubble hm-in">Can I talk to someone about a bulk order?</div>
+                <div class="hm-bubble hm-out"><b>BizMate assistant</b>Of course. I have passed this to our team and someone will reply here soon.</div>
+                <div class="hm-chip">Handed over to a person</div>
+              </div>
+            </div>
+          </div>
+          <figcaption>Example conversation. Your assistant answers from your own information.</figcaption>
+        </figure>
       </div>
-    </div>
+    </section>
 
-    <div class="landing-footer">
-      <a href="pages/privacy.html">Privacy</a>
-      <a href="pages/data-deletion.html">Data deletion</a>
-    </div>
+    <!-- About -->
+    <section class="hm-section" id="about" aria-labelledby="about-title">
+      <div class="hm-wrap hm-about">
+        <div>
+          <span class="hm-eyebrow">About BizMate</span>
+          <h2 class="hm-title" id="about-title">A WhatsApp assistant with a customer dashboard behind it</h2>
+          <p class="hm-text">BizMate is a WhatsApp business assistant and customer management platform for small businesses. You add your business details, products, services and FAQs. When customers message you on WhatsApp, the assistant answers from that information only. If it cannot answer with confidence, it hands the conversation to a person on your team.</p>
+          <p class="hm-text">Around those conversations, BizMate gives you the tools to look after customers properly: a contact list, lead tracking, appointments, follow-up messages and reports.</p>
+        </div>
+        <div>
+          <h3 class="hm-minor">Who it is designed for</h3>
+          <div class="hm-grid hm-cols-2">
+            <div class="hm-card">
+              <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-bag"/></svg></span>
+              <h3>Shops and sellers</h3>
+              <p>Share products, prices and availability without retyping the same answers.</p>
+            </div>
+            <div class="hm-card">
+              <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-briefcase"/></svg></span>
+              <h3>Service providers</h3>
+              <p>Handle enquiries and bookings from clients who prefer to message.</p>
+            </div>
+            <div class="hm-card">
+              <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-users"/></svg></span>
+              <h3>Growing teams</h3>
+              <p>Owners, managers and agents share one inbox with clear roles.</p>
+            </div>
+            <div class="hm-card">
+              <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-phone"/></svg></span>
+              <h3>Owners on the go</h3>
+              <p>Set up and run your business assistant from your phone.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Problems -->
+    <section class="hm-section alt" id="problems" aria-labelledby="problems-title">
+      <div class="hm-wrap">
+        <div class="hm-head hm-center">
+          <span class="hm-eyebrow">The problem</span>
+          <h2 class="hm-title" id="problems-title">Running a business on WhatsApp gets messy fast</h2>
+          <p class="hm-sub">Most small businesses already talk to customers on WhatsApp. The hard part is keeping up.</p>
+        </div>
+        <div class="hm-grid hm-cols-4">
+          <div class="hm-card hm-problem">
+            <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-clock"/></svg></span>
+            <h3>Customers wait for answers</h3>
+            <p>Messages arrive at night, at weekends and during busy hours. Slow replies can cost you sales.</p>
+          </div>
+          <div class="hm-card hm-problem">
+            <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-repeat"/></svg></span>
+            <h3>The same questions, every day</h3>
+            <p>Prices, opening hours and delivery details get typed out again and again.</p>
+          </div>
+          <div class="hm-card hm-problem">
+            <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-folder"/></svg></span>
+            <h3>Customer details are scattered</h3>
+            <p>Numbers sit in phone contacts, notes and spreadsheets, so follow-ups get missed.</p>
+          </div>
+          <div class="hm-card hm-problem">
+            <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-chart"/></svg></span>
+            <h3>Little visibility</h3>
+            <p>It is hard to see which messages, offers and follow-ups people actually respond to.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mission and vision -->
+    <section class="hm-section" id="mission" aria-labelledby="mission-title">
+      <div class="hm-wrap">
+        <div class="hm-head hm-center">
+          <span class="hm-eyebrow">Mission and vision</span>
+          <h2 class="hm-title" id="mission-title">Why BizMate exists</h2>
+        </div>
+        <div class="hm-grid hm-cols-2">
+          <div class="hm-mv">
+            <span class="hm-mv-icon"><svg width="26" height="26" aria-hidden="true"><use href="#i-target"/></svg></span>
+            <h3>Our mission</h3>
+            <p>To help small businesses give every customer a fast, accurate and personal reply on WhatsApp, using tools simple enough to run from a phone.</p>
+          </div>
+          <div class="hm-mv">
+            <span class="hm-mv-icon"><svg width="26" height="26" aria-hidden="true"><use href="#i-eye"/></svg></span>
+            <h3>Our vision</h3>
+            <p>A future where small businesses everywhere build lasting customer relationships with the confidence of much larger companies, using tools that fit how they already work.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="hm-section alt" id="features" aria-labelledby="features-title">
+      <div class="hm-wrap">
+        <div class="hm-head hm-center">
+          <span class="hm-eyebrow">Key features</span>
+          <h2 class="hm-title" id="features-title">Everything you need to run customer conversations</h2>
+          <p class="hm-sub">One dashboard for the conversations, contacts, catalogue and campaigns that usually live in separate places.</p>
+        </div>
+        <div class="hm-grid hm-cols-4">
+          <article class="hm-card hm-lift">
+            <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-chat"/></svg></span>
+            <h3>WhatsApp business communication</h3>
+            <p>An AI-assisted assistant answers from your products and FAQs and hands over to a person when it is unsure. Saved replies and keyword auto-replies keep chats moving.</p>
+          </article>
+          <article class="hm-card hm-lift">
+            <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-trend"/></svg></span>
+            <h3>CRM and lead tracking</h3>
+            <p>Keep conversation history and notes with each customer, score leads with simple flows, book appointments and set follow-up reminders.</p>
+          </article>
+          <article class="hm-card hm-lift">
+            <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-usercheck"/></svg></span>
+            <h3>Customer management</h3>
+            <p>Build a contact list with tags and custom fields, import from CSV or Excel, track who has opted in, and save segments for the groups you message often.</p>
+          </article>
+          <article class="hm-card hm-lift">
+            <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-zap"/></svg></span>
+            <h3>Marketing automation</h3>
+            <p>Create WhatsApp message templates, schedule sends and set up follow-up sequences so the right people hear from you at the right time.</p>
+          </article>
+          <article class="hm-card hm-lift">
+            <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-box"/></svg></span>
+            <h3>Inventory and catalogue</h3>
+            <p>Keep products and services organised with prices, categories, photos and availability, and sync them to your WhatsApp catalogue.</p>
+          </article>
+          <article class="hm-card hm-lift">
+            <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-link"/></svg></span>
+            <h3>Integrations</h3>
+            <p>Connect your own WhatsApp Business account through Meta's official WhatsApp Cloud API, sign in with Google, and move data in and out with CSV and Excel files.</p>
+          </article>
+          <article class="hm-card hm-lift">
+            <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-chart"/></svg></span>
+            <h3>Business reporting</h3>
+            <p>See how your messages perform with analytics and engagement reports by contact, segment and tag, and export the results to CSV.</p>
+          </article>
+          <article class="hm-card hm-lift">
+            <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-team"/></svg></span>
+            <h3>Team and roles</h3>
+            <p>Invite managers and agents, assign conversations, and let each person see only what their role needs.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section class="hm-section" id="how" aria-labelledby="how-title">
+      <div class="hm-wrap">
+        <div class="hm-head hm-center">
+          <span class="hm-eyebrow">How it works</span>
+          <h2 class="hm-title" id="how-title">Get started in four steps</h2>
+        </div>
+        <ol class="hm-grid hm-cols-4 hm-steps">
+          <li class="hm-card">
+            <span class="hm-step-num">1</span>
+            <h3>Create your account</h3>
+            <p>Register with your email and a password, or continue with Google.</p>
+          </li>
+          <li class="hm-card">
+            <span class="hm-step-num">2</span>
+            <h3>Set up your business</h3>
+            <p>Add your business details, your products or services, and the FAQs you want the assistant to use.</p>
+          </li>
+          <li class="hm-card">
+            <span class="hm-step-num">3</span>
+            <h3>Connect WhatsApp</h3>
+            <p>Link your WhatsApp Business number through Meta. A guide in the dashboard walks you through it, and Test Chat lets you try your assistant first.</p>
+          </li>
+          <li class="hm-card">
+            <span class="hm-step-num">4</span>
+            <h3>Manage and grow</h3>
+            <p>Handle conversations, take over when needed, follow up with contacts and review your reports.</p>
+          </li>
+        </ol>
+        <div class="hm-center hm-cta-row">
+          <a class="hm-btn hm-btn-primary" href="register.html">Create your account <svg width="18" height="18" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Why BizMate -->
+    <section class="hm-section alt" id="why" aria-labelledby="why-title">
+      <div class="hm-wrap">
+        <div class="hm-head hm-center">
+          <span class="hm-eyebrow">Why BizMate</span>
+          <h2 class="hm-title" id="why-title">One place instead of a pile of disconnected tools</h2>
+          <p class="hm-sub">Managing customers across separate apps, notes and spreadsheets costs time and lets things slip.</p>
+        </div>
+        <div class="hm-grid hm-cols-2 hm-compare">
+          <div class="hm-card hm-without">
+            <h3>Without BizMate</h3>
+            <ul class="hm-list">
+              <li><span class="hm-mark hm-mark-no"><svg width="12" height="12" aria-hidden="true"><use href="#i-x"/></svg></span>Chats in one app, contacts in another, products in a spreadsheet</li>
+              <li><span class="hm-mark hm-mark-no"><svg width="12" height="12" aria-hidden="true"><use href="#i-x"/></svg></span>Answers typed from memory, so replies vary and take time</li>
+              <li><span class="hm-mark hm-mark-no"><svg width="12" height="12" aria-hidden="true"><use href="#i-x"/></svg></span>Follow-ups depend on someone remembering</li>
+              <li><span class="hm-mark hm-mark-no"><svg width="12" height="12" aria-hidden="true"><use href="#i-x"/></svg></span>Reports built by hand, if at all</li>
+            </ul>
+          </div>
+          <div class="hm-card hm-with">
+            <h3>With BizMate</h3>
+            <ul class="hm-list">
+              <li><span class="hm-mark hm-mark-yes"><svg width="12" height="12" aria-hidden="true"><use href="#i-check"/></svg></span>Conversations, contacts, catalogue and campaigns in one dashboard</li>
+              <li><span class="hm-mark hm-mark-yes"><svg width="12" height="12" aria-hidden="true"><use href="#i-check"/></svg></span>An assistant that answers from information you approved and hands over when unsure</li>
+              <li><span class="hm-mark hm-mark-yes"><svg width="12" height="12" aria-hidden="true"><use href="#i-check"/></svg></span>Reminders, sequences and scheduled sends to help you follow up consistently</li>
+              <li><span class="hm-mark hm-mark-yes"><svg width="12" height="12" aria-hidden="true"><use href="#i-check"/></svg></span>Built-in analytics and reports you can export</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3 class="hm-minor hm-center hm-values-title">What it means for business owners</h3>
+        <div class="hm-grid hm-cols-4">
+          <div class="hm-card">
+            <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-clock"/></svg></span>
+            <h3>Save time</h3>
+            <p>Spend less time answering the same questions and more time on the work only you can do.</p>
+          </div>
+          <div class="hm-card">
+            <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-chat"/></svg></span>
+            <h3>Reply faster</h3>
+            <p>The assistant can answer common questions at any hour, so customers are not left waiting.</p>
+          </div>
+          <div class="hm-card">
+            <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-team"/></svg></span>
+            <h3>Stay in control</h3>
+            <p>You decide what the assistant knows, and you can take over any conversation at any time.</p>
+          </div>
+          <div class="hm-card">
+            <span class="hm-icon"><svg width="22" height="22" aria-hidden="true"><use href="#i-trend"/></svg></span>
+            <h3>Know your customers</h3>
+            <p>Keep their history, tags and activity together, and see what gets a response.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Login and registration -->
+    <section class="hm-section" id="access" aria-labelledby="access-title">
+      <div class="hm-wrap hm-narrow">
+        <div class="hm-head hm-center">
+          <span class="hm-eyebrow">Sign in or register</span>
+          <h2 class="hm-title" id="access-title">Ready when you are</h2>
+          <p class="hm-sub">Signing in and registering are separate pages, so you always know where you are. You can read everything above without an account.</p>
+        </div>
+        <div class="hm-grid hm-cols-2">
+          <div class="hm-card hm-access">
+            <h3>New to BizMate?</h3>
+            <p>Create an account with your email and a password, or continue with Google. After registering, you set up your business and connect WhatsApp.</p>
+            <a class="hm-btn hm-btn-primary" href="register.html">Create account</a>
+          </div>
+          <div class="hm-card hm-access">
+            <h3>Already registered?</h3>
+            <p>Sign in with your email and password or with Google to go straight to your dashboard.</p>
+            <a class="hm-btn hm-btn-ghost" href="login.html">Sign in</a>
+          </div>
+        </div>
+        <ul class="hm-methods" aria-label="Available sign-in methods">
+          <li><svg width="16" height="16" aria-hidden="true"><use href="#i-mail"/></svg>Email and password</li>
+          <li><svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.91c1.7-1.57 2.69-3.88 2.69-6.62z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.91-2.26c-.81.54-1.84.86-3.05.86-2.34 0-4.33-1.58-5.04-3.71H.96v2.33A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.96 10.71A5.4 5.4 0 0 1 3.68 9c0-.59.1-1.17.28-1.71V4.96H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.04l3-2.33z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.51.45 3.44 1.35l2.58-2.58C13.47.89 11.43 0 9 0A9 9 0 0 0 .96 4.96l3 2.33C4.67 5.16 6.66 3.58 9 3.58z"/></svg>Google</li>
+        </ul>
+        <p class="hm-note">Joining a business as a team member? Create your own login, then join with the invite code from the business owner.</p>
+      </div>
+    </section>
   </main>
 
-  <script type="module" src="js/auth.js"></script>
+  <!-- Footer -->
+  <footer class="hm-footer">
+    <div class="hm-wrap">
+      <div class="hm-footer-grid">
+        <div>
+          <a class="brand" href="index.html" aria-label="BizMate home">BizMate</a>
+          <p class="hm-footer-tag">Your business. Your knowledge. Your assistant.</p>
+          <p class="hm-footer-small">BizMate is operated by Edison Taimu, Zomba, Malawi.</p>
+        </div>
+        <nav aria-label="Explore">
+          <h4>Explore</h4>
+          <a href="#about">About</a>
+          <a href="#features">Features</a>
+          <a href="#how">How it works</a>
+          <a href="#why">Why BizMate</a>
+        </nav>
+        <nav aria-label="Account">
+          <h4>Account</h4>
+          <a href="login.html">Sign in</a>
+          <a href="register.html">Create account</a>
+        </nav>
+        <nav aria-label="Contact and legal">
+          <h4>Contact and legal</h4>
+          <a href="mailto:contact@edisontaimu.online">contact@edisontaimu.online</a>
+          <a href="pages/privacy.html">Privacy policy</a>
+          <a href="pages/data-deletion.html">Data deletion</a>
+        </nav>
+      </div>
+      <div class="hm-footer-bottom">&copy; <span id="hm-year">2026</span> BizMate. All rights reserved.</div>
+    </div>
+  </footer>
 </body>
 </html>

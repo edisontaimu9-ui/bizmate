@@ -51,7 +51,7 @@ function fmtDelay(min) {
 
 if (getApps().length === 0) initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
-  if (!user) window.location.href = "../index.html";
+  if (!user) window.location.href = "../login.html";
   else loadAll();
 });
 

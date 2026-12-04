@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign in | BizMate</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="css/landing.css" />
+  <noscript><style>.loader { display: none !important; }</style></noscript>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/button-feedback.js?v=1"></script>
+</head>
+<body class="landing" data-mode="signin">
+  <div class="loader visible" id="loader" role="status" aria-live="polite">
+    <div class="spinner"></div>
+    <div id="loader-text">Checking your session…</div>
+  </div>
+  <script>
+    // Safety net: never leave the loader up if the app script fails to load.
+    setTimeout(function () {
+      var l = document.getElementById("loader");
+      if (l) l.classList.remove("visible");
+    }, 10000);
+  </script>
+
+  <main class="landing-shell">
+    <section class="hero">
+      <div class="hero-logo">
+        <svg width="48" height="48" viewBox="0 0 44 44" aria-hidden="true">
+          <rect width="44" height="44" rx="12" fill="#fff" fill-opacity="0.16" />
+          <rect x="9" y="10" width="26" height="18" rx="6" fill="#fff" />
+          <path d="M15 28l-3 6 9-6z" fill="#fff" />
+        </svg>
+      </div>
+      <h1>BizMate</h1>
+      <p class="hero-lead">Your business. Your knowledge. Your assistant.</p>
+      <ul class="hero-points">
+        <li><span class="tick"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span>Answers your customers on WhatsApp, day and night, using your own products and FAQs.</span></li>
+        <li><span class="tick"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span>Take over any chat when you want, and reply straight from your own WhatsApp.</span></li>
+        <li><span class="tick"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span>Set up in minutes from your phone. No technical skills needed.</span></li>
+      </ul>
+    </section>
+
+    <div class="card">
+      <a class="back-home" href="index.html">&larr; Back to home</a>
+      <h2 class="card-title">Welcome back</h2>
+      <div class="tagline">Sign in to manage your assistant.</div>
+
+      <form id="auth-form">
+        <label for="email">Email</label>
+        <input id="email" type="email" required autocomplete="email" />
+
+        <label for="password">Password</label>
+        <input id="password" type="password" required autocomplete="current-password" minlength="6" />
+
+        <button type="submit" id="submit-btn">Sign in</button>
+        <div class="error-text" id="error-text"></div>
+      </form>
+
+      <div class="divider"><span>or</span></div>
+
+      <button type="button" id="google-btn" class="google-btn">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+          <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.91c1.7-1.57 2.69-3.88 2.69-6.62z"/>
+          <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.91-2.26c-.81.54-1.84.86-3.05.86-2.34 0-4.33-1.58-5.04-3.71H.96v2.33A9 9 0 0 0 9 18z"/>
+          <path fill="#FBBC05" d="M3.96 10.71A5.4 5.4 0 0 1 3.68 9c0-.59.1-1.17.28-1.71V4.96H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.04l3-2.33z"/>
+          <path fill="#EA4335" d="M9 3.58c1.32 0 2.51.45 3.44 1.35l2.58-2.58C13.47.89 11.43 0 9 0A9 9 0 0 0 .96 4.96l3 2.33C4.67 5.16 6.66 3.58 9 3.58z"/>
+        </svg>
+        Continue with Google
+      </button>
+
+      <div class="switch-link">
+        <span>Don't have an account?</span>
+        <a href="register.html">Create one</a>
+      </div>
+    </div>
+
+    <div class="landing-footer">
+      <a href="index.html">Home</a>
+      <a href="pages/privacy.html">Privacy</a>
+      <a href="pages/data-deletion.html">Data deletion</a>
+    </div>
+  </main>
+
+  <script type="module" src="js/auth.js?v=2"></script>
+</body>
+</html>

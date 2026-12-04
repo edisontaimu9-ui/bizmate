@@ -114,7 +114,7 @@
 
     initializeApp(firebaseConfig);
     onAuthStateChanged(getAuth(), async (user) => {
-      if (!user) return (window.location.href = "../index.html");
+      if (!user) return (window.location.href = "../login.html");
       try {
         const business = await apiFetch("/api/business");
         $("business-name").textContent = business.name;

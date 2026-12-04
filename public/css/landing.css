@@ -1,4 +1,4 @@
-/* Landing page: background, hero, loader. Loaded after style.css on index.html only. */
+/* Auth pages (login.html, register.html): background, hero, loader. Loaded after style.css. */
 
 body.landing {
   min-height: 100vh;
@@ -48,7 +48,9 @@ body.landing::before {
 }
 
 .landing .card { box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28); border-color: transparent; }
-.card-title { font-size: 22px; font-weight: 700; color: var(--teal-dark); margin-bottom: 4px; }
+.card-title { font-size: 22px; font-weight: 700; color: var(--teal-dark); margin: 0 0 4px; }
+.back-home { display: inline-block; margin-bottom: 14px; font-size: 13px; font-weight: 600; color: var(--muted); text-decoration: none; }
+.back-home:hover { color: var(--teal-dark); }
 
 .landing-footer { text-align: center; font-size: 13px; color: rgba(255, 255, 255, 0.7); }
 .landing-footer a { color: rgba(255, 255, 255, 0.9); text-decoration: none; margin: 0 8px; }

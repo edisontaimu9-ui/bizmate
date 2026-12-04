@@ -16,7 +16,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 
 onAuthStateChanged(auth, (user) => {
-  if (!user) window.location.href = "../index.html";
+  if (!user) window.location.href = "../login.html";
 });
 
 const form = document.getElementById("setup-form");
