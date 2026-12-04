@@ -6,11 +6,17 @@ import { apiFetch } from "./api.js";
 initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
   if (!user) window.location.href = "../index.html";
-  else {
-    loadConversations();
-    loadFollowUps();
-  }
+  else start();
 });
+
+// The inbox opens on the view that fits the person: an agent on their own
+// chats (or on the unassigned ones when they have none), owner and manager on all.
+async function start() {
+  loadFollowUps();
+  await loadCounts(true);
+  loadConversations();
+  if (role !== "agent") loadPeople();
+}
 
 const listEl = document.getElementById("conv-list");
 const emptyState = document.getElementById("empty-state");
@@ -45,6 +51,11 @@ async function loadFollowUps() {
 }
 
 let allConversations = [];
+let role = "";
+let myUid = "";
+let view = "all";
+const tabsEl = document.getElementById("inbox-tabs");
+const personFilter = document.getElementById("person-filter");
 const searchInput = document.getElementById("conv-search");
 const statusFilter = document.getElementById("status-filter");
 const intentFilter = document.getElementById("intent-filter");
@@ -55,8 +66,10 @@ const EMPTY_TEXT = emptyState.textContent;
 let requestId = 0;
 let searchTimer = null;
 
-function filterQuery() {
+function filterQuery(withView = false) {
   const p = new URLSearchParams();
+  if (withView && view) p.set("view", view);
+  if (personFilter.value && role !== "agent") p.set("assignee", personFilter.value);
   const q = searchInput.value.trim();
   if (q) p.set("q", q);
   if (statusFilter.value) p.set("status", statusFilter.value);
@@ -86,30 +99,98 @@ searchInput.addEventListener("input", () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(applyFilter, 350);
 });
-for (const el of [statusFilter, intentFilter, tagFilter]) el.addEventListener("change", applyFilter);
+for (const el of [statusFilter, intentFilter, tagFilter, personFilter]) el.addEventListener("change", applyFilter);
 clearLink.addEventListener("click", (e) => {
   e.preventDefault();
   searchInput.value = "";
   statusFilter.value = "";
   intentFilter.value = "";
   tagFilter.value = "";
+  personFilter.value = "";
   applyFilter();
 });
+
+// Tab counts (open chats) and who is asking. The first call also picks the starting view.
+async function loadCounts(first = false) {
+  try {
+    const c = await apiFetch("/api/conversations/counts");
+    role = (c.you && c.you.role) || role;
+    myUid = (c.you && c.you.uid) || myUid;
+    document.getElementById("cnt-mine").textContent = ` ${c.mine}`;
+    document.getElementById("cnt-unassigned").textContent = ` ${c.unassigned}`;
+    document.getElementById("cnt-all").textContent = ` ${c.all}`;
+    // An agent works from Mine and Unassigned. "All" is for owner and manager.
+    document.getElementById("tab-all").style.display = role === "agent" ? "none" : "";
+    personFilter.style.display = role === "agent" ? "none" : "";
+    if (first) {
+      view = role === "agent" ? (c.mine === 0 && c.unassigned > 0 ? "unassigned" : "mine") : "all";
+      markTab();
+    }
+  } catch (err) {
+    console.error(err);
+    if (first) {
+      view = "all";
+      markTab();
+    }
+  }
+}
+
+// People for the Person filter (owner and manager). Agents never call this.
+async function loadPeople() {
+  try {
+    const t = await apiFetch("/api/team");
+    const keep = personFilter.value;
+    personFilter.innerHTML = '<option value="">Person</option>';
+    for (const m of t.members || []) {
+      const o = document.createElement("option");
+      o.value = m.uid;
+      o.textContent = personLabel(m);
+      personFilter.appendChild(o);
+    }
+    personFilter.value = keep;
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function personLabel(m) {
+  const n = (m.display_name || "").trim() || String(m.email || "").split("@")[0] || "Team member";
+  return n;
+}
+
+function markTab() {
+  for (const b of tabsEl.querySelectorAll("button")) b.classList.toggle("active", b.dataset.view === view);
+}
+tabsEl.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-view]");
+  if (!b || b.dataset.view === view) return;
+  view = b.dataset.view;
+  markTab();
+  applyFilter();
+});
+
+const VIEW_EMPTY = {
+  mine: "Nothing is assigned to you.",
+  unassigned: "No unassigned conversations.",
+};
 
 async function loadConversations() {
   const id = ++requestId;
   const qs = filterQuery();
+  const fullQs = filterQuery(true);
   try {
-    const list = await apiFetch("/api/conversations" + (qs ? "?" + qs : ""));
+    const list = await apiFetch("/api/conversations" + (fullQs ? "?" + fullQs : ""));
     if (id !== requestId) return; // a newer search is already running
     allConversations = list;
+    // With no search or filter on, the tag list is built from the current view.
     if (!qs) fillTags(list);
+    loadCounts();
     const n = list.length;
     countEl.textContent = qs
       ? `${n} found${n >= 500 ? " (showing the newest 500)" : ""}.`
       : `${n} conversation${n === 1 ? "" : "s"}${n >= 500 ? " (showing the newest 500)" : ""}.`;
     clearLink.style.display = qs ? "inline" : "none";
-    emptyState.textContent = qs ? "No conversations match." : EMPTY_TEXT;
+    emptyState.textContent = qs ? "No conversations match." : VIEW_EMPTY[view] || EMPTY_TEXT;
     renderList(list);
   } catch (err) {
     if (id !== requestId) return;
@@ -135,10 +216,18 @@ function renderList(conversations) {
       </div>
       <div class="conv-preview">${escapeHtml(c.last_message_preview || "")}</div>
       <span class="status-badge ${c.status}">${escapeHtml(c.status)}</span>
+      ${assignBadge(c)}
       ${c.intent ? `<span class="status-badge ${c.intent === "complaint" ? "human" : ""}">${escapeHtml(c.intent)}</span>` : ""}
     `;
     listEl.appendChild(a);
   }
+}
+
+// Who has the chat. "You" for your own, the name for anyone else, "Unassigned" for nobody.
+function assignBadge(c) {
+  if (!c.assigned_to) return '<span class="assign-badge free">Unassigned</span>';
+  if (c.assigned_to === myUid) return '<span class="assign-badge mine">You</span>';
+  return `<span class="assign-badge">${escapeHtml(c.assigned_name || "Team member")}</span>`;
 }
 
 simForm.addEventListener("submit", async (e) => {

@@ -61,3 +61,11 @@ html[data-theme="dark"] .quick a { color: var(--teal-dark); }
 html[data-theme="dark"] .msg.assistant .msg-bubble:not(.needs-human) { background: #1d3a35; }
 
 html[data-theme="dark"] :is(.bell-btn, .nav-toggle):hover { background: #1d2e2b; }
+
+/* Shared inbox (C6) */
+html[data-theme="dark"] .inbox-tabs button { color: var(--text); }
+html[data-theme="dark"] .inbox-tabs button.active { background: var(--teal); color: #08201c; }
+html[data-theme="dark"] .assign-badge { background: #232a45; color: #aab8f0; }
+html[data-theme="dark"] .assign-badge.free { background: #232d2b; color: var(--muted); }
+html[data-theme="dark"] .assign-badge.mine { background: #1d2e2b; color: var(--teal-dark); }
+

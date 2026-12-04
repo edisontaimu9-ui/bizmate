@@ -1,10 +1,13 @@
 import { HttpError } from "./http.js";
+import { scopeClause } from "./assignment.js";
 
 const STATUSES = ["assistant", "human", "closed"];
 const INTENTS = ["sales", "support", "complaint", "booking", "other"];
+const VIEWS = ["all", "mine", "unassigned"];
 const MAX_LIMIT = 500;
 
-// Reads and checks ?q=&status=&intent=&tag=&limit= for the conversations list.
+// Reads and checks ?q=&status=&intent=&tag=&view=&assignee=&limit= for the conversations list.
+// view: all (default), mine, unassigned. assignee: a team member's uid (owner and manager only, checked in the query builder).
 export function parseConversationFilters(params) {
   const q = String(params.get("q") || "").trim().slice(0, 100);
   const status = String(params.get("status") || "").trim();
@@ -12,20 +15,35 @@ export function parseConversationFilters(params) {
   const tag = String(params.get("tag") || "").trim().slice(0, 50);
   if (status && !STATUSES.includes(status)) throw new HttpError("status must be assistant, human or closed", 422);
   if (intent && !INTENTS.includes(intent)) throw new HttpError("intent must be sales, support, complaint, booking or other", 422);
+  const view = String(params.get("view") || "").trim();
+  if (view && !VIEWS.includes(view)) throw new HttpError("view must be all, mine or unassigned", 422);
+  const assignee = String(params.get("assignee") || "").trim().slice(0, 128);
   let limit = Number.parseInt(params.get("limit") || "", 10);
   if (!Number.isFinite(limit) || limit < 1) limit = MAX_LIMIT;
   limit = Math.min(limit, MAX_LIMIT);
-  return { q, status, intent, tag, limit };
+  return { q, status, intent, tag, view, assignee, limit };
 }
 
 const likeEscape = (s) => s.replace(/[\\%_]/g, "\\$&");
 
 // One query: conversations of this business joined to their customer.
 // Search matches name, number, last message preview and any message text.
-export function buildConversationQuery(businessId, f) {
+// viewer = { uid, role }. An agent only ever gets chats assigned to them or to
+// nobody, whatever the filters say. Without a viewer nothing is narrowed
+// (kept so older callers still work).
+export function buildConversationQuery(businessId, f, viewer = null) {
   const values = [businessId];
   const add = (v) => { values.push(v); return `$${values.length}`; };
   const where = ["c.business_id = $1"];
+  if (viewer) {
+    const scope = scopeClause(viewer.role, viewer.uid, "c", add);
+    if (scope) where.push(scope);
+    if (f.view === "mine") where.push(`c.assigned_to = ${add(viewer.uid)}`);
+    else if (f.view === "unassigned") where.push("c.assigned_to is null");
+    // Filtering by person is for owner and manager. An agent's filter would only ever
+    // narrow to themselves or nobody, so it is ignored for them.
+    if (f.assignee && viewer.role !== "agent") where.push(`c.assigned_to = ${add(f.assignee)}`);
+  }
   if (f.status) where.push(`c.status = ${add(f.status)}`);
   if (f.intent) where.push(`c.intent = ${add(f.intent)}`);
   if (f.tag) where.push(`exists (select 1 from unnest(cu.tags) t where lower(t) = lower(${add(f.tag)}))`);
@@ -47,8 +65,11 @@ export function buildConversationQuery(businessId, f) {
   }
   const limit = Math.min(Math.max(Math.floor(Number(f.limit) || MAX_LIMIT), 1), MAX_LIMIT);
   const text =
-    `select c.*, to_jsonb(cu) as customer from conversations c ` +
+    `select c.*, to_jsonb(cu) as customer, ` +
+    `case when c.assigned_to is null then null else coalesce(nullif(trim(au.display_name), ''), split_part(au.email, '@', 1), 'Team member') end as assigned_name ` +
+    `from conversations c ` +
     `join customers cu on cu.id = c.customer_id and cu.business_id = c.business_id ` +
+    `left join users au on au.id = c.assigned_to ` +
     `where ${where.join(" and ")} order by c.last_message_at desc nulls last limit ${limit}`;
   return { text, values };
 }

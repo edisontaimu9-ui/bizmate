@@ -127,7 +127,7 @@ export async function updateAppointment(request, env, params) {
       await sendWhatsAppMessage(env, { to: customer.whatsapp_number, text, phoneNumberId: account.phone_number_id });
       notified = true;
       if (appt.conversation_id) {
-        await insertOne(env, "messages", { business_id: businessId, conversation_id: appt.conversation_id, sender: "owner", text });
+        await insertOne(env, "messages", { business_id: businessId, conversation_id: appt.conversation_id, sender: "owner", sent_by: uid, text });
       }
     }
   } catch (err) {

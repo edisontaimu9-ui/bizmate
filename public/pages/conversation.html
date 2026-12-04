@@ -52,6 +52,12 @@
         <div class="conv-controls" id="controls"></div>
       </div>
 
+      <div class="assign-row" id="assign-row" style="display:none">
+        <span class="assign-label" id="assign-label"></span>
+        <select id="assign-select" style="display:none" aria-label="Assign this chat"></select>
+        <button type="button" id="assign-btn" class="small-btn secondary-btn" style="display:none"></button>
+      </div>
+
       <div class="chat-shell">
         <div class="chat-messages" id="messages"></div>
         <div id="assist-row" style="display:none;flex-wrap:wrap;gap:6px;padding:8px 12px">
@@ -98,7 +104,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/conversation.js?v=14"></script>
+  <script type="module" src="../js/conversation.js?v=15"></script>
   <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>

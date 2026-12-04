@@ -26,3 +26,9 @@ as a second layer — see the comment block at the bottom of `db/schema.sql`
 for why RLS policies aren't the primary boundary here (auth is Firebase, not a
 Postgres-native auth, so Postgres can't natively check "is this row mine" from the
 client's JWT).
+
+## Assignment (C6)
+`conversations.assigned_to` (text, a `business_members.uid`, set null if that
+member is removed), `assigned_at`, `assigned_by`; `messages.sent_by` (uid of the
+staff member who sent a reply, no foreign key). Agents only see chats where
+`assigned_to` is their uid or null; owner and manager see all.

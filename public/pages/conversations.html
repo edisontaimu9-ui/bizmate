@@ -61,6 +61,11 @@
         <h3>Follow-ups due</h3>
         <div id="followups-list"></div>
       </div>
+      <div class="inbox-tabs" id="inbox-tabs">
+        <button type="button" data-view="mine">Mine<span class="tab-count" id="cnt-mine"></span></button>
+        <button type="button" data-view="unassigned">Unassigned<span class="tab-count" id="cnt-unassigned"></span></button>
+        <button type="button" data-view="all" id="tab-all">All<span class="tab-count" id="cnt-all"></span></button>
+      </div>
       <input id="conv-search" type="search" placeholder="Search name, number or message" autocomplete="off" style="margin-bottom:8px" />
       <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
         <select id="status-filter" style="flex:1;min-width:30%">
@@ -80,6 +85,9 @@
         <select id="tag-filter" style="flex:1;min-width:30%">
           <option value="">Tag</option>
         </select>
+        <select id="person-filter" style="flex:1;min-width:30%;display:none">
+          <option value="">Person</option>
+        </select>
       </div>
       <div class="item-meta" style="margin-bottom:8px"><span id="conv-count"></span> <a href="#" id="conv-clear" style="display:none">Clear filters</a></div>
       <div class="conv-list" id="conv-list"></div>
@@ -87,7 +95,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/conversations.js?v=5"></script>
+  <script type="module" src="../js/conversations.js?v=6"></script>
   <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>

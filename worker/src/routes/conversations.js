@@ -1,11 +1,20 @@
 import { requireAuth } from "../middleware/requireAuth.js";
-import { requireBusiness, ANY_ROLE } from "../middleware/requireBusiness.js";
+import { requireMember, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { selectOne, selectMany, insertOne, updateOne, query } from "../lib/db.js";
 import { parseConversationFilters, buildConversationQuery } from "../lib/conversationSearch.js";
 import { ownerMediaKind, ownerMediaRule, cleanFileName } from "../lib/chatMedia.js";
 import { sendWhatsAppMessage, sendWhatsAppMedia } from "../lib/whatsapp.js";
 import { isOwnedFileUrl } from "../lib/storage.js";
 import { json, HttpError } from "../lib/http.js";
+import { loadVisibleConversation, assignConversation, claimIfUnassigned, inboxCounts, personName } from "../lib/assignment.js";
+
+// Who is calling and what they may do. business_id and role both come from the
+// membership row, never from the client.
+async function actorFrom(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const m = await requireMember(env, uid, ANY_ROLE);
+  return { uid, role: m.role, businessId: m.businessId };
+}
 
 const MAX_OWNER_MESSAGE_CHARS = 4096; // WhatsApp's own text limit
 const DUPLICATE_WINDOW_MS = 5000; // identical owner text within this window = double-tap/retry
@@ -13,28 +22,67 @@ const DUPLICATE_WINDOW_MS = 5000; // identical owner text within this window = d
 // GET /api/conversations?q=&status=&intent=&tag=&limit=
 // One joined query (was one query per customer). Without filters it returns the
 // same list as before, newest first, capped at 500.
+// Owner and manager see every chat. An agent sees chats assigned to them and chats nobody has picked up.
+// Also ?view=all|mine|unassigned and ?assignee=<uid> (owner and manager).
 export async function listConversations(request, env) {
-  const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid, { roles: ANY_ROLE });
+  const a = await actorFrom(request, env);
   const filters = parseConversationFilters(new URL(request.url).searchParams);
-  const { text, values } = buildConversationQuery(businessId, filters);
+  const { text, values } = buildConversationQuery(a.businessId, filters, { uid: a.uid, role: a.role });
   return json(await query(env, text, values));
+}
+
+// GET /api/conversations/counts -> { mine, unassigned, all, you } (open chats; an agent's "all" is only what they can see)
+export async function conversationCounts(request, env) {
+  const a = await actorFrom(request, env);
+  return json({ ...(await inboxCounts(env, a.businessId, a.role, a.uid)), you: { uid: a.uid, role: a.role } });
 }
 
 // GET /api/conversations/:id
 export async function getConversation(request, env, params) {
-  const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid, { roles: ANY_ROLE });
+  const a = await actorFrom(request, env);
+  const businessId = a.businessId;
+  const conversation = await loadVisibleConversation(env, a, params.id);
 
-  const conversation = await selectOne(env, "conversations", { id: params.id, business_id: businessId });
-  if (!conversation) throw new HttpError("Conversation not found", 404);
-
-  const [customer, messages] = await Promise.all([
+  const [customer, rows, assignee] = await Promise.all([
     selectOne(env, "customers", { id: conversation.customer_id, business_id: businessId }),
-    selectMany(env, "messages", { conversation_id: params.id, business_id: businessId }, { order: "created_at.asc" }),
+    // Who sent each staff reply: sent_by is the member's uid, the name comes from users.
+    query(
+      env,
+      `select m.*, u.display_name as sender_display, u.email as sender_email
+         from messages m left join users u on u.id = m.sent_by
+        where m.conversation_id = $1 and m.business_id = $2 order by m.created_at asc`,
+      [params.id, businessId]
+    ),
+    conversation.assigned_to ? selectOne(env, "users", { id: conversation.assigned_to }) : Promise.resolve(null),
   ]);
 
-  return json({ ...conversation, customer, messages });
+  const messages = rows.map(({ sender_display, sender_email, ...m }) => ({
+    ...m,
+    sent_by_name: m.sent_by ? personName(sender_display, sender_email) : null,
+  }));
+  return json({
+    ...conversation,
+    customer,
+    messages,
+    assigned_name: assignee ? personName(assignee.display_name, assignee.email) : null,
+    you: { uid: a.uid, role: a.role },
+  });
+}
+
+// PATCH /api/conversations/:id/assignment   { assigned_to: "<member uid>" | null }
+// Owner and manager: assign to any team member or unassign. Agent: claim an
+// unassigned chat for themselves, or release their own.
+export async function updateConversationAssignment(request, env, params) {
+  const a = await actorFrom(request, env);
+  const body = await request.json().catch(() => ({}));
+  if (!Object.prototype.hasOwnProperty.call(body, "assigned_to")) {
+    throw new HttpError("assigned_to is required (a team member id, or null to unassign)", 422);
+  }
+  if (body.assigned_to !== null && typeof body.assigned_to !== "string") {
+    throw new HttpError("assigned_to must be a team member id or null", 422);
+  }
+  const updated = await assignConversation(env, a, params.id, body.assigned_to);
+  return json(updated);
 }
 
 // PATCH /api/conversations/:id   { status: "assistant" | "human" | "closed" }
@@ -42,15 +90,19 @@ export async function getConversation(request, env, params) {
 // over and the assistant must stay silent (enforced in simulate.js /
 // the Phase 5 webhook) until this is set back to "assistant".
 export async function updateConversationStatus(request, env, params) {
-  const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid, { roles: ANY_ROLE });
-
-  const existing = await selectOne(env, "conversations", { id: params.id, business_id: businessId });
-  if (!existing) throw new HttpError("Conversation not found", 404);
+  const a = await actorFrom(request, env);
+  const businessId = a.businessId;
+  const existing = await loadVisibleConversation(env, a, params.id);
 
   const body = await request.json().catch(() => ({}));
   if (!["assistant", "human", "closed"].includes(body.status)) {
     throw new HttpError("status must be 'assistant', 'human', or 'closed'", 422);
+  }
+
+  // An agent who takes over a chat nobody has picked up becomes its owner.
+  // Claimed first, so two agents tapping Take over at once have one winner.
+  if (body.status === "human" && !(await claimIfUnassigned(env, a, existing))) {
+    throw new HttpError("Someone else got this chat first. Reload to see who has it.", 409);
   }
 
   const updated = await updateOne(env, "conversations", { id: params.id, business_id: businessId }, { status: body.status });
@@ -60,21 +112,23 @@ export async function updateConversationStatus(request, env, params) {
 // POST /api/conversations/:id/messages   { text }
 // The owner replying directly while they've taken a conversation over.
 export async function sendOwnerMessage(request, env, params) {
-  const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid, { roles: ANY_ROLE });
-
-  const conversation = await selectOne(env, "conversations", { id: params.id, business_id: businessId });
-  if (!conversation) throw new HttpError("Conversation not found", 404);
+  const a = await actorFrom(request, env);
+  const businessId = a.businessId;
+  const uid = a.uid;
+  const conversation = await loadVisibleConversation(env, a, params.id);
 
   const body = await request.json().catch(() => ({}));
   if (body.mediaUrl) {
-    return sendOwnerImage(env, { businessId, conversation, params, body });
+    return sendOwnerImage(env, { businessId, conversation, params, body, actor: a });
   }
   if (typeof body.text !== "string" || !body.text.trim()) throw new HttpError("text is required", 422);
 
   const text = body.text.trim();
   if (text.length > MAX_OWNER_MESSAGE_CHARS) {
     throw new HttpError(`text is too long (max ${MAX_OWNER_MESSAGE_CHARS} characters)`, 422);
+  }
+  if (!(await claimIfUnassigned(env, a, conversation))) {
+    throw new HttpError("Someone else got this chat first. Reload to see who has it.", 409);
   }
 
   // Double-tap / retry guard: an identical owner message in the last few
@@ -121,6 +175,7 @@ export async function sendOwnerMessage(request, env, params) {
       business_id: businessId,
       conversation_id: params.id,
       sender: "owner",
+      sent_by: uid,
       text,
     });
   } catch (err) {
@@ -148,7 +203,7 @@ export async function sendOwnerMessage(request, env, params) {
 // Owner sends an image from the dashboard. The browser has already uploaded
 // it to chats/<businessId>/ in storage; we validate it, send it to the
 // customer by link, and store it as an owner message.
-async function sendOwnerImage(env, { businessId, conversation, params, body }) {
+async function sendOwnerImage(env, { businessId, conversation, params, body, actor }) {
   if (typeof body.mediaUrl !== "string") throw new HttpError("Invalid file", 422);
   const url = body.mediaUrl;
   if (!isOwnedFileUrl(env, url, "chats", businessId)) throw new HttpError("Invalid file", 422);
@@ -164,6 +219,9 @@ async function sendOwnerImage(env, { businessId, conversation, params, body }) {
   if (!Number.isFinite(len) || len <= 0) throw new HttpError("Could not verify file size", 422);
   if (len > rule.max) throw new HttpError(rule.big, 422);
   const fileName = kind === "document" ? cleanFileName(body.fileName) : null;
+  if (!(await claimIfUnassigned(env, actor, conversation))) {
+    throw new HttpError("Someone else got this chat first. Reload to see who has it.", 409);
+  }
 
   const [customer, account] = await Promise.all([
     selectOne(env, "customers", { id: conversation.customer_id, business_id: businessId }),
@@ -197,6 +255,7 @@ async function sendOwnerImage(env, { businessId, conversation, params, body }) {
       business_id: businessId,
       conversation_id: params.id,
       sender: "owner",
+      sent_by: actor.uid,
       text,
       media_type: kind,
       media_url: url,
@@ -225,11 +284,9 @@ async function sendOwnerImage(env, { businessId, conversation, params, body }) {
 // PATCH /api/conversations/:id/consent   { opt_in_status: "unknown" | "opted_in" | "opted_out" }
 // The owner sets the marketing consent of the customer in this conversation.
 export async function updateCustomerConsent(request, env, params) {
-  const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid, { roles: ANY_ROLE });
-
-  const conversation = await selectOne(env, "conversations", { id: params.id, business_id: businessId });
-  if (!conversation) throw new HttpError("Conversation not found", 404);
+  const a = await actorFrom(request, env);
+  const businessId = a.businessId;
+  const conversation = await loadVisibleConversation(env, a, params.id);
 
   const body = await request.json().catch(() => ({}));
   const status = body.opt_in_status;

@@ -36,7 +36,11 @@ async function loadConversation() {
   }
 }
 
+let you = { uid: "", role: "" };
+let teamMembers = null; // owner and manager only, loaded once
+
 function render(conv) {
+  you = conv.you || you;
   const name = conv.customer?.name || conv.customer?.whatsapp_number || "Unknown customer";
   nameEl.textContent = name;
   badgeEl.textContent = conv.status;
@@ -45,6 +49,7 @@ function render(conv) {
   renderCollected(conv.customer);
 
   renderControls(conv.status);
+  renderAssignment(conv);
   renderMessages(conv.messages || []);
 
   // Reply form only makes sense once the owner has actually taken over —
@@ -81,6 +86,81 @@ function renderControls(status) {
   }
 }
 
+// Who has this chat. Owner and manager pick anyone (or nobody) from a list.
+// An agent can claim a free chat or release their own.
+function renderAssignment(conv) {
+  const row = document.getElementById("assign-row");
+  const label = document.getElementById("assign-label");
+  const select = document.getElementById("assign-select");
+  const btn = document.getElementById("assign-btn");
+  row.style.display = "flex";
+  const mine = conv.assigned_to && conv.assigned_to === you.uid;
+  label.textContent = !conv.assigned_to
+    ? "Unassigned"
+    : mine
+    ? "Assigned to you"
+    : `Assigned to ${conv.assigned_name || "a team member"}`;
+  select.style.display = "none";
+  btn.style.display = "none";
+  btn.onclick = null;
+  select.onchange = null;
+  if (conv.status === "closed") return; // a closed chat keeps its owner as history
+
+  if (you.role === "agent") {
+    if (!conv.assigned_to) {
+      btn.textContent = "Claim this chat";
+      btn.style.display = "";
+      btn.onclick = () => assignTo(you.uid, btn);
+    } else if (mine) {
+      btn.textContent = "Release";
+      btn.style.display = "";
+      btn.onclick = () => assignTo(null, btn);
+    }
+    return;
+  }
+
+  // owner, manager
+  select.style.display = "";
+  fillPeople(select, conv.assigned_to || "");
+  select.onchange = () => assignTo(select.value || null, select);
+}
+
+async function fillPeople(select, current) {
+  if (!teamMembers) {
+    try {
+      const t = await apiFetch("/api/team");
+      teamMembers = t.members || [];
+    } catch (err) {
+      console.error(err);
+      teamMembers = [];
+    }
+  }
+  select.innerHTML = '<option value="">Unassigned</option>';
+  for (const m of teamMembers) {
+    const o = document.createElement("option");
+    o.value = m.uid;
+    const n = (m.display_name || "").trim() || String(m.email || "").split("@")[0] || "Team member";
+    o.textContent = m.uid === you.uid ? `${n} (you)` : n;
+    select.appendChild(o);
+  }
+  select.value = current;
+  // A person who has since left the team is not in the list: show the chat as unassigned.
+  if (select.value !== current) select.value = "";
+}
+
+async function assignTo(uid, control) {
+  hideError();
+  control.disabled = true;
+  try {
+    await apiFetch(`/api/conversations/${conversationId}/assignment`, { method: "PATCH", body: { assigned_to: uid } });
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    control.disabled = false;
+  }
+  loadConversation(); // always reload: shows the real state, also after a lost race
+}
+
 function makeButton(label, cls, onClick) {
   const btn = document.createElement("button");
   btn.type = "button";
@@ -106,7 +186,15 @@ function renderMessages(messages) {
     const row = document.createElement("div");
     const senderClass = m.sender === "customer" ? "customer" : m.sender === "owner" ? "owner" : "assistant";
     row.className = `msg ${senderClass}`;
-    const label = m.sender === "customer" ? "Customer" : m.sender === "owner" ? "You" : "Assistant";
+    // Staff replies say who sent them. Replies from before C6, and ones sent from the owner's own phone, have no sender and read "Owner".
+    const label =
+      m.sender === "customer"
+        ? "Customer"
+        : m.sender === "owner"
+        ? m.sent_by && m.sent_by === you.uid
+          ? "You"
+          : m.sent_by_name || "Owner"
+        : "Assistant";
     let media = "";
     const safeUrl = typeof m.media_url === "string" && m.media_url.startsWith("https://") ? escapeHtml(m.media_url) : "";
     if (safeUrl && m.media_type === "image") {
@@ -122,7 +210,7 @@ function renderMessages(messages) {
     const isPlaceholder = m.media_type && /^\[(Image|Voice note|Video|Document)\]$/.test(m.text || "");
     const textHtml = isPlaceholder ? "" : escapeHtml(m.text);
     const canTranslate = m.sender === "customer" && textHtml;
-    row.innerHTML = `<div class="msg-bubble"><span class="msg-label">${label}</span>${textHtml}${media}${canTranslate ? '<div><a href="#" data-translate="1" style="font-size:0.8rem">Translate</a><div data-out="1" style="font-size:0.85rem;margin-top:4px"></div></div>' : ""}</div>`;
+    row.innerHTML = `<div class="msg-bubble"><span class="msg-label">${escapeHtml(label)}</span>${textHtml}${media}${canTranslate ? '<div><a href="#" data-translate="1" style="font-size:0.8rem">Translate</a><div data-out="1" style="font-size:0.85rem;margin-top:4px"></div></div>' : ""}</div>`;
     if (canTranslate) {
       const link = row.querySelector("[data-translate]");
       const out = row.querySelector("[data-out]");

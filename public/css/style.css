@@ -222,4 +222,15 @@ button:disabled { opacity: 0.6; cursor: default; }
 .setup-steps { padding-left: 20px; font-size: 14px; line-height: 1.6; }
 .setup-steps li { margin-bottom: 10px; }
 
+/* Shared inbox (C6) */
+.inbox-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.inbox-tabs button { flex: 1; width: auto; margin-top: 0; padding: 9px 8px; font-size: 13px; background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 10px; }
+.inbox-tabs button.active { background: var(--teal); color: #fff; border-color: var(--teal); }
+.inbox-tabs .tab-count { font-weight: 700; margin-left: 4px; opacity: 0.85; }
+.assign-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #eef1f9; color: #34447a; margin-left: 4px; }
+.assign-badge.free { background: #f3f3f3; color: var(--muted); }
+.assign-badge.mine { background: #e3f4ef; color: var(--teal-dark); }
+.assign-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 14px; }
+.assign-row select { flex: 1; min-width: 160px; max-width: 280px; }
+.assign-row .assign-label { font-weight: 700; }
 

@@ -79,7 +79,9 @@ export async function finishReminder(env, businessId, conversationId, reminderId
 
 // Everything due now across the business's chats, for the Conversations page.
 // Based on the time, so it still shows if the push never arrived.
-export async function listDueReminders(env, businessId) {
+// An agent only gets reminders of chats they may see (their own or unassigned).
+export async function listDueReminders(env, businessId, viewer = null) {
+  const agent = viewer && viewer.role === "agent";
   return query(
     env,
     `select r.id, r.conversation_id, r.due_at, r.note, r.status, cu.name as customer_name
@@ -87,8 +89,9 @@ export async function listDueReminders(env, businessId) {
      join conversations c on c.id = r.conversation_id and c.business_id = r.business_id
      join customers cu on cu.id = c.customer_id and cu.business_id = c.business_id
      where r.business_id = $1 and r.status in ('pending','fired') and r.due_at <= now()
+     ${agent ? "and (c.assigned_to is null or c.assigned_to = $2)" : ""}
      order by r.due_at asc limit 50`,
-    [businessId]
+    agent ? [businessId, viewer.uid] : [businessId]
   );
 }
 

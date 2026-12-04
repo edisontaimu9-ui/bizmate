@@ -1,5 +1,6 @@
 import { requireAuth } from "../middleware/requireAuth.js";
-import { requireBusiness, ANY_ROLE } from "../middleware/requireBusiness.js";
+import { requireMember, ANY_ROLE } from "../middleware/requireBusiness.js";
+import { loadVisibleConversation } from "../lib/assignment.js";
 import { selectOne, selectMany } from "../lib/db.js";
 import { buildBusinessContext, buildSystemPrompt } from "../lib/assistantContext.js";
 import { chatCompletion } from "../lib/llm.js";
@@ -56,11 +57,11 @@ const clip = (t) => String(t ?? "").slice(0, MAX_IN);
 // { action: "translate_out", text }              put the owner's draft into the customer's language
 export async function assist(request, env, params) {
   const { uid } = await requireAuth(request, env);
-  const businessId = await requireBusiness(env, uid, { roles: ANY_ROLE });
+  const m = await requireMember(env, uid, ANY_ROLE);
+  const businessId = m.businessId;
   await enforceRateLimit(env, "RL_LLM", businessId);
 
-  const conversation = await selectOne(env, "conversations", { id: params.id, business_id: businessId });
-  if (!conversation) throw new HttpError("Conversation not found", 404);
+  const conversation = await loadVisibleConversation(env, { uid, role: m.role, businessId }, params.id);
   const body = await request.json().catch(() => ({}));
 
   if (body.action === "translate") {

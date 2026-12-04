@@ -555,3 +555,18 @@ create table if not exists team_invites (
 );
 create index if not exists team_invites_business_idx on team_invites (business_id);
 alter table team_invites enable row level security;
+
+-- ---------------------------------------------------------------------------
+-- Manual assignment and the shared inbox (C6).
+-- assigned_to is a team member's uid. If that person is removed from the team
+-- the chat goes back to unassigned by itself (on delete set null).
+-- messages.sent_by is the uid of the staff member who sent a reply (no foreign
+-- key: the history stays when someone leaves). Run on the live database one
+-- statement at a time (see MEMORY.md).
+-- ---------------------------------------------------------------------------
+alter table conversations
+  add column if not exists assigned_to text references business_members(uid) on delete set null,
+  add column if not exists assigned_at timestamptz,
+  add column if not exists assigned_by text;
+create index if not exists conversations_assigned_idx on conversations (business_id, assigned_to);
+alter table messages add column if not exists sent_by text;

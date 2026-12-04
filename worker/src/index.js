@@ -38,8 +38,10 @@ import { signUpload, uploadDirect } from "./routes/uploads.js";
 import { testChat } from "./routes/assistant.js";
 import {
   listConversations,
+  conversationCounts,
   getConversation,
   updateConversationStatus,
+  updateConversationAssignment,
   sendOwnerMessage,
 } from "./routes/conversations.js";
 import { simulateMessage } from "./routes/simulate.js";
@@ -136,8 +138,10 @@ const routes = [
   ["DELETE", "/api/saved-replies/:id", deleteSavedReplyRoute],
   ["POST", "/api/internal/run-scheduled", runScheduledHttp],
   ["GET", "/api/conversations", listConversations],
+  ["GET", "/api/conversations/counts", conversationCounts],
   ["GET", "/api/conversations/:id", getConversation],
   ["PATCH", "/api/conversations/:id/consent", updateCustomerConsent],
+  ["PATCH", "/api/conversations/:id/assignment", updateConversationAssignment],
   ["PATCH", "/api/conversations/:id", updateConversationStatus],
   ["POST", "/api/conversations/:id/messages", sendOwnerMessage],
   ["POST", "/api/conversations/:id/assist", assist],
