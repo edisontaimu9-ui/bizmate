@@ -112,3 +112,10 @@ D2a adds no columns. `GET /api/conversations?number=<whatsapp_numbers.id>` filte
 number. `GET /api/conversations/numbers` lists the business's connected numbers (id, label,
 is_default) for the inbox.
 
+D5: `scheduled_sends.number_id` and `drip_sequences.number_id` (`uuid`, no foreign key, null
+means the business default number) hold the number a schedule or sequence sends from.
+Template routes (`list`, `create`, `edit`, `delete`, `media-sample`, `send`, `schedule`,
+`messages/send`) take an optional `numberId` (`number` in the query for GET and media), a
+`whatsapp_numbers.id` of the same business; empty means the default. `templateAccountFor`
+in `numberLookup.js` resolves it. Rows without `number_id` behave exactly as before.
+

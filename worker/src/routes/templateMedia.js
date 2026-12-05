@@ -2,6 +2,7 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { HttpError, json } from "../lib/http.js";
 import { verifyWaba } from "./templates.js";
+import { cleanNumberId } from "../lib/numberLookup.js";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 
@@ -105,7 +106,7 @@ export async function templateMediaSample(request, env) {
   if (!looksLike(contentType, bytes)) throw new HttpError("The file does not match its type", 422);
 
   const fileName = safeFileName(new URL(request.url).searchParams.get("name"));
-  const { accessToken } = await verifyWaba(env, businessId);
+  const { accessToken } = await verifyWaba(env, businessId, cleanNumberId(new URL(request.url).searchParams.get("number")));
   const appId = await resolveAppId(env, accessToken);
   const handle = await uploadSample(accessToken, appId, { bytes, contentType, fileName });
   return json({ handle, format, fileName }, 201);

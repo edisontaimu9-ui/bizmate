@@ -54,6 +54,11 @@
         <h3 id="form-title">New sequence</h3>
         <label for="seq-name">Name</label>
         <input id="seq-name" type="text" maxlength="80" placeholder="e.g. Welcome series" />
+        <div id="seq-number-row" style="display:none">
+          <label for="seq-number">Send from number</label>
+          <select id="seq-number"><option value="">Default number</option></select>
+          <p class="simulate-note">Steps use templates from this number's Business Account. Changing the number clears the template choice in each step.</p>
+        </div>
         <div id="steps-box"></div>
         <div class="btn-row"><button type="button" id="add-step">Add step</button></div>
         <button type="button" id="create-btn">Save sequence</button>
@@ -95,7 +100,7 @@
     // Versioned address so a stale cached copy cannot be used; bump ?v= whenever
     // sequences.js changes.
     const sumEl = document.getElementById("seqs-summary");
-    import("../js/sequences.js?v=7").catch((err) => {
+    import("../js/sequences.js?v=8").catch((err) => {
       sumEl.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
     });
   </script>

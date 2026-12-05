@@ -48,6 +48,8 @@ async function uploadSampleFile(file) {
   if (!user) throw new Error("Not signed in, please sign in again");
   const idToken = await user.getIdToken();
   const qs = new URLSearchParams({ name: file.name || "sample" });
+  const pn = window.bizmateNumber && window.bizmateNumber.get();
+  if (pn) qs.set("number", pn);
   const res = await fetch(`${API_BASE_URL}/api/templates/media-sample?${qs}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${idToken}`, "Content-Type": file.type },
@@ -267,11 +269,11 @@ btn.addEventListener("click", async () => {
   btn.disabled = true;
   try {
     if (editId) {
-      const r = await apiFetch("/api/templates/edit", { method: "POST", body: { ...payload, id: editId } });
+      const r = await apiFetch("/api/templates/edit", { method: "POST", body: { ...payload, id: editId, numberId: (window.bizmateNumber && window.bizmateNumber.get()) || "" } });
       endEdit();
       statusEl.textContent = `Saved ${r.name}. Meta reviews it again, so refresh the list in a minute to see its status.`;
     } else {
-      const r = await apiFetch("/api/templates/create", { method: "POST", body: payload });
+      const r = await apiFetch("/api/templates/create", { method: "POST", body: { ...payload, numberId: (window.bizmateNumber && window.bizmateNumber.get()) || "" } });
       statusEl.textContent = `Sent to Meta as ${r.name} (${r.status}, ${r.category}). Approval can take minutes to a day. Refresh the list below to see it.`;
       clearMedia();
     }

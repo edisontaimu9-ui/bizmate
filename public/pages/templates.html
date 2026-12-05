@@ -93,7 +93,13 @@
 
     <div class="content">
       <div class="page-title">Templates</div>
-      <div class="page-subtitle">Your Meta message templates and their approval status. Marketing messages outside the 24 hour window can only use APPROVED templates, and Meta bills each message. If you have more than one WhatsApp number, sends from this page, scheduled sends and sequences leave from your default number.</div>
+      <div class="page-subtitle">Your Meta message templates and their approval status. Marketing messages outside the 24 hour window can only use APPROVED templates, and Meta bills each message. If you have more than one WhatsApp number, pick the number to use below. Template lists, sends, scheduled sends and the free-form card all follow that pick. Sequences have their own number setting.</div>
+
+      <div class="form-card" id="number-pick-card" style="display:none">
+        <label for="number-pick">Send from number</label>
+        <select id="number-pick"><option value="">Default number</option></select>
+        <p class="simulate-note">Each number can belong to a different Business Account, so its templates and approvals can differ. Free-form messages only reach contacts whose 24 hour window is open on this number.</p>
+      </div>
 
       <div class="form-card">
         <h3>Send a template</h3>
@@ -335,16 +341,17 @@
     // Versioned address so a stale cached copy of templates.js cannot be used;
     // bump ?v= whenever templates.js changes. Errors are shown on the page.
     const countEl = document.getElementById("tpl-count");
-    import("../js/templates.js?v=12").catch((err) => {
+    import("../js/templates.js?v=13").catch((err) => {
       countEl.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
     });
   </script>
+  <script type="module" src="../js/number-pick.js?v=1"></script>
   <script type="module" src="../js/sends.js?v=1"></script>
   <script type="module" src="../js/analytics.js?v=2"></script>
-  <script type="module" src="../js/schedule.js?v=3"></script>
-  <script type="module" src="../js/free-send.js?v=1"></script>
+  <script type="module" src="../js/schedule.js?v=4"></script>
+  <script type="module" src="../js/free-send.js?v=2"></script>
   <script type="module" src="../js/report.js?v=1"></script>
-  <script type="module" src="../js/template-create.js?v=6"></script>
+  <script type="module" src="../js/template-create.js?v=7"></script>
   <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=3"></script>
 </body>

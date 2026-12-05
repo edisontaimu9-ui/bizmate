@@ -3,6 +3,7 @@ import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectOne, selectMany, insertOne, updateOne } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 import { loadVerifiedTemplates } from "./templates.js";
+import { cleanNumberId } from "../lib/numberLookup.js";
 
 // Kept small on purpose: each recipient costs several subrequests (customer
 // lookup, duplicate check, insert, Meta send, update) and Workers cap those.
@@ -265,7 +266,7 @@ export async function sendTemplate(request, env) {
   if (ids.length > MAX_PER_REQUEST) throw new HttpError(`At most ${MAX_PER_REQUEST} contacts per request`, 422);
   if (!ids.every((id) => UUID_RE.test(id))) throw new HttpError("Invalid contact id", 422);
 
-  const { phoneNumberId, templates, accessToken } = await loadVerifiedTemplates(env, businessId);
+  const { phoneNumberId, templates, accessToken } = await loadVerifiedTemplates(env, businessId, cleanNumberId(body.numberId));
   const tpl = templates.find((t) => t.name === templateName && t.language === language);
   if (!tpl) throw new HttpError("Template not found in your WhatsApp Business Account", 404);
   if (tpl.status !== "APPROVED") throw new HttpError(`Template is ${tpl.status}, not APPROVED`, 422);

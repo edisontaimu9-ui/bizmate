@@ -2,6 +2,7 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { HttpError, json } from "../lib/http.js";
 import { verifyWaba } from "./templates.js";
+import { cleanNumberId } from "../lib/numberLookup.js";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 const NAME_RE = /^[a-z0-9_]{1,512}$/;
@@ -155,7 +156,7 @@ export async function createTemplate(request, env) {
   const businessId = await requireBusiness(env, uid);
   const input = await request.json().catch(() => ({}));
   const payload = buildTemplatePayload(input); // validate before any Meta call
-  const { accessToken, wabaId } = await verifyWaba(env, businessId);
+  const { accessToken, wabaId } = await verifyWaba(env, businessId, cleanNumberId(input && input.numberId));
   const data = await postTemplate(accessToken, wabaId, payload);
   return json(
     { id: data.id || null, status: data.status || "PENDING", category: data.category || payload.category, name: payload.name },

@@ -1,4 +1,5 @@
 import { query, selectOne } from "./db.js";
+import { HttpError } from "./http.js";
 
 // D1b: every lookup of "which WhatsApp number is this" reads whatsapp_numbers first.
 // whatsapp_accounts is still written by the connect and disconnect routes and stays the
@@ -88,4 +89,36 @@ export async function queryWithNumbers(env, build, params = []) {
     fallbackNote("sql", err);
     return query(env, build(ACCOUNTS_SRC), params);
   }
+}
+
+// D5: which number a template call, send, schedule or sequence uses.
+// numberId is a whatsapp_numbers.id. Empty means the business default number, exactly as
+// before D5 (whatsapp_accounts). A garbage value is refused; an id that is not a connected
+// number of THIS business is refused, so a request can never reach another business's number.
+const NUMBER_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function cleanNumberId(v) {
+  const s = v == null ? "" : String(v).trim();
+  if (!s) return "";
+  if (!NUMBER_ID_RE.test(s)) throw new HttpError("number must be a number id", 422);
+  return s.toLowerCase();
+}
+
+// Returns { phone_number_id, waba_id } for the chosen number, or the default account row.
+export async function templateAccountFor(env, businessId, numberId) {
+  const id = cleanNumberId(numberId);
+  if (!id) return selectOne(env, "whatsapp_accounts", { business_id: businessId });
+  let rows;
+  try {
+    rows = await query(
+      env,
+      "SELECT phone_number_id, waba_id FROM whatsapp_numbers WHERE id = $1::uuid AND business_id = $2 AND status = 'connected'",
+      [id, businessId]
+    );
+  } catch (err) {
+    console.error("whatsapp_numbers read failed (template number):", msg(err));
+    throw new HttpError("Could not read your WhatsApp numbers. Try again.", 503);
+  }
+  if (!rows.length) throw new HttpError("That WhatsApp number is not connected any more. Pick another number.", 422);
+  return rows[0];
 }

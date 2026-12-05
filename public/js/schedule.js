@@ -115,7 +115,7 @@ btn.addEventListener("click", async () => {
   try {
     const r = await apiFetch("/api/templates/schedule", {
       method: "POST",
-      body: { templateName: t.name, language: t.language, contactIds: ids, variables: vars, runAt: when.toISOString(), headerMedia: hm },
+      body: { templateName: t.name, language: t.language, contactIds: ids, variables: vars, runAt: when.toISOString(), headerMedia: hm, numberId: (window.bizmateNumber && window.bizmateNumber.get()) || "" },
     });
     const eta = r.estimatedMinutes > 1 ? ` They go out about ${r.perMinute} a minute after the start time, so it takes about ${r.estimatedMinutes >= 120 ? Math.round(r.estimatedMinutes / 60) + " hours" : r.estimatedMinutes + " minutes"}. You can close the app.` : "";
     statusEl.textContent = `Scheduled ${r.scheduled} message(s). Skipped (not opted in): ${r.skipped}.${eta}`;

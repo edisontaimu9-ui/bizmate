@@ -3,6 +3,7 @@ import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectOne, selectMany, insertOne, updateOne } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 import { verifyWaba } from "./templates.js";
+import { cleanNumberId } from "../lib/numberLookup.js";
 import { metaError } from "./templateSend.js";
 import { parseFreeMessage, buildFreeBody, windowState, FREE_LABELS } from "../lib/freeMessage.js";
 
@@ -123,7 +124,7 @@ export async function sendFreeMessage(request, env) {
   if (ids.length > MAX_PER_REQUEST) throw new HttpError(`At most ${MAX_PER_REQUEST} contacts per request`, 422);
   if (!ids.every((id) => UUID_RE.test(id))) throw new HttpError("Invalid contact id", 422);
 
-  const { phoneNumberId, accessToken } = await verifyWaba(env, businessId);
+  const { phoneNumberId, accessToken } = await verifyWaba(env, businessId, cleanNumberId(body.numberId));
   const opts = { businessId, spec, accessToken, phoneNumberId };
   const results = [];
   for (const id of ids) results.push(await sendFreeToCustomer(env, opts, id));

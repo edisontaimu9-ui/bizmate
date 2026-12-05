@@ -3,6 +3,7 @@ import { requireBusiness } from "../middleware/requireBusiness.js";
 import { query } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 import { loadVerifiedTemplates } from "./templates.js";
+import { cleanNumberId } from "../lib/numberLookup.js";
 import { parseVariables, parseHeaderMedia } from "./templateSend.js";
 import { tickBudget } from "../lib/scheduler.js";
 
@@ -38,7 +39,8 @@ export async function scheduleTemplate(request, env) {
   if (lead < MIN_LEAD_MS) throw new HttpError("Pick a time at least 2 minutes from now", 422);
   if (lead > MAX_LEAD_MS) throw new HttpError("Pick a time within the next 30 days", 422);
 
-  const { templates } = await loadVerifiedTemplates(env, businessId);
+  const numberId = cleanNumberId(body.numberId); // D5: empty = default number
+  const { templates } = await loadVerifiedTemplates(env, businessId, numberId);
   const tpl = templates.find((t) => t.name === templateName && t.language === language);
   if (!tpl) throw new HttpError("Template not found in your WhatsApp Business Account", 404);
   if (tpl.status !== "APPROVED") throw new HttpError(`Template is ${tpl.status}, not APPROVED`, 422);
@@ -55,12 +57,24 @@ export async function scheduleTemplate(request, env) {
   if (okIds.length === 0) throw new HttpError("None of the chosen contacts are opted in", 422);
 
   const batchId = crypto.randomUUID();
-  await query(
-    env,
-    "INSERT INTO scheduled_sends (business_id, batch_id, customer_id, template_name, language, variables, run_at, header_media) " +
-      "SELECT $1::text, $2::text, c, $3::text, $4::text, $5::jsonb, $6::timestamptz, $8::jsonb FROM unnest($7::text[]) AS c",
-    [businessId, batchId, templateName, language, JSON.stringify(specs), new Date(runAtMs).toISOString(), okIds, headerMedia ? JSON.stringify(headerMedia) : null]
-  );
+  const insertArgs = [businessId, batchId, templateName, language, JSON.stringify(specs), new Date(runAtMs).toISOString(), okIds, headerMedia ? JSON.stringify(headerMedia) : null];
+  if (numberId) {
+    // D5: remember the chosen number (scheduled_sends.number_id). Only written for a non-default
+    // number, so the default path is the same SQL as before and works without the new column.
+    await query(
+      env,
+      "INSERT INTO scheduled_sends (business_id, batch_id, customer_id, template_name, language, variables, run_at, header_media, number_id) " +
+        "SELECT $1::text, $2::text, c, $3::text, $4::text, $5::jsonb, $6::timestamptz, $8::jsonb, $9::uuid FROM unnest($7::text[]) AS c",
+      [...insertArgs, numberId]
+    );
+  } else {
+    await query(
+      env,
+      "INSERT INTO scheduled_sends (business_id, batch_id, customer_id, template_name, language, variables, run_at, header_media) " +
+        "SELECT $1::text, $2::text, c, $3::text, $4::text, $5::jsonb, $6::timestamptz, $8::jsonb FROM unnest($7::text[]) AS c",
+      insertArgs
+    );
+  }
   // Sends go out at tickBudget per pinger call (one call a minute), so a big
   // list takes a while. Tell the owner roughly how long, and that they can close the app.
   const perMinute = tickBudget(env);

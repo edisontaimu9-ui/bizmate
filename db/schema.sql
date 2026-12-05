@@ -711,3 +711,9 @@ alter table conversations add column if not exists number_id uuid references wha
 create index if not exists conversations_number_idx on conversations (number_id);
 update conversations c set number_id = n.id from whatsapp_numbers n where n.business_id = c.business_id and n.is_default and c.number_id is null;
 -- end D1c
+
+-- D5: which WhatsApp number a scheduled send batch and a drip sequence sends from.
+-- Null means the business default number. No foreign key on purpose: if the number is
+-- removed later the rows fail with a clear message instead of silently sending from another number.
+alter table scheduled_sends add column if not exists number_id uuid;
+alter table drip_sequences add column if not exists number_id uuid;

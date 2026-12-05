@@ -11,6 +11,7 @@ onAuthStateChanged(getAuth(), (user) => {
   else loadAll();
 });
 
+const pickedNumber = () => (window.bizmateNumber && window.bizmateNumber.get()) || "";
 const CHUNK = 5; // matches the server limit per request
 const MAX_RECIPIENTS = 1000; // selection, also what Schedule accepts
 const SEND_NOW_MAX = 100; // Send now runs from this page, so it stays small. Bigger lists: Schedule.
@@ -47,6 +48,9 @@ function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+// D5: another number picked, so the list shows that number's Business Account templates.
+window.addEventListener("tpl-number-change", () => { loadTemplates(); });
+
 async function loadAll() {
   await Promise.all([loadTemplates(), loadContacts()]);
 }
@@ -69,7 +73,8 @@ async function loadTemplates() {
   countEl.textContent = "Loading templates from Meta...";
   refreshBtn.disabled = true;
   try {
-    const data = await apiFetch("/api/templates");
+    const n = pickedNumber();
+    const data = await apiFetch("/api/templates" + (n ? "?number=" + encodeURIComponent(n) : ""));
     templates = Array.isArray(data.templates) ? data.templates : [];
     render();
   } catch (err) {
@@ -149,7 +154,7 @@ async function deleteTemplate(t, btn) {
   errorEl.textContent = "";
   btn.disabled = true;
   try {
-    await apiFetch("/api/templates/delete", { method: "POST", body: { name: t.name, id: t.id } });
+    await apiFetch("/api/templates/delete", { method: "POST", body: { name: t.name, id: t.id, numberId: pickedNumber() } });
     await loadAll();
   } catch (err) {
     errorEl.textContent = err && err.message ? err.message : String(err);
@@ -433,7 +438,7 @@ sendBtn.addEventListener("click", async () => {
       sendStatusEl.textContent = `Sending ${Math.min(i + CHUNK, ids.length)} of ${ids.length}...`;
       const data = await apiFetch("/api/templates/send", {
         method: "POST",
-        body: { templateName: t.name, language: t.language, contactIds: chunk, variables: vars, headerMedia: hm },
+        body: { templateName: t.name, language: t.language, contactIds: chunk, variables: vars, headerMedia: hm, numberId: pickedNumber() },
       });
       let chunkAccepted = 0, chunkFailed = 0;
       for (const r of data.results || []) {

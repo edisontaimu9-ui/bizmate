@@ -2,6 +2,7 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectOne } from "../lib/db.js";
 import { getAccessToken } from "../lib/credentials.js";
+import { templateAccountFor, cleanNumberId } from "../lib/numberLookup.js";
 import { json, HttpError } from "../lib/http.js";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
@@ -175,13 +176,13 @@ export function shapeTemplate(t) {
 // The waba_id column is free text set by the owner, so it is NOT trusted: we
 // first ask Meta which phone numbers live in that WABA and refuse unless this
 // business's approved phone_number_id is one of them. Used by listing and sending.
-export async function loadVerifiedTemplates(env, businessId) {
-  const account = await selectOne(env, "whatsapp_accounts", { business_id: businessId });
+export async function loadVerifiedTemplates(env, businessId, numberId = "") {
+  const account = await templateAccountFor(env, businessId, numberId); // D5: empty = default number
   const phoneNumberId = String((account && account.phone_number_id) || "").trim();
   const wabaId = String((account && account.waba_id) || "").trim();
 
   if (!ID_RE.test(phoneNumberId)) throw new HttpError("Connect a WhatsApp number first", 422);
-  if (!ID_RE.test(wabaId)) throw new HttpError("No WhatsApp Business Account ID is saved for this business yet", 422);
+  if (!ID_RE.test(wabaId)) throw new HttpError("No WhatsApp Business Account ID is saved for this number yet", 422);
   let token;
   try {
     token = await getAccessToken(env, phoneNumberId);
@@ -204,12 +205,12 @@ export async function loadVerifiedTemplates(env, businessId) {
 
 // Same checks as loadVerifiedTemplates but without listing templates. Used by
 // create. Returns the token and the WABA id that was proven to own this number.
-export async function verifyWaba(env, businessId) {
-  const account = await selectOne(env, "whatsapp_accounts", { business_id: businessId });
+export async function verifyWaba(env, businessId, numberId = "") {
+  const account = await templateAccountFor(env, businessId, numberId); // D5: empty = default number
   const phoneNumberId = String((account && account.phone_number_id) || "").trim();
   const wabaId = String((account && account.waba_id) || "").trim();
   if (!ID_RE.test(phoneNumberId)) throw new HttpError("Connect a WhatsApp number first", 422);
-  if (!ID_RE.test(wabaId)) throw new HttpError("No WhatsApp Business Account ID is saved for this business yet", 422);
+  if (!ID_RE.test(wabaId)) throw new HttpError("No WhatsApp Business Account ID is saved for this number yet", 422);
   let token;
   try {
     token = await getAccessToken(env, phoneNumberId);
@@ -227,6 +228,7 @@ export async function verifyWaba(env, businessId) {
 export async function listTemplates(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
-  const { templates } = await loadVerifiedTemplates(env, businessId);
+  const numberId = cleanNumberId(new URL(request.url).searchParams.get("number")); // D5
+  const { templates } = await loadVerifiedTemplates(env, businessId, numberId);
   return json({ templates });
 }

@@ -185,7 +185,7 @@ sendBtn.addEventListener("click", async () => {
     for (let i = 0; i < ids.length; i += CHUNK) {
       const chunk = ids.slice(i, i + CHUNK);
       statusEl.textContent = `Sending ${Math.min(i + CHUNK, ids.length)} of ${ids.length}...`;
-      const data = await apiFetch("/api/messages/send", { method: "POST", body: { ...body, contactIds: chunk } });
+      const data = await apiFetch("/api/messages/send", { method: "POST", body: { ...body, contactIds: chunk, numberId: (window.bizmateNumber && window.bizmateNumber.get()) || "" } });
       let chunkAccepted = 0, chunkFailed = 0;
       for (const r of data.results || []) {
         addResult(r);

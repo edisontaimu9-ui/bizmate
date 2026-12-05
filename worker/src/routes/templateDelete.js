@@ -3,6 +3,7 @@ import { requireBusiness } from "../middleware/requireBusiness.js";
 import { query } from "../lib/db.js";
 import { HttpError, json } from "../lib/http.js";
 import { verifyWaba } from "./templates.js";
+import { cleanNumberId } from "../lib/numberLookup.js";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 const NAME_RE = /^[a-z0-9_]{1,512}$/;
@@ -39,8 +40,9 @@ export async function metaDeleteTemplate(token, wabaId, { name, id }) {
 export async function deleteTemplate(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
-  const input = parseDeleteInput(await request.json().catch(() => ({})));
-  const { accessToken, wabaId } = await verifyWaba(env, businessId);
+  const rawInput = await request.json().catch(() => ({}));
+  const input = parseDeleteInput(rawInput);
+  const { accessToken, wabaId } = await verifyWaba(env, businessId, cleanNumberId(rawInput && rawInput.numberId));
 
   // Refuse while something still waiting would try to send it (matched by name).
   const rows = await query(

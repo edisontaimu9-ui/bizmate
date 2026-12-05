@@ -36,14 +36,16 @@ function msg(err) {
 
 async function processRow(env, row, cache) {
   try {
-    let info = cache.get(row.business_id);
+    // D5: one template load per business AND number (empty number = the default).
+    const key = row.business_id + ":" + (row.number_id || "");
+    let info = cache.get(key);
     if (!info) {
       try {
-        info = { ok: await loadVerifiedTemplates(env, row.business_id) };
+        info = { ok: await loadVerifiedTemplates(env, row.business_id, row.number_id || "") };
       } catch (err) {
         info = { error: msg(err) };
       }
-      cache.set(row.business_id, info);
+      cache.set(key, info);
     }
     if (info.error) return { status: "failed", detail: "Could not load templates: " + info.error };
     const { phoneNumberId, templates, accessToken } = info.ok;

@@ -74,7 +74,7 @@ async function runDripSteps(env, limit, ctx) {
 
   const enrollmentIds = rows.map((r) => r.id);
   const seqIds = [...new Set(rows.map((r) => r.sequence_id))];
-  const seqs = await query(env, "SELECT id, name, stop_on_reply, active FROM drip_sequences WHERE id = ANY($1::uuid[])", [seqIds]);
+  const seqs = await query(env, "SELECT * FROM drip_sequences WHERE id = ANY($1::uuid[])", [seqIds]);
   const steps = await query(
     env,
     "SELECT sequence_id, position, template_name, language, variables, delay_minutes, header_media FROM drip_steps WHERE sequence_id = ANY($1::uuid[]) ORDER BY sequence_id, position",
@@ -131,14 +131,17 @@ async function processEnrollment(env, row, seqMap, steps, replied, cache) {
     const step = mine.find((s) => Number(s.position) === pos);
     if (!step) return { status: "failed", detail: `Step ${pos} is missing` };
 
-    let info = cache.get(row.business_id);
+    // D5: the sequence's own number (empty = the default), one template load per business and number.
+    const numberId = seq.number_id || "";
+    const key = row.business_id + ":" + numberId;
+    let info = cache.get(key);
     if (!info) {
       try {
-        info = { ok: await loadVerifiedTemplates(env, row.business_id) };
+        info = { ok: await loadVerifiedTemplates(env, row.business_id, numberId) };
       } catch (err) {
         info = { error: msg(err) };
       }
-      cache.set(row.business_id, info);
+      cache.set(key, info);
     }
     if (info.error) return { status: "failed", detail: ("Could not load templates: " + info.error).slice(0, 300) };
     const { phoneNumberId, templates, accessToken } = info.ok;

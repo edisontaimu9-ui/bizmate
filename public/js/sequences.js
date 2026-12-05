@@ -21,6 +21,10 @@ const createStatus = document.getElementById("create-status");
 const formTitle = document.getElementById("form-title");
 const cancelEditBtn = document.getElementById("cancel-edit");
 let editingId = null;
+let formNumber = ""; // D5: the number this sequence sends from ("" = default number)
+const seqNumRow = document.getElementById("seq-number-row");
+const seqNumEl = document.getElementById("seq-number");
+let numbers = [];
 let editingStop = true;
 const enrollSeq = document.getElementById("enroll-seq");
 const enrollSearch = document.getElementById("enroll-search");
@@ -55,14 +59,54 @@ onAuthStateChanged(getAuth(), (user) => {
   else loadAll();
 });
 
-async function loadAll() {
+// D5: the sequence's number. Shown only with two or more connected numbers.
+async function loadNumbers() {
   try {
-    const data = await apiFetch("/api/templates");
+    const r = await apiFetch("/api/conversations/numbers");
+    numbers = Array.isArray(r) ? r : [];
+  } catch (err) {
+    console.error(err);
+    numbers = [];
+  }
+  if (!seqNumEl || !seqNumRow) return;
+  seqNumEl.innerHTML = "";
+  for (const n of numbers) {
+    const o = document.createElement("option");
+    o.value = n.is_default ? "" : n.id; // the default is sent as empty, same as before D5
+    o.textContent = n.is_default ? `${n.label} (default)` : n.label;
+    seqNumEl.appendChild(o);
+  }
+  seqNumEl.value = formNumber;
+  seqNumRow.style.display = numbers.length > 1 ? "" : "none";
+}
+
+function numberLabel(id) {
+  const n = numbers.find((x) => (id ? x.id === id : x.is_default));
+  return n ? n.label : "";
+}
+
+async function loadTemplatesList() {
+  try {
+    const data = await apiFetch("/api/templates" + (formNumber ? "?number=" + encodeURIComponent(formNumber) : ""));
     templates = (Array.isArray(data.templates) ? data.templates : []).filter((t) => t.manualSendable);
   } catch (err) {
     templates = [];
     createErr.textContent = "Could not load templates: " + errText(err);
   }
+}
+
+if (seqNumEl) {
+  seqNumEl.addEventListener("change", async () => {
+    formNumber = seqNumEl.value;
+    createErr.textContent = "";
+    await loadTemplatesList();
+    for (const box of stepsBox.children) fillTemplateSelect(box);
+  });
+}
+
+async function loadAll() {
+  await loadNumbers();
+  await loadTemplatesList();
   if (stepsBox.children.length === 0) addStep();
   else for (const box of stepsBox.children) fillTemplateSelect(box);
   try {
@@ -256,10 +300,10 @@ createBtn.addEventListener("click", async () => {
   createBtn.disabled = true;
   try {
     if (editingId) {
-      await apiFetch("/api/sequences/update", { method: "POST", body: { sequenceId: editingId, name, stopOnReply: editingStop, steps } });
+      await apiFetch("/api/sequences/update", { method: "POST", body: { sequenceId: editingId, name, stopOnReply: editingStop, steps, numberId: formNumber } });
       createStatus.textContent = `Updated "${name}".`;
     } else {
-      await apiFetch("/api/sequences", { method: "POST", body: { name, stopOnReply: true, steps } });
+      await apiFetch("/api/sequences", { method: "POST", body: { name, stopOnReply: true, steps, numberId: formNumber } });
       createStatus.textContent = `Saved "${name}" with ${steps.length} step(s).`;
     }
     resetForm();
@@ -288,8 +332,15 @@ cancelEditBtn.addEventListener("click", () => {
   resetForm();
 });
 
-function startEdit(q) {
+async function startEdit(q) {
   createErr.textContent = "";
+  // D5: load the templates of the number this sequence sends from before filling the steps.
+  const qNumber = q.numberId || "";
+  if (qNumber !== formNumber) {
+    formNumber = qNumber;
+    if (seqNumEl) seqNumEl.value = formNumber;
+    await loadTemplatesList();
+  }
   createStatus.textContent = "";
   editingId = q.id;
   editingStop = q.stopOnReply !== false;
@@ -456,6 +507,7 @@ async function loadSequences() {
       div.innerHTML =
         `<strong>${escapeHtml(q.name)}</strong><br>` +
         `<span class="tpl-meta">${escapeHtml(stepsText)}</span><br>` +
+        (numbers.length > 1 ? `<span class="tpl-meta">Sends from: ${escapeHtml(numberLabel(q.numberId) || "default number")}</span><br>` : "") +
         `<span class="tpl-meta">${escapeHtml(parts.length ? parts.join(", ") : "No contacts enrolled")}</span>`;
       if (c.active) {
         const b = document.createElement("button");

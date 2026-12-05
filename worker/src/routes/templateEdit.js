@@ -3,6 +3,7 @@ import { requireBusiness } from "../middleware/requireBusiness.js";
 import { query } from "../lib/db.js";
 import { HttpError, json } from "../lib/http.js";
 import { loadVerifiedTemplates } from "./templates.js";
+import { cleanNumberId } from "../lib/numberLookup.js";
 import { buildTemplatePayload } from "./templateCreate.js";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
@@ -66,7 +67,7 @@ export async function editTemplate(request, env) {
   const id = String((input && input.id) ?? "").trim();
   if (!ID_RE.test(id)) throw new HttpError("Template id looks wrong", 422);
 
-  const { templates, accessToken } = await loadVerifiedTemplates(env, businessId);
+  const { templates, accessToken } = await loadVerifiedTemplates(env, businessId, cleanNumberId(input && input.numberId));
   const tpl = templates.find((t) => t.id === id);
   if (!tpl) throw new HttpError("Template not found in your WhatsApp Business Account", 404);
   if (!tpl.editable) throw new HttpError(tpl.editableReason || "This template cannot be edited here", 422);

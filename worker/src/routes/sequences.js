@@ -3,6 +3,7 @@ import { requireBusiness } from "../middleware/requireBusiness.js";
 import { query } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 import { loadVerifiedTemplates } from "./templates.js";
+import { cleanNumberId } from "../lib/numberLookup.js";
 import { parseVariables, parseHeaderMedia } from "./templateSend.js";
 
 const MAX_STEPS = 10;
@@ -12,8 +13,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const NAME_RE = /^[a-z0-9_]{1,512}$/;
 const LANG_RE = /^[A-Za-z]{2,3}(_[A-Za-z0-9]{2,4})?$/;
 
-async function validateSteps(env, businessId, rawSteps) {
-  const { templates } = await loadVerifiedTemplates(env, businessId);
+async function validateSteps(env, businessId, rawSteps, numberId = "") {
+  const { templates } = await loadVerifiedTemplates(env, businessId, numberId);
   return rawSteps.map((s, i) => {
     const n = i + 1;
     const templateName = String((s && s.templateName) || "");
@@ -66,13 +67,21 @@ export async function createSequence(request, env) {
   if (rawSteps.length === 0) throw new HttpError("Add at least one step", 422);
   if (rawSteps.length > MAX_STEPS) throw new HttpError(`At most ${MAX_STEPS} steps`, 422);
 
-  const steps = await validateSteps(env, businessId, rawSteps);
+  const numberId = cleanNumberId(body.numberId); // D5: empty = default number
+  const steps = await validateSteps(env, businessId, rawSteps, numberId);
 
-  const seq = await query(
-    env,
-    "INSERT INTO drip_sequences (business_id, name, stop_on_reply) VALUES ($1::text, $2::text, $3::boolean) RETURNING id",
-    [businessId, name, body.stopOnReply === false ? "false" : "true"]
-  );
+  // number_id is only written for a non-default number, so the default path works without the column.
+  const seq = numberId
+    ? await query(
+        env,
+        "INSERT INTO drip_sequences (business_id, name, stop_on_reply, number_id) VALUES ($1::text, $2::text, $3::boolean, $4::uuid) RETURNING id",
+        [businessId, name, body.stopOnReply === false ? "false" : "true", numberId]
+      )
+    : await query(
+        env,
+        "INSERT INTO drip_sequences (business_id, name, stop_on_reply) VALUES ($1::text, $2::text, $3::boolean) RETURNING id",
+        [businessId, name, body.stopOnReply === false ? "false" : "true"]
+      );
   const sequenceId = seq[0] && seq[0].id;
   if (!sequenceId) throw new Error("Could not create sequence");
   try {
@@ -113,7 +122,7 @@ export async function listSequences(request, env) {
   const businessId = await requireBusiness(env, uid);
   const seqs = await query(
     env,
-    "SELECT id, name, stop_on_reply FROM drip_sequences WHERE business_id = $1 AND active = true ORDER BY created_at DESC LIMIT 20",
+    "SELECT * FROM drip_sequences WHERE business_id = $1 AND active = true ORDER BY created_at DESC LIMIT 20",
     [businessId]
   );
   const steps = await query(
@@ -133,6 +142,7 @@ export async function listSequences(request, env) {
       return {
         id: q.id,
         name: q.name,
+        numberId: q.number_id || null,
         stopOnReply: q.stop_on_reply === true || q.stop_on_reply === "t" || q.stop_on_reply === "true",
         steps: steps
           .filter((s) => s.sequence_id === q.id)
@@ -240,14 +250,25 @@ export async function updateSequence(request, env) {
     throw new HttpError("Contacts are still waiting in this sequence. Stop them first, then edit.", 409);
   }
 
-  // Validate everything before changing anything.
-  const steps = await validateSteps(env, businessId, rawSteps);
+  // Validate everything before changing anything. D5: a body without numberId keeps the sequence's
+  // number; a body with numberId "" moves it to the default; a number id moves it to that number.
+  const changeNumber = body.numberId !== undefined;
+  const numberId = changeNumber ? cleanNumberId(body.numberId) : null;
+  let useNumber = numberId;
+  if (!changeNumber) {
+    const cur = await query(env, "SELECT * FROM drip_sequences WHERE id = $1::uuid AND business_id = $2", [sequenceId, businessId]);
+    useNumber = (cur[0] && cur[0].number_id) || "";
+  }
+  const steps = await validateSteps(env, businessId, rawSteps, useNumber);
 
   await query(
     env,
     "UPDATE drip_sequences SET name = $1::text, stop_on_reply = $2::boolean WHERE id = $3::uuid AND business_id = $4",
     [name, body.stopOnReply === false ? "false" : "true", sequenceId, businessId]
   );
+  if (changeNumber) {
+    await query(env, "UPDATE drip_sequences SET number_id = $1::uuid WHERE id = $2::uuid AND business_id = $3", [numberId || null, sequenceId, businessId]);
+  }
   await query(env, "DELETE FROM drip_steps WHERE sequence_id = $1::uuid AND business_id = $2", [sequenceId, businessId]);
   await insertSteps(env, businessId, sequenceId, steps);
   return json({ id: sequenceId, steps: steps.length });
