@@ -1,7 +1,7 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireMember, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { selectOne, selectMany, insertOne, updateOne, query } from "../lib/db.js";
-import { sendingNumberFor } from "../lib/numberLookup.js";
+import { sendingNumberFor, defaultNumberForBusiness } from "../lib/numberLookup.js";
 import { listInboxNumbers } from "../lib/inboxNumbers.js";
 import { parseConversationFilters, buildConversationQuery } from "../lib/conversationSearch.js";
 import { ownerMediaKind, ownerMediaRule, cleanFileName } from "../lib/chatMedia.js";
@@ -116,18 +116,27 @@ export async function updateConversationStatus(request, env, params) {
     throw new HttpError("status must be 'assistant', 'human', or 'closed'", 422);
   }
 
-  // Reopening a closed chat (C9). A customer can have only one open chat, so if they wrote
+  // Reopening a closed chat (C9). A customer can have only one open chat per number, so if they wrote
   // again and got a new one, say so instead of failing. The chat comes back as "assistant"
   // first; "human" then goes through the normal take-over steps below.
   let current = existing;
   if (existing.status === "closed" && body.status !== "closed") {
     const taken = () => new HttpError("This customer already has an open chat. Open that one instead.", 409);
-    const other = await query(
+    // D2b: one open chat per customer AND number. A null number means the default number.
+    const others = await query(
       env,
-      "select id from conversations where business_id = $1 and customer_id = $2 and status <> 'closed' and id <> $3 limit 1",
+      "select id, number_id from conversations where business_id = $1 and customer_id = $2 and status <> 'closed' and id <> $3",
       [businessId, existing.customer_id, existing.id]
     );
-    if (other.length) throw taken();
+    if (others.length) {
+      const mine = existing.number_id || null;
+      let defId = null;
+      if (mine === null || others.some((o) => !o.number_id)) {
+        const def = await defaultNumberForBusiness(env, businessId).catch(() => null);
+        defId = def && def.id ? def.id : null;
+      }
+      if (others.some((o) => (o.number_id || defId) === (mine || defId))) throw taken();
+    }
     try {
       current = await updateOne(env, "conversations", { id: params.id, business_id: businessId }, { status: "assistant", awaiting_route: false });
     } catch (err) {

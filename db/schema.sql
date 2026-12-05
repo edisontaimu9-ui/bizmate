@@ -732,3 +732,13 @@ create table if not exists number_members (
 create index if not exists number_members_business_uid_idx on number_members (business_id, uid);
 alter table number_members enable row level security;
 alter table business_members add column if not exists numbers_limited boolean not null default false;
+
+-- D2b: one open chat per customer AND number (a null number counts as one "no number" slot).
+-- Run in this order, each as its own call. The new index is created first so a customer is
+-- never unprotected; the old per-customer index is dropped last. Until the drop is run, the
+-- Worker keeps the old behaviour (one chat that follows the last number used).
+create unique index if not exists conversations_one_open_per_customer_number
+  on conversations (customer_id, coalesce(number_id, '00000000-0000-0000-0000-000000000000'::uuid))
+  where status <> 'closed';
+drop index if exists conversations_one_open_per_customer;
+-- end D2b

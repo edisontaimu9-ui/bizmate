@@ -1,4 +1,5 @@
-import { selectOne, selectMany, insertOne, updateOne } from "./db.js";
+import { query, selectOne, selectMany, insertOne, updateOne } from "./db.js";
+import { defaultNumberForBusiness } from "./numberLookup.js";
 import { normalizePhone } from "./phone.js";
 
 // Both helpers are race-safe: if two deliveries for the same new customer
@@ -39,6 +40,76 @@ async function latestConversation(env, businessId, customerId) {
 // wrote to, so replies leave from the right number. Without the column (SQL not run) or
 // without a numberId nothing changes.
 export async function findOrCreateActiveConversation(env, businessId, customerId, numberId = null) {
+  // D2b: with a number, the same customer gets one open chat PER number. Returns null when
+  // this path does not apply (no number, column missing, no open chat yet), and the
+  // original single-chat path below then runs unchanged.
+  if (numberId) {
+    const perNumber = await perNumberConversation(env, businessId, customerId, numberId);
+    if (perNumber) return perNumber;
+  }
+  return legacyActiveConversation(env, businessId, customerId, numberId);
+}
+
+function msgOf(err) {
+  return err instanceof Error ? err.message : String(err);
+}
+
+// A chat with a null number_id belongs to the business default number.
+async function chatOnNumber(env, businessId, rows, numberId) {
+  const exact = rows.find((r) => r.number_id === numberId);
+  if (exact) return exact;
+  const nulls = rows.filter((r) => !r.number_id);
+  if (!nulls.length) return null;
+  let def = null;
+  try {
+    def = await defaultNumberForBusiness(env, businessId);
+  } catch (err) {
+    console.error("default number read failed (chat match):", msgOf(err));
+  }
+  return def && def.id && def.id === numberId ? nulls[0] : null;
+}
+
+async function openChats(env, businessId, customerId) {
+  try {
+    return await query(
+      env,
+      "select * from conversations where business_id = $1 and customer_id = $2 and status <> 'closed' order by created_at desc",
+      [businessId, customerId]
+    );
+  } catch (err) {
+    console.error("open chats read failed (D2b):", msgOf(err));
+    return [];
+  }
+}
+
+async function perNumberConversation(env, businessId, customerId, numberId) {
+  const open = await openChats(env, businessId, customerId);
+  if (!open.length || !("number_id" in open[0])) return null; // nothing open, or no column: legacy path
+  const match = await chatOnNumber(env, businessId, open, numberId);
+  if (match) return match;
+
+  // Open chats exist, but only on other numbers: start a separate chat on this one.
+  try {
+    return await insertOne(env, "conversations", {
+      business_id: businessId,
+      customer_id: customerId,
+      status: "assistant",
+      number_id: numberId,
+    });
+  } catch (err) {
+    const raced = await chatOnNumber(env, businessId, await openChats(env, businessId, customerId), numberId);
+    if (raced) return raced;
+    // The old one-open-chat-per-customer index is still there (SQL not run yet): keep the old
+    // behaviour, the open chat follows the number the customer wrote to.
+    if (/conversations_one_open_per_customer/.test(msgOf(err))) {
+      console.error("D2b index not applied, chat follows the number:", msgOf(err));
+      return followNumber(env, open[0], numberId);
+    }
+    throw err;
+  }
+}
+
+async function legacyActiveConversation(env, businessId, customerId, numberId = null) {
   const latest = await latestConversation(env, businessId, customerId);
   if (latest && latest.status !== "closed") return numberId ? followNumber(env, latest, numberId) : latest;
 
@@ -49,8 +120,8 @@ export async function findOrCreateActiveConversation(env, businessId, customerId
         return await insertOne(env, "conversations", { ...base, number_id: numberId });
       } catch (err) {
         // Column missing or the number row just went away: start the chat without it.
-        if (!/number_id/.test(err instanceof Error ? err.message : String(err))) throw err;
-        console.error("conversation number_id not stored:", err instanceof Error ? err.message : String(err));
+        if (!/number_id/.test(msgOf(err))) throw err;
+        console.error("conversation number_id not stored:", msgOf(err));
       }
     }
     return await insertOne(env, "conversations", base);
