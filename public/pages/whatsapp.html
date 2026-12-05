@@ -24,6 +24,19 @@
     .method li{margin-bottom:8px}
     .method .note{background:rgba(15,122,110,.09);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13px}
     .method .warn{background:rgba(180,83,9,.1);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13px}
+    .nh-pill{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px}
+    .nh-green{background:#e3f4ea;color:#14663a}
+    .nh-yellow{background:#fff3d6;color:#a06c00}
+    .nh-red{background:#fde8e6;color:#b3261e}
+    .nh-unknown{background:#f3f3f3;color:#6b7573}
+    html[data-theme="dark"] .nh-green{background:#16352a;color:#7fd6a4}
+    html[data-theme="dark"] .nh-yellow{background:#3a2f10;color:#f2c14e}
+    html[data-theme="dark"] .nh-red{background:#3d1b18;color:#ff9b92}
+    html[data-theme="dark"] .nh-unknown{background:#232d2b;color:#9aa5a3}
+    .nh-row{display:flex;gap:10px;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);font-size:14px}
+    .nh-row span:first-child{color:#6b7573}
+    .nh-row span:last-child{text-align:right;word-break:break-word}
+    .nh-why{margin:10px 0 0;padding-left:18px;font-size:13px}
   </style>
 </head>
 <body>
@@ -55,6 +68,15 @@
         <h3>Connection status</h3>
         <p id="status-line" style="margin-top: 6px;">Loading…</p>
         <p id="status-detail" style="margin-top: 6px; font-size: 13px; color:#6b7573;"></p>
+      </div>
+
+      <div class="form-card" id="health-card" style="display:none;">
+        <h3>Number health</h3>
+        <p id="health-pill" style="margin-top:6px;"></p>
+        <ul class="nh-why" id="health-why"></ul>
+        <div id="health-rows" style="margin-top:8px;"></div>
+        <div class="item-meta" id="health-note" style="margin-top:8px;"></div>
+        <button type="button" class="secondary-btn" id="health-refresh" style="margin-top:10px;">Check again</button>
       </div>
 
       <div class="form-card">
@@ -246,7 +268,8 @@
   </div>
 
   <script type="module" src="../js/whatsapp.js?v=3"></script>
+  <script type="module" src="../js/number-health.js?v=1"></script>
   <script src="../js/nav.js?v=2"></script>
-  <script type="module" src="../js/bell.js?v=2"></script>
+  <script type="module" src="../js/bell.js?v=3"></script>
 </body>
 </html>

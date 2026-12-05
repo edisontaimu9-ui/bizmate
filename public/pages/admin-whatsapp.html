@@ -12,6 +12,17 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <script src="/js/pwa.js" defer></script>
   <link rel="stylesheet" href="/css/theme.css">
+  <style>
+    .nh-pill{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px}
+    .nh-green{background:#e3f4ea;color:#14663a}
+    .nh-yellow{background:#fff3d6;color:#a06c00}
+    .nh-red{background:#fde8e6;color:#b3261e}
+    .nh-unknown{background:#f3f3f3;color:#6b7573}
+    html[data-theme="dark"] .nh-green{background:#16352a;color:#7fd6a4}
+    html[data-theme="dark"] .nh-yellow{background:#3a2f10;color:#f2c14e}
+    html[data-theme="dark"] .nh-red{background:#3d1b18;color:#ff9b92}
+    html[data-theme="dark"] .nh-unknown{background:#232d2b;color:#9aa5a3}
+  </style>
   <script src="/js/theme.js"></script>
   <script src="/js/button-feedback.js?v=1"></script>
 </head>
@@ -61,6 +72,13 @@
         </div>
 
         <div class="form-card">
+          <h3>Number health, every business</h3>
+          <p style="font-size:14px;color:#6b7573;margin-bottom:8px;">Last stored check for each connected number, worst first. BizMate rechecks one number about every 30 minutes. Tap Check now to ask Meta right away.</p>
+          <div id="health-list"></div>
+          <div class="error-text" id="health-error"></div>
+        </div>
+
+        <div class="form-card">
           <h3>Shared numbers</h3>
           <div id="num-list" style="margin-bottom:12px;"></div>
           <form id="num-form" autocomplete="off">
@@ -76,6 +94,6 @@
     </div>
   </div>
 
-  <script type="module" src="../js/admin-whatsapp.js?v=3"></script>
+  <script type="module" src="../js/admin-whatsapp.js?v=4"></script>
 </body>
 </html>

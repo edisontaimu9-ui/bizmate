@@ -50,6 +50,7 @@ import { simulateMessage } from "./routes/simulate.js";
 import { getWhatsAppAccount, updateWhatsAppAccount, disconnectWhatsAppAccount } from "./routes/whatsappAccount.js";
 import { verifyWebhook, receiveWebhook } from "./routes/whatsappWebhook.js";
 import { getAdminWhatsapp, updateAdminWhatsapp, addSharedNumber, removeSharedNumber } from "./routes/adminWhatsapp.js";
+import { getNumberHealth, getAdminHealth, refreshAdminHealth } from "./routes/numberHealth.js";
 
 // path patterns support a single ":id" segment — enough for this API's shape.
 const routes = [
@@ -175,10 +176,13 @@ const routes = [
   ["GET", "/api/whatsapp", getWhatsAppAccount],
   ["PATCH", "/api/whatsapp", updateWhatsAppAccount],
   ["DELETE", "/api/whatsapp", disconnectWhatsAppAccount],
+  ["GET", "/api/whatsapp/health", getNumberHealth],
 
   // Platform admin: shared WhatsApp numbers and token, kept in the database.
   ["GET", "/api/admin/whatsapp", getAdminWhatsapp],
   ["PATCH", "/api/admin/whatsapp", updateAdminWhatsapp],
+  ["GET", "/api/admin/whatsapp/health", getAdminHealth],
+  ["POST", "/api/admin/whatsapp/health/refresh", refreshAdminHealth],
   ["POST", "/api/admin/whatsapp/numbers", addSharedNumber],
   ["DELETE", "/api/admin/whatsapp/numbers/:id", removeSharedNumber],
 

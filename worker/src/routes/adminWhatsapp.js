@@ -19,7 +19,7 @@ function randomHex(bytes) {
   return [...buf].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function requireAdmin(request, env) {
+export async function requireAdmin(request, env) {
   const identity = await requireAuth(request, env);
   const email = String(identity.email || "").trim().toLowerCase();
   if (!email || !identity.emailVerified) throw new HttpError("Not allowed", 403);

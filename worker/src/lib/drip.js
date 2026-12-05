@@ -3,6 +3,7 @@ import { noteFailure, pushFailures } from "./webpush.js";
 import { recoverStuck } from "./recover.js";
 import { runDueReminders } from "./reminders.js";
 import { runRoutingSweep } from "./routing.js";
+import { runHealthSweep } from "./numberHealth.js";
 import { runScheduledSends, tickBudget, CHUNK } from "./scheduler.js";
 import { loadVerifiedTemplates } from "../routes/templates.js";
 import { sendToCustomer, parseVariables, storedHeaderMedia } from "../routes/templateSend.js";
@@ -44,6 +45,9 @@ export async function runDueWork(env) {
   }
   await pushFailures(env, ctx.failed, "seq", "Sequence", "/pages/sequences.html"); // never throws
   await runRoutingSweep(env); // chats waiting for an agent (C7), last so it can never delay a send, never throws
+  // D4: number health, one number per tick, only when the send budget was not fully used
+  // (keeps a full tick inside the Workers Free subrequest limit). Never throws.
+  if (left > 0) await runHealthSweep(env);
 }
 
 async function runDripSteps(env, limit, ctx) {

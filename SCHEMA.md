@@ -56,3 +56,16 @@ changed routing. Actions: `invite_created`, `invite_revoked`, `member_joined`,
 No new table. The reports read `messages` (`sender`, `sent_by`, `created_at`, `conversation_id`)
 and never the message text. Optional index `messages_staff_idx` on `messages (business_id,
 created_at)` for rows where `sender = 'owner'`, so the staff reply lookup stays fast.
+
+## Number health (D4)
+`number_health` (one row per `phone_number_id`, primary key): `business_id`, `level`
+(`green`, `yellow`, `red`, `unknown`), `reasons` jsonb (array of plain sentences),
+`quality_rating`, `messaging_limit_tier`, `name_status`, `number_status`,
+`display_phone_number`, `verified_name` (all as Meta reports them, upper case for the
+ratings and statuses), `token_ok` (null when never checked), `error`, `checked_at`,
+`level_since` (when the level last changed; the bell shows a red number from this time)
+and `alerted_level` (the level the owner was last told about, so one push goes out per
+turn to red). Written by `worker/src/lib/numberHealth.js`. A row whose `phone_number_id`
+no longer matches the business's connected number is ignored by the bell. The last
+customer message, last send and failed sends are never stored: they are read from
+`messages` and `template_sends` on each check.

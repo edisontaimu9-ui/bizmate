@@ -645,3 +645,28 @@ alter table team_activity enable row level security;
 -- ---------------------------------------------------------------------------
 create index if not exists messages_staff_idx on messages (business_id, created_at) where sender = 'owner';
 
+
+-- D4: connection status and messaging health of a WhatsApp number. One row per
+-- phone_number_id, written by worker/src/lib/numberHealth.js (page load, scheduler
+-- tick, operator Check now). level: green, yellow, red, unknown. level_since is when
+-- the level last changed (the bell shows a red number from that time). alerted_level
+-- is the level the owner was last told about, so a push goes out once per turn to red.
+create table if not exists number_health (
+  phone_number_id text primary key,
+  business_id uuid not null references businesses(id) on delete cascade,
+  level text not null default 'unknown' check (level in ('green', 'yellow', 'red', 'unknown')),
+  reasons jsonb not null default '[]'::jsonb,
+  quality_rating text,
+  messaging_limit_tier text,
+  name_status text,
+  number_status text,
+  display_phone_number text,
+  verified_name text,
+  token_ok boolean,
+  error text,
+  checked_at timestamptz not null default now(),
+  level_since timestamptz not null default now(),
+  alerted_level text
+);
+create index if not exists number_health_business_idx on number_health (business_id);
+alter table number_health enable row level security;

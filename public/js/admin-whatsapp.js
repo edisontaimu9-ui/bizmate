@@ -52,6 +52,7 @@ function render(d) {
 async function load() {
   try {
     render(await apiFetch("/api/admin/whatsapp"));
+    loadHealth();
   } catch (err) {
     panel.style.display = "none";
     denied.style.display = "block";
@@ -108,3 +109,60 @@ document.querySelectorAll("[data-copy]").forEach((btn) => {
     setTimeout(() => (btn.textContent = "Copy"), 1500);
   });
 });
+
+// D4: number health of every connected number, all businesses.
+const healthList = document.getElementById("health-list");
+const healthError = document.getElementById("health-error");
+const LEVEL = { green: "Healthy", yellow: "Needs a look", red: "Needs action", unknown: "Not checked" };
+
+function when(iso) {
+  if (!iso) return "never";
+  const d = new Date(iso);
+  return isNaN(d) ? "never" : d.toLocaleString();
+}
+
+function renderHealth(d) {
+  healthError.classList.remove("visible");
+  if (!d.numbers.length) {
+    healthList.innerHTML = '<p style="font-size:14px;color:#6b7573;">No connected numbers yet.</p>';
+    return;
+  }
+  healthList.innerHTML = d.numbers.map((n) => {
+    const level = LEVEL[n.level] ? n.level : "unknown";
+    const why = (n.reasons || []).map((r) => "<div class=\"item-meta\">" + esc(r) + "</div>").join("");
+    return '<div style="padding:10px 0;border-bottom:1px solid var(--border)">' +
+      '<div style="display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><strong>' + esc(n.business_name) + "</strong>" +
+      '<div class="item-meta">' + esc(n.display_phone_number || n.phone_number_id) + " · " + esc(n.mode) + "</div></div>" +
+      '<span class="nh-pill nh-' + level + '">' + LEVEL[level] + "</span></div>" + why +
+      '<div class="item-meta">Quality ' + esc(n.quality_rating || "n/a") + " · limit " + esc(n.messaging_limit || "n/a") +
+      " · name " + esc(n.name_status || "n/a") + " · number " + esc(n.number_status || "n/a") + " · token " +
+      (n.token_ok === true ? "working" : n.token_ok === false ? "rejected" : "unchecked") + "</div>" +
+      '<div class="item-meta">Last customer message ' + esc(when(n.last_inbound_at)) + " · last sent " + esc(when(n.last_send_at)) +
+      " · failed today " + n.failed_1d + " of " + n.sends_1d + " · checked " + esc(when(n.checked_at)) + "</div>" +
+      '<button type="button" class="secondary-btn" style="width:auto;margin:8px 0 0;padding:8px 14px" data-check="' + esc(n.phone_number_id) + '">Check now</button></div>';
+  }).join("");
+  healthList.querySelectorAll("[data-check]").forEach((b) => {
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      b.textContent = "Checking…";
+      try {
+        renderHealth(await apiFetch("/api/admin/whatsapp/health/refresh", { method: "POST", body: { phoneNumberId: b.dataset.check } }));
+      } catch (x) {
+        healthError.textContent = x.message;
+        healthError.classList.add("visible");
+        b.disabled = false;
+        b.textContent = "Check now";
+      }
+    });
+  });
+}
+
+async function loadHealth() {
+  try {
+    renderHealth(await apiFetch("/api/admin/whatsapp/health"));
+  } catch (x) {
+    healthList.textContent = "";
+    healthError.textContent = x.message;
+    healthError.classList.add("visible");
+  }
+}

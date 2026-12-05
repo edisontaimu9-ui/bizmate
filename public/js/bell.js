@@ -128,7 +128,7 @@ import { apiFetch } from "./api.js";
       for (const p of problems) {
         const a = document.createElement("a");
         a.className = "bell-row bell-alert";
-        a.href = p.href === "sequences.html" ? "sequences.html" : "templates.html";
+        a.href = p.href === "sequences.html" || p.href === "whatsapp.html" ? p.href : "templates.html";
         const t = document.createElement("div");
         t.className = "bell-name";
         t.textContent = p.title;

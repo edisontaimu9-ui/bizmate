@@ -2,6 +2,7 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { requireMember, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { query } from "../lib/db.js";
 import { json } from "../lib/http.js";
+import { redNumbersFor } from "../lib/numberHealth.js";
 
 const AT = "to_char(max(%COL%) AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS at";
 const MAX_ALERTS = 15;
@@ -26,7 +27,7 @@ async function safe(label, promise) {
 //   (template gone, file missing, templates could not load). Meta errors are
 //   left out there because template_sends already shows them.
 export async function buildAlerts(env, businessId) {
-  const [sends, scheduled, drips] = await Promise.all([
+  const [sends, scheduled, drips, numbers] = await Promise.all([
     safe("sends", query(
       env,
       "SELECT template_name, coalesce(nullif(error, ''), 'Send failed') AS detail, count(*) AS n, " +
@@ -55,6 +56,7 @@ export async function buildAlerts(env, businessId) {
         "GROUP BY q.name, 2 ORDER BY max(e.processed_at) DESC LIMIT 10",
       [businessId]
     )),
+    safe("number", redNumbersFor(env, businessId)),
   ]);
 
   const out = [];
@@ -83,6 +85,17 @@ export async function buildAlerts(env, businessId) {
       detail: clip(r.detail) || "Failed",
       at: r.at,
       href: "sequences.html",
+    });
+  }
+  // D4: a red WhatsApp number stays in the list while it is red (at = when it turned red)
+  for (const r of numbers) {
+    const why = Array.isArray(r.reasons) && r.reasons.length ? r.reasons.join(" ") : "Open the WhatsApp page.";
+    out.push({
+      kind: "number",
+      title: r.display_phone_number ? `WhatsApp number ${clip(r.display_phone_number, 40)} needs attention` : "WhatsApp number needs attention",
+      detail: clip(why),
+      at: r.at,
+      href: "whatsapp.html",
     });
   }
   out.sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
