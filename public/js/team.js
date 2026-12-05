@@ -37,6 +37,7 @@ async function load() {
     // A manager cannot invite managers.
     $("inv-manager-opt").hidden = you.role !== "owner";
     if (you.role !== "owner") $("inv-role").value = "agent";
+    renderRouting(data.routing);
     renderMembers(data.members);
     renderInvites(data.invites);
   } catch (err) {
@@ -59,8 +60,20 @@ function renderMembers(members) {
     const who = el("div", undefined, "tm-who");
     const label = (m.display_name || m.email || m.uid) + (m.uid === you.uid ? " (you)" : "");
     who.append(el("div", label, "tm-name"), el("div", cap(m.role) + (m.email && m.display_name ? " · " + m.email : "") + (m.created_at ? " · joined " + when(m.created_at) : ""), "tm-sub"));
+    if (m.role === "agent") {
+      const pill = el("span", m.available ? "Available" : "Away", "tm-pill " + (m.available ? "on" : "off"));
+      who.firstChild.appendChild(pill);
+      const n = Number(m.open_chats) || 0;
+      who.lastChild.textContent += " · " + n + " open chat" + (n === 1 ? "" : "s");
+    }
     row.appendChild(who);
     const acts = el("div", undefined, "tm-acts");
+    if (m.role === "agent") {
+      const t = el("button", m.available ? "Set away" : "Set available", "small-btn secondary-btn");
+      t.type = "button";
+      t.addEventListener("click", () => setAvailable(m, !m.available, t));
+      acts.appendChild(t);
+    }
     if (you.role === "owner" && m.role !== "owner") {
       const sel = el("select");
       for (const r of ["manager", "agent"]) {
@@ -80,6 +93,48 @@ function renderMembers(members) {
     }
     row.appendChild(acts);
     box.appendChild(row);
+  }
+}
+
+function renderRouting(r) {
+  r = r || { mode: "off", max_open: 10, sticky: true };
+  $("rt-mode").value = r.mode;
+  $("rt-max").value = r.max_open;
+  $("rt-sticky").checked = !!r.sticky;
+}
+
+$("rt-save").addEventListener("click", async () => {
+  const btn = $("rt-save");
+  say("rt-error", "");
+  $("rt-ok").style.display = "none";
+  btn.disabled = true;
+  try {
+    const data = await apiFetch("/api/routing", {
+      method: "PATCH",
+      body: { mode: $("rt-mode").value, max_open: Number($("rt-max").value), sticky: $("rt-sticky").checked },
+    });
+    renderRouting(data.routing);
+    $("rt-ok").style.display = "block";
+    await load(); // a saved "on" can hand out waiting chats, so refresh the workload
+  } catch (err) {
+    say("rt-error", err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+async function setAvailable(m, available, btn) {
+  say("mem-error", "");
+  btn.disabled = true;
+  try {
+    await apiFetch("/api/team/members/" + encodeURIComponent(m.uid) + "/availability", {
+      method: "PATCH",
+      body: { available },
+    });
+    await load();
+  } catch (err) {
+    say("mem-error", err.message);
+    btn.disabled = false;
   }
 }
 

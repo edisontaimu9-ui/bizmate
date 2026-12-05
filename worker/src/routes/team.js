@@ -2,6 +2,7 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { requireMember, MANAGER_UP, OWNER } from "../middleware/requireBusiness.js";
 import { json, HttpError } from "../lib/http.js";
 import { listTeam, createInvite, revokeInvite, joinWithCode, changeRole, removeMember } from "../lib/team.js";
+import { getRouting } from "../lib/routing.js";
 
 async function actor(request, env, roles = MANAGER_UP) {
   const { uid } = await requireAuth(request, env);
@@ -9,10 +10,10 @@ async function actor(request, env, roles = MANAGER_UP) {
   return { uid, role: m.role, businessId: m.businessId };
 }
 
-// GET /api/team -> { you: {uid, role}, members, invites }  (owner and manager)
+// GET /api/team -> { you: {uid, role}, members (with available, open_chats), invites, routing }  (owner and manager)
 export async function getTeam(request, env) {
   const a = await actor(request, env);
-  return json({ you: { uid: a.uid, role: a.role }, ...(await listTeam(env, a.businessId)) });
+  return json({ you: { uid: a.uid, role: a.role }, ...(await listTeam(env, a.businessId)), routing: await getRouting(env, a.businessId) });
 }
 
 // POST /api/team/invites { role: "manager" | "agent" } -> { id, role, code, expires_at }

@@ -88,7 +88,7 @@ export async function assignConversation(env, actor, conversationId, target) {
   if (!isManager) guard = to === null ? " and assigned_to = $4" : " and assigned_to is null";
   const rows = await query(
     env,
-    `update conversations set assigned_to = $3, assigned_at = case when $3::text is null then null else now() end, assigned_by = $4
+    `update conversations set assigned_to = $3, assigned_at = case when $3::text is null then null else now() end, assigned_by = $4, awaiting_route = false
       where id = $1 and business_id = $2 and status <> 'closed'${guard} returning *`,
     values
   );
@@ -109,7 +109,7 @@ export async function claimIfUnassigned(env, actor, conversation) {
   if (conversation.assigned_to) return false;
   const rows = await query(
     env,
-    `update conversations set assigned_to = $3, assigned_at = now(), assigned_by = $3
+    `update conversations set assigned_to = $3, assigned_at = now(), assigned_by = $3, awaiting_route = false
       where id = $1 and business_id = $2 and assigned_to is null and status <> 'closed' returning id`,
     [conversation.id, actor.businessId, actor.uid]
   );

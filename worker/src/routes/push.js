@@ -59,11 +59,11 @@ export async function unsubscribePush(request, env) {
   return json({ ok: true });
 }
 
-// POST /api/push/test  -> sends a push to every device of the caller's business
+// POST /api/push/test  -> sends a push to the caller's own devices
 export async function testPush(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid, { roles: ANY_ROLE });
   if (!pushConfigured(env)) throw new HttpError("Push is not set up on the server", 400);
-  const r = await pushToBusiness(env, businessId, { body: "Test notification. Push is working." });
+  const r = await pushToBusiness(env, businessId, { body: "Test notification. Push is working.", toUid: uid });
   return json({ sent: r.sent, removed: r.removed, failed: r.failed });
 }

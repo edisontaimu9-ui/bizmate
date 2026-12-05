@@ -58,7 +58,9 @@ function checkUid(uid) {
 export async function listTeam(env, businessId) {
   const members = await query(
     env,
-    `SELECT m.uid, m.role, m.created_at, u.email, u.display_name
+    `SELECT m.uid, m.role, m.created_at, m.available, u.email, u.display_name,
+            (SELECT count(*)::int FROM conversations c
+              WHERE c.business_id = m.business_id AND c.assigned_to = m.uid AND c.status <> 'closed') AS open_chats
        FROM business_members m LEFT JOIN users u ON u.id = m.uid
       WHERE m.business_id = $1
       ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'manager' THEN 1 ELSE 2 END, m.created_at`,
@@ -161,6 +163,15 @@ export async function removeMember(env, businessId, actor, targetUid) {
   const m = await targetMember(env, businessId, targetUid);
   if (m.uid === actor.uid) throw new HttpError("You cannot remove yourself", 403);
   if (!canRemove(actor.role, m.role)) throw new HttpError("Your role cannot remove this person", 403);
+  // With automatic routing on, their open chats that wait for a person go back into the
+  // queue (the foreign key frees them) instead of sitting unassigned.
+  await query(
+    env,
+    `UPDATE conversations SET awaiting_route = true
+      WHERE business_id = $1 AND assigned_to = $2 AND status = 'human'
+        AND EXISTS (SELECT 1 FROM routing_settings r WHERE r.business_id = $1 AND r.mode <> 'off')`,
+    [businessId, m.uid]
+  );
   // Their phone must stop getting this business's pushes at once.
   await query(env, `DELETE FROM push_subscriptions WHERE business_id = $1 AND user_uid = $2`, [businessId, m.uid]);
   await query(env, `DELETE FROM business_members WHERE business_id = $1 AND uid = $2 AND role <> 'owner'`, [businessId, m.uid]);

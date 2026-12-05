@@ -2,6 +2,7 @@ import { query, updateOne } from "./db.js";
 import { noteFailure, pushFailures } from "./webpush.js";
 import { recoverStuck } from "./recover.js";
 import { runDueReminders } from "./reminders.js";
+import { runRoutingSweep } from "./routing.js";
 import { runScheduledSends, tickBudget, CHUNK } from "./scheduler.js";
 import { loadVerifiedTemplates } from "../routes/templates.js";
 import { sendToCustomer, parseVariables, storedHeaderMedia } from "../routes/templateSend.js";
@@ -42,6 +43,7 @@ export async function runDueWork(env) {
     console.error("drip run failed", msg(err));
   }
   await pushFailures(env, ctx.failed, "seq", "Sequence", "/pages/sequences.html"); // never throws
+  await runRoutingSweep(env); // chats waiting for an agent (C7), last so it can never delay a send, never throws
 }
 
 async function runDripSteps(env, limit, ctx) {

@@ -19,6 +19,7 @@ import { listSavedRepliesRoute, createSavedReplyRoute, updateSavedReplyRoute, de
 import { listNotesRoute, addNoteRoute, deleteNoteRoute } from "./routes/conversationNotes.js";
 import { listRemindersRoute, addReminderRoute, finishReminderRoute, listDueRemindersRoute } from "./routes/reminders.js";
 import { getTeam, postInvite, deleteInvite, joinTeam, patchMember, deleteMember } from "./routes/team.js";
+import { getAvailability, patchMyAvailability, patchMemberAvailability, patchRouting } from "./routes/routing.js";
 import { runScheduledHttp } from "./routes/runScheduled.js";
 import { updateCustomerConsent } from "./routes/conversations.js";
 import { json, errorResponse, HttpError } from "./lib/http.js";
@@ -160,6 +161,10 @@ const routes = [
   ["POST", "/api/team/join", joinTeam],
   ["PATCH", "/api/team/members/:uid", patchMember],
   ["DELETE", "/api/team/members/:uid", deleteMember],
+  ["PATCH", "/api/team/members/:uid/availability", patchMemberAvailability],
+  ["GET", "/api/availability", getAvailability],
+  ["PATCH", "/api/availability", patchMyAvailability],
+  ["PATCH", "/api/routing", patchRouting],
 
   ["POST", "/api/dev/simulate-message", simulateMessage],
 

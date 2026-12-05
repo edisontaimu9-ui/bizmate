@@ -105,7 +105,7 @@ export async function updateConversationStatus(request, env, params) {
     throw new HttpError("Someone else got this chat first. Reload to see who has it.", 409);
   }
 
-  const updated = await updateOne(env, "conversations", { id: params.id, business_id: businessId }, { status: body.status });
+  const updated = await updateOne(env, "conversations", { id: params.id, business_id: businessId }, { status: body.status, awaiting_route: false });
   return json(updated);
 }
 

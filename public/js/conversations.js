@@ -16,7 +16,52 @@ async function start() {
   await loadCounts(true);
   loadConversations();
   if (role !== "agent") loadPeople();
+  else loadAvailability();
 }
+
+// An agent's Available switch. While Away they get no automatic chats and no push
+// for chats nobody holds yet. Chats they already hold stay theirs.
+const availBar = document.getElementById("avail-bar");
+const availText = document.getElementById("avail-text");
+const availBtn = document.getElementById("avail-btn");
+const availError = document.getElementById("avail-error");
+let availNow = true;
+const AUTO_TEXT = { round_robin: "New chats are shared out in turn.", least_busy: "New chats go to whoever has the fewest open chats.", off: "" };
+
+async function loadAvailability() {
+  try {
+    const d = await apiFetch("/api/availability");
+    if (d.you.role !== "agent") return;
+    availNow = d.you.available;
+    const open = d.you.open_chats;
+    const cap = d.routing.mode !== "off" ? ` of ${d.routing.max_open}` : "";
+    availText.textContent =
+      (availNow ? "You are available. " : "You are away: no new chats are assigned to you. ") +
+      `${open}${cap} open chat${open === 1 && !cap ? "" : "s"}. ` +
+      (AUTO_TEXT[d.routing.mode] || "");
+    availBtn.textContent = availNow ? "Go away" : "I am available";
+    availBar.style.display = "block";
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+availBtn.addEventListener("click", async () => {
+  availError.textContent = "";
+  availError.classList.remove("visible");
+  availBtn.disabled = true;
+  try {
+    await apiFetch("/api/availability", { method: "PATCH", body: { available: !availNow } });
+    await loadAvailability();
+    await loadCounts();
+    loadConversations();
+  } catch (err) {
+    availError.textContent = err.message;
+    availError.classList.add("visible");
+  } finally {
+    availBtn.disabled = false;
+  }
+});
 
 const listEl = document.getElementById("conv-list");
 const emptyState = document.getElementById("empty-state");

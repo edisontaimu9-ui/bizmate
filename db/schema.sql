@@ -597,3 +597,28 @@ alter table platform_admins enable row level security;
 
 -- Make yourself the admin (use the email you sign in with, already verified):
 -- insert into platform_admins (email) values ('your-email@example.com') on conflict do nothing;
+
+-- ---------------------------------------------------------------------------
+-- Availability, workload and automatic routing (C7).
+-- business_members.available: an agent who is away gets no automatic chats and no
+-- push for unassigned chats. last_routed_at drives round robin.
+-- conversations.awaiting_route: a chat that was handed to a person while nobody
+-- could take it; the scheduler tick assigns it when an agent frees up.
+-- routing_settings: one row per business (no row = routing off).
+-- Run on the live database one statement at a time (see MEMORY.md).
+-- ---------------------------------------------------------------------------
+alter table business_members
+  add column if not exists available boolean not null default true,
+  add column if not exists available_changed_at timestamptz,
+  add column if not exists last_routed_at timestamptz;
+alter table conversations add column if not exists awaiting_route boolean not null default false;
+create index if not exists conversations_awaiting_route_idx on conversations (business_id) where awaiting_route;
+create table if not exists routing_settings (
+  business_id uuid primary key references businesses(id) on delete cascade,
+  mode text not null default 'off' check (mode in ('off', 'round_robin', 'least_busy')),
+  max_open integer not null default 10 check (max_open between 1 and 100),
+  sticky boolean not null default true,
+  updated_by text,
+  updated_at timestamptz not null default now()
+);
+alter table routing_settings enable row level security;

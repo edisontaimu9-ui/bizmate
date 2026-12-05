@@ -32,3 +32,14 @@ client's JWT).
 member is removed), `assigned_at`, `assigned_by`; `messages.sent_by` (uid of the
 staff member who sent a reply, no foreign key). Agents only see chats where
 `assigned_to` is their uid or null; owner and manager see all.
+
+## Availability and routing (C7)
+`business_members.available` (boolean, default true; only agents are routed to),
+`available_changed_at`, `last_routed_at` (set when an agent is chosen by routing,
+drives round robin). `conversations.awaiting_route` (boolean, default false): a
+chat handed to a person while no agent could take it; cleared when assigned or when
+a person changes it. `conversations.assigned_by` is the text `auto` when routing
+chose the holder. `routing_settings` (one row per business, no row means off):
+`mode` (`off`, `round_robin`, `least_busy`), `max_open` (1 to 100, default 10),
+`sticky` (default true), `updated_by`, `updated_at`. Open chats for an agent means
+assigned to them and not closed.

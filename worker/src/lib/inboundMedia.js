@@ -6,6 +6,7 @@ import { getAccessTokenForBusiness } from "./credentials.js";
 import { forwardToOwner, forwardMediaToOwner } from "./ownerRelay.js";
 import { withinLimit } from "./rateLimit.js";
 import { pushToBusiness } from "./webpush.js";
+import { autoRoute } from "./routing.js";
 import { inboundSpec, INBOUND_KINDS, KIND_WORDS, cleanFileName } from "./chatMedia.js";
 
 // Inbound images, voice notes, video and documents. The bot cannot understand media, so
@@ -116,6 +117,10 @@ export async function handleInboundMedia(env, account, message, contacts) {
     status: "human",
   };
   await updateOne(env, "conversations", { id: conversation.id }, convUpdates);
+  // Route only a chat that has just been handed to a person, or one already waiting for an agent.
+  // A chat the owner took over by hand stays where it is. Never throws.
+  const handed = { ...conversation, ...convUpdates };
+  const routed = !wasHuman || conversation.awaiting_route ? await autoRoute(env, businessId, handed) : handed;
 
   // First handoff only: tell the customer the owner will reply.
   if (!wasHuman) {
@@ -146,7 +151,7 @@ export async function handleInboundMedia(env, account, message, contacts) {
     conversationId: conversation.id,
   }); // never throws
   await forwardToOwner(env, account, {
-    conversation: { ...conversation, ...convUpdates },
+    conversation: routed,
     whatsappNumber,
     customerName: contactName,
     text: note,

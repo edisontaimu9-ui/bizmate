@@ -1,4 +1,4 @@
-import { selectMany, deleteOne, updateOne } from "./db.js";
+import { selectMany, deleteOne, updateOne, query } from "./db.js";
 
 // Web Push without a payload (no message encryption needed): the Worker sends
 // an empty push signed with the VAPID keys, and the service worker shows a
@@ -160,18 +160,67 @@ async function sendOne(env, sub, message) {
   return res.status;
 }
 
-// Push to every device of one business. Never throws.
-// opts (optional): { body, conversationId } for a push with text.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Which devices get a push (C7). Owner and manager devices always get it.
+//  - about one chat (opts.conversationId): the person holding it; if nobody holds
+//    it, every agent who is available. Agents never get a push (customer name,
+//    message) for a chat that someone else holds.
+//  - opts.toUid: only that person's devices (the test push).
+//  - opts.everyone: every device of the business (a count only, no customer data).
+//  - anything else (problems with sends): owner and manager only.
+export async function selectPushTargets(env, businessId, opts) {
+  const o = opts || {};
+  if (o.everyone) return selectMany(env, "push_subscriptions", { business_id: businessId }, { limit: 20 });
+  if (o.toUid) {
+    return selectMany(env, "push_subscriptions", { business_id: businessId, user_uid: String(o.toUid) }, { limit: 20 });
+  }
+  const chatId = String(o.conversationId || "");
+  if (UUID_RE.test(chatId)) {
+    return query(
+      env,
+      `with ch as (select assigned_to from conversations where id = $2 and business_id = $1)
+       select s.* from push_subscriptions s
+         join business_members m on m.uid = s.user_uid and m.business_id = s.business_id
+        where s.business_id = $1
+          and (m.role in ('owner', 'manager')
+               or (m.role = 'agent' and exists (select 1 from ch)
+                   and case when (select assigned_to from ch) is not null
+                            then m.uid = (select assigned_to from ch)
+                            else m.available end))
+        order by s.created_at limit 20`,
+      [businessId, chatId]
+    );
+  }
+  return query(
+    env,
+    `select s.* from push_subscriptions s
+       join business_members m on m.uid = s.user_uid and m.business_id = s.business_id
+      where s.business_id = $1 and m.role in ('owner', 'manager')
+      order by s.created_at limit 20`,
+    [businessId]
+  );
+}
+
+// Push to the devices that should hear about this (see selectPushTargets). Never throws.
+// opts (optional): { body, conversationId, tag, url, toUid, everyone }.
 export async function pushToBusiness(env, businessId, opts) {
   const out = { configured: pushConfigured(env), sent: 0, removed: 0, failed: 0 };
   if (!out.configured) return out;
   const message = buildMessage(opts);
   let subs = [];
   try {
-    subs = await selectMany(env, "push_subscriptions", { business_id: businessId }, { limit: 20 });
+    subs = await selectPushTargets(env, businessId, opts);
   } catch (err) {
-    console.error("push: could not load subscriptions", err instanceof Error ? err.message : String(err));
-    return out;
+    // The audience query needs the C7 columns. If it fails, notify everyone as before
+    // rather than going silent.
+    console.error("push: audience query failed, using every device", err instanceof Error ? err.message : String(err));
+    try {
+      subs = await selectMany(env, "push_subscriptions", { business_id: businessId }, { limit: 20 });
+    } catch (err2) {
+      console.error("push: could not load subscriptions", err2 instanceof Error ? err2.message : String(err2));
+      return out;
+    }
   }
   await Promise.all(
     subs.map(async (s) => {

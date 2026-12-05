@@ -61,6 +61,11 @@
         <h3>Follow-ups due</h3>
         <div id="followups-list"></div>
       </div>
+      <div class="form-card" id="avail-bar" style="display:none">
+        <div id="avail-text" style="margin:0 0 8px;font-size:13px;color:var(--muted)"></div>
+        <button type="button" class="small-btn secondary-btn" id="avail-btn"></button>
+        <div class="error-text" id="avail-error"></div>
+      </div>
       <div class="inbox-tabs" id="inbox-tabs">
         <button type="button" data-view="mine">Mine<span class="tab-count" id="cnt-mine"></span></button>
         <button type="button" data-view="unassigned">Unassigned<span class="tab-count" id="cnt-unassigned"></span></button>
@@ -95,7 +100,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/conversations.js?v=7"></script>
+  <script type="module" src="../js/conversations.js?v=8"></script>
   <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>

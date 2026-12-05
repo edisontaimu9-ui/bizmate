@@ -7,6 +7,7 @@ import { findKeywordRule, countKeywordHit } from "./keywordReply.js";
 import { handleFlow } from "./flowEngine.js";
 import { handleBooking } from "./bookingEngine.js";
 import { normalizeText } from "./keywordReply.js";
+import { autoRoute } from "./routing.js";
 
 const MAX_HISTORY_MESSAGES = 12;
 const MAX_LLM_MESSAGE_CHARS = 1500; // per history entry sent to the LLM (stored text is untouched)
@@ -184,7 +185,9 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
       if (rule.handoff) updates.status = "human";
       await updateOne(env, "conversations", { id: conversation.id }, updates);
       await countKeywordHit(env, rule.id);
-      return { conversation: { ...conversation, ...updates }, customerMessage, assistantMessage, keywordRuleId: rule.id };
+      let after = { ...conversation, ...updates };
+      if (rule.handoff) after = await autoRoute(env, businessId, after); // never throws
+      return { conversation: after, customerMessage, assistantMessage, keywordRuleId: rule.id };
     }
   }
 
@@ -264,9 +267,11 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
   const complaintNew = result.intent === "complaint" && conversation.intent !== "complaint";
   if (result.needsHuman) conversationUpdates.status = "human";
   await updateOne(env, "conversations", { id: conversation.id }, conversationUpdates);
+  let afterReply = { ...conversation, ...conversationUpdates };
+  if (result.needsHuman) afterReply = await autoRoute(env, businessId, afterReply); // never throws
 
   return {
-    conversation: { ...conversation, ...conversationUpdates },
+    conversation: afterReply,
     customerMessage,
     assistantMessage,
     recommendedMedia,

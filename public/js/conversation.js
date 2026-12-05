@@ -95,11 +95,14 @@ function renderAssignment(conv) {
   const btn = document.getElementById("assign-btn");
   row.style.display = "flex";
   const mine = conv.assigned_to && conv.assigned_to === you.uid;
+  const auto = conv.assigned_by === "auto" ? " (automatically)" : "";
   label.textContent = !conv.assigned_to
-    ? "Unassigned"
+    ? conv.awaiting_route && conv.status === "human"
+      ? "Unassigned, waiting for an available agent"
+      : "Unassigned"
     : mine
-    ? "Assigned to you"
-    : `Assigned to ${conv.assigned_name || "a team member"}`;
+    ? "Assigned to you" + auto
+    : `Assigned to ${conv.assigned_name || "a team member"}` + auto;
   select.style.display = "none";
   btn.style.display = "none";
   btn.onclick = null;

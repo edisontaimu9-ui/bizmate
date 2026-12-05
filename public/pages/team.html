@@ -25,6 +25,14 @@
     .tm-note { font-size: 13px; color: var(--muted); margin: 6px 0; }
     .tm-roles { font-size: 13px; color: var(--muted); line-height: 1.5; }
     .tm-roles b { color: inherit; }
+    .tm-pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border, #ccc); margin-left: 6px; vertical-align: middle; }
+    .tm-pill.on { color: #1a7f37; border-color: #1a7f37; }
+    .tm-pill.off { color: var(--muted); }
+    .tm-rt { display: grid; gap: 10px; }
+    .tm-rt label { font-size: 13px; display: grid; gap: 4px; }
+    .tm-rt select, .tm-rt input[type=number] { width: 100%; box-sizing: border-box; }
+    .tm-rt .tm-chk { display: flex; gap: 8px; align-items: center; }
+    .tm-rt .tm-chk input { width: auto; margin: 0; }
   </style>
 </head>
 <body>
@@ -73,6 +81,27 @@
         </div>
       </div>
 
+      <div class="form-card" id="routing-card">
+        <h3>Automatic assignment</h3>
+        <div class="tm-note">When a chat needs a person, it can go to an available agent by itself. Owners and managers are never assigned chats. If nobody can take it, the chat stays unassigned and is assigned as soon as an agent is free.</div>
+        <div class="tm-rt">
+          <label>How to choose the agent
+            <select id="rt-mode">
+              <option value="off">Off (agents take chats themselves)</option>
+              <option value="round_robin">Round robin (take turns)</option>
+              <option value="least_busy">Least busy (fewest open chats)</option>
+            </select>
+          </label>
+          <label>Most open chats per agent
+            <input type="number" id="rt-max" min="1" max="100" step="1">
+          </label>
+          <label class="tm-chk"><input type="checkbox" id="rt-sticky"> Send a returning customer back to the agent who had their last chat</label>
+          <button type="button" id="rt-save">Save</button>
+          <div class="error-text" id="rt-error"></div>
+          <div class="tm-note" id="rt-ok" style="display:none">Saved.</div>
+        </div>
+      </div>
+
       <div class="form-card">
         <h3>People</h3>
         <div id="members"><div class="tm-sub">Loading…</div></div>
@@ -95,7 +124,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/team.js?v=2"></script>
+  <script type="module" src="../js/team.js?v=3"></script>
   <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>

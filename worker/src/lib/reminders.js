@@ -131,7 +131,7 @@ export async function runDueReminders(env, push = pushToBusiness) {
           conversationId: r.conversation_id,
         });
       } else {
-        await push(env, businessId, { body: `${list.length} follow-ups are due.`, tag: "reminders", url: "/pages/conversations.html" });
+        await push(env, businessId, { body: `${list.length} follow-ups are due.`, tag: "reminders", url: "/pages/conversations.html", everyone: true });
       }
     } catch (err) {
       console.error("reminders: push failed", err instanceof Error ? err.message : String(err));
