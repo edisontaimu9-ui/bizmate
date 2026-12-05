@@ -12,21 +12,33 @@ function msg(err) {
 }
 
 // Call after whatsapp_accounts was saved. account = the saved row. Never throws.
-export async function mirrorAccount(env, account) {
-  if (await mirrorOnce(env, account)) return true;
-  return mirrorOnce(env, account);
+// opts.previous = the phone number id the account had BEFORE this save. When the owner
+// changed number, only that old number's row is deleted. Any other default flag is demoted,
+// never deleted, so an extra number is never lost (D1c-2).
+export async function mirrorAccount(env, account, opts = {}) {
+  if (await mirrorOnce(env, account, opts)) return true;
+  return mirrorOnce(env, account, opts);
 }
 
-async function mirrorOnce(env, account) {
+async function mirrorOnce(env, account, opts) {
   try {
     if (!account || !account.phone_number_id || account.status !== "connected") {
       await dropDefault(env, account && account.business_id);
       return true;
     }
-    // A default row that points at another number is replaced (the owner changed number).
+    const previous = opts && opts.previous;
+    if (previous && previous !== account.phone_number_id) {
+      // The owner changed number on the main card: the old number is dropped.
+      await query(
+        env,
+        "DELETE FROM whatsapp_numbers WHERE business_id = $1 AND phone_number_id = $2",
+        [account.business_id, previous]
+      );
+    }
+    // The account's number is the default; any other default flag is just cleared.
     await query(
       env,
-      "DELETE FROM whatsapp_numbers WHERE business_id = $1 AND is_default AND phone_number_id <> $2",
+      "UPDATE whatsapp_numbers SET is_default = false WHERE business_id = $1 AND is_default AND phone_number_id <> $2",
       [account.business_id, account.phone_number_id]
     );
     await query(
@@ -34,7 +46,7 @@ async function mirrorOnce(env, account) {
       "INSERT INTO whatsapp_numbers (business_id, phone_number_id, waba_id, status, is_default, access_token_enc, app_secret_enc, verify_token, webhook_key, connected_at) " +
         "VALUES ($1, $2, $3, $4, true, $5, $6, $7, $8, $9) " +
         "ON CONFLICT (phone_number_id) DO UPDATE SET waba_id = excluded.waba_id, status = excluded.status, " +
-        "access_token_enc = excluded.access_token_enc, app_secret_enc = excluded.app_secret_enc, " +
+        "is_default = true, access_token_enc = excluded.access_token_enc, app_secret_enc = excluded.app_secret_enc, " +
         "verify_token = excluded.verify_token, webhook_key = excluded.webhook_key, connected_at = excluded.connected_at " +
         "WHERE whatsapp_numbers.business_id = excluded.business_id",
       [
@@ -51,5 +63,6 @@ async function mirrorOnce(env, account) {
 
 async function dropDefault(env, businessId) {
   if (!businessId) return;
-  await query(env, "DELETE FROM whatsapp_numbers WHERE business_id = $1 AND is_default", [businessId]);
+  // D1c-2: disconnecting WhatsApp disconnects every number of the business.
+  await query(env, "DELETE FROM whatsapp_numbers WHERE business_id = $1", [businessId]);
 }

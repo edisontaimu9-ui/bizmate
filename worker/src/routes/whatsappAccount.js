@@ -10,6 +10,7 @@ import {
 } from "../lib/credentials.js";
 import { json, HttpError } from "../lib/http.js";
 import { mirrorAccount } from "../lib/numbersMirror.js";
+import { numberByPhoneId } from "../lib/numberLookup.js";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 
@@ -107,9 +108,12 @@ export async function updateWhatsAppAccount(request, env) {
   const appSecret = String(body.appSecret ?? "").trim();
   if (accessToken.length > 1000 || appSecret.length > 200) throw new HttpError("Token or secret is too long", 422);
 
-  const taken = await selectOne(env, "whatsapp_accounts", { phone_number_id: phoneNumberId });
+  const taken = await numberByPhoneId(env, phoneNumberId); // D1c-2: also the extra numbers
   if (taken && taken.business_id !== businessId) {
     throw new HttpError("This phone number is already connected to another business.", 409);
+  }
+  if (taken && taken.business_id === businessId && taken.is_default === false) {
+    throw new HttpError("This number is already added as an extra number. Use Set as default in Your numbers to make it your main one.", 409);
   }
 
   const existing = await selectOne(env, "whatsapp_accounts", { business_id: businessId });
@@ -146,7 +150,7 @@ export async function updateWhatsAppAccount(request, env) {
   const account = existing
     ? await updateOne(env, "whatsapp_accounts", { business_id: businessId }, data)
     : await insertOne(env, "whatsapp_accounts", { business_id: businessId, ...data });
-  await mirrorAccount(env, account); // D1a, never throws
+  await mirrorAccount(env, account, { previous: existing && existing.phone_number_id }); // D1a, never throws
 
   return json(await describe(request, env, account, businessId));
 }

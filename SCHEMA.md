@@ -85,6 +85,19 @@ failed"). Templates, catalog, the free-form card, schedules,
 sequences and the admin shared numbers still read `whatsapp_accounts` (the default
 number) until D5.
 
+Several numbers per business (D1c-2, no new table or column): `whatsapp_accounts` keeps
+describing the DEFAULT number (the rest of the app still reads it); every other number lives
+only in `whatsapp_numbers` with `is_default = false`. Extra numbers always use the owner's
+own Meta token and app secret (encrypted like the first number's) and get their own
+`webhook_key` and `verify_token`. At most 5 numbers per business (`MAX_NUMBERS` in
+`worker/src/lib/numbersAdmin.js`). Set as default copies that number's details into
+`whatsapp_accounts` first, then moves the flag. Remove works only on an extra number
+(its chats go back to the default through `conversations.number_id` set null, and its
+`number_health` row is deleted). Disconnect (`DELETE /api/whatsapp`) removes every number.
+The mirror (`numbersMirror.js`) deletes only the exact number the owner replaced on the main
+card (`previous`) and only clears any other default flag. A signed payload on a business's
+webhook URL may name any connected number of the same business.
+
 `conversations.number_id` (D1c, `uuid` references `whatsapp_numbers(id)` on delete set
 null, indexed): the number the customer last wrote to. Set when a chat is created and
 moved when an open chat gets a message on another number

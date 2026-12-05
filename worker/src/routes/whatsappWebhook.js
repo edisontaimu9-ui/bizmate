@@ -121,12 +121,18 @@ async function processPayload(env, payload, scopedAccount = null) {
 
       let account;
       if (scopedAccount) {
-        // A signed payload on a business's own URL may only name its own number.
-        if (String(phoneNumberId) !== String(scopedAccount.phone_number_id)) {
-          console.error("WhatsApp webhook: phone_number_id does not match this business's webhook key");
-          continue;
+        // A signed payload on a business's own URL may only name that business's own
+        // numbers (D1c-2: several numbers can share one Meta app and one URL).
+        if (String(phoneNumberId) === String(scopedAccount.phone_number_id)) {
+          account = scopedAccount;
+        } else {
+          const other = await numberByPhoneId(env, phoneNumberId);
+          if (!other || other.business_id !== scopedAccount.business_id || other.status !== "connected") {
+            console.error("WhatsApp webhook: phone_number_id does not match this business's webhook key");
+            continue;
+          }
+          account = other;
         }
-        account = scopedAccount;
       } else {
         account = await numberByPhoneId(env, phoneNumberId); // D1b
         if (!account) {

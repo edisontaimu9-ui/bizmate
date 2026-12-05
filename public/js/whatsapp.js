@@ -78,6 +78,7 @@ form.addEventListener("submit", async (e) => {
     tokenInput.value = "";
     secretInput.value = "";
     render(account);
+    window.dispatchEvent(new Event("bizmate:whatsapp-changed"));
     if (account.webhookUrl) webhookCard.scrollIntoView({ behavior: "smooth" });
   } catch (err) {
     errorText.textContent = err.message;
@@ -88,11 +89,12 @@ form.addEventListener("submit", async (e) => {
 });
 
 document.getElementById("disconnect-btn").addEventListener("click", async () => {
-  if (!confirm("Disconnect WhatsApp? Your saved token and webhook will be deleted and the assistant will stop replying on WhatsApp.")) return;
+  if (!confirm("Disconnect WhatsApp? This disconnects ALL your numbers. Your saved tokens and webhooks will be deleted and the assistant will stop replying on WhatsApp. To remove only an extra number, use Remove in Your numbers.")) return;
   try {
     const account = await apiFetch("/api/whatsapp", { method: "DELETE" });
     form.reset();
     render(account);
+    window.dispatchEvent(new Event("bizmate:whatsapp-changed"));
   } catch (err) {
     errorText.textContent = err.message;
     errorText.classList.add("visible");

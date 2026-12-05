@@ -69,6 +69,24 @@
     .nh-dot.y{background:#f2c14e}
     .nh-dot.r{background:#e5675d}
     .nh-ago{display:block;font-size:12px;color:#6b7573}
+    .wn-row{padding:12px 0;border-top:1px solid var(--border)}
+    .wn-row:first-child{border-top:0}
+    .wn-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .wn-name{font-weight:700}
+    .wn-pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e3e8e6;color:#1b2523}
+    .wn-pill.g{background:#e0f3e8;color:#14663a}
+    .wn-pill.y{background:#fff3d6;color:#a06c00}
+    .wn-pill.r{background:#fde4e1;color:#a3261b}
+    html[data-theme="dark"] .wn-pill{background:#2b3633;color:#e6efec}
+    html[data-theme="dark"] .wn-pill.g{background:#173a29;color:#7fd6a4}
+    html[data-theme="dark"] .wn-pill.y{background:#3d3217;color:#f2c14e}
+    html[data-theme="dark"] .wn-pill.r{background:#40201c;color:#f08a80}
+    .wn-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .wn-details{margin-top:10px;font-size:13px}
+    .wn-details summary{cursor:pointer;color:var(--teal-dark)}
+    .wn-copy{margin-top:8px}
+    .wn-copy code{display:block;word-break:break-all;margin:4px 0;font-size:12px}
+    .wn-form{display:none;margin-top:12px}
   </style>
 </head>
 <body>
@@ -109,6 +127,34 @@
         <div id="health-rows" style="margin-top:8px;"></div>
         <div class="item-meta" id="health-note" style="margin-top:8px;"></div>
         <button type="button" class="secondary-btn" id="health-refresh" style="margin-top:10px;">Check again</button>
+      </div>
+
+      <div class="form-card" id="numbers-card" style="display:none;">
+        <h3>Your numbers</h3>
+        <p class="item-meta" id="numbers-note" style="margin-top:6px;"></p>
+        <div id="numbers-list" style="margin-top:8px;"></div>
+        <button type="button" class="secondary-btn" id="numbers-add-btn" style="margin-top:10px;">Add another number</button>
+        <form id="numbers-form" class="wn-form" autocomplete="off">
+          <p class="item-meta">Use the number's own details from Meta. If it is in the same Meta app as your first number, paste the same access token and app secret. Both are stored encrypted and never shown again.</p>
+          <label for="numbers-phone-id">Phone Number ID</label>
+          <input id="numbers-phone-id" type="text" required placeholder="e.g. 123456789012345" />
+
+          <label for="numbers-label">Name for this number (optional)</label>
+          <input id="numbers-label" type="text" maxlength="60" placeholder="e.g. Sales line" />
+
+          <label for="numbers-waba">WhatsApp Business Account ID (needed for templates)</label>
+          <input id="numbers-waba" type="text" placeholder="e.g. 987654321098765" />
+
+          <label for="numbers-token">Access token</label>
+          <input id="numbers-token" type="password" autocomplete="new-password" placeholder="Paste your token" required />
+
+          <label for="numbers-secret">App secret</label>
+          <input id="numbers-secret" type="password" autocomplete="new-password" placeholder="Paste your app secret" required />
+
+          <button type="submit" id="numbers-save">Add number</button>
+          <button type="button" class="secondary-btn" id="numbers-cancel" style="margin-left:8px;">Cancel</button>
+        </form>
+        <div class="error-text" id="numbers-error"></div>
       </div>
 
       <div class="form-card">
@@ -299,8 +345,9 @@
     </div>
   </div>
 
-  <script type="module" src="../js/whatsapp.js?v=3"></script>
+  <script type="module" src="../js/whatsapp.js?v=4"></script>
   <script type="module" src="../js/number-health.js?v=2"></script>
+  <script type="module" src="../js/whatsapp-numbers.js?v=1"></script>
   <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=3"></script>
 </body>
