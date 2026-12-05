@@ -1,6 +1,7 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectOne, insertOne, updateOne, query } from "../lib/db.js";
+import { sendingNumberFor } from "../lib/numberLookup.js";
 import { sendWhatsAppMessage } from "../lib/whatsapp.js";
 import { formatSlot } from "../lib/booking.js";
 import { json, HttpError } from "../lib/http.js";
@@ -116,9 +117,12 @@ export async function updateAppointment(request, env, params) {
   // 24 hour customer window, so a failure is reported but does not undo the change.
   let notified = false;
   try {
+    const apptChat = appt.conversation_id
+      ? await selectOne(env, "conversations", { id: appt.conversation_id, business_id: businessId })
+      : null;
     const [customer, account, settings] = await Promise.all([
       selectOne(env, "customers", { id: appt.customer_id, business_id: businessId }),
-      selectOne(env, "whatsapp_accounts", { business_id: businessId }),
+      sendingNumberFor(env, businessId, apptChat), // D1c: the number the customer wrote to
       selectOne(env, "booking_settings", { business_id: businessId }),
     ]);
     if (customer && account?.status === "connected") {

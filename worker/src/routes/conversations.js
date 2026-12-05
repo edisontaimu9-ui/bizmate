@@ -1,6 +1,7 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireMember, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { selectOne, selectMany, insertOne, updateOne, query } from "../lib/db.js";
+import { sendingNumberFor } from "../lib/numberLookup.js";
 import { parseConversationFilters, buildConversationQuery } from "../lib/conversationSearch.js";
 import { ownerMediaKind, ownerMediaRule, cleanFileName } from "../lib/chatMedia.js";
 import { sendWhatsAppMessage, sendWhatsAppMedia } from "../lib/whatsapp.js";
@@ -172,7 +173,7 @@ export async function sendOwnerMessage(request, env, params) {
   // this business has no connected WhatsApp account (nothing to send through).
   const [customer, account] = await Promise.all([
     selectOne(env, "customers", { id: conversation.customer_id, business_id: businessId }),
-    selectOne(env, "whatsapp_accounts", { business_id: businessId }),
+    sendingNumberFor(env, businessId, conversation), // D1c: the number this chat came in on
   ]);
   let sent = false;
   if (customer && account?.status === "connected") {
@@ -248,7 +249,7 @@ async function sendOwnerImage(env, { businessId, conversation, params, body, act
 
   const [customer, account] = await Promise.all([
     selectOne(env, "customers", { id: conversation.customer_id, business_id: businessId }),
-    selectOne(env, "whatsapp_accounts", { business_id: businessId }),
+    sendingNumberFor(env, businessId, conversation), // D1c: the number this chat came in on
   ]);
   let sent = false;
   if (customer && account?.status === "connected") {

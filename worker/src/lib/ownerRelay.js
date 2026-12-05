@@ -1,4 +1,5 @@
 import { selectOne, insertOne, updateOne } from "./db.js";
+import { sendingNumberFor } from "./numberLookup.js";
 import { sendWhatsAppMessage, sendWhatsAppMedia } from "./whatsapp.js";
 import { getAccessToken } from "./credentials.js";
 import { downloadAndStore } from "./inboundMedia.js";
@@ -251,11 +252,14 @@ async function relayOwnerReply(env, account, message) {
     return;
   }
 
+  // D1c: the customer is answered from the number the chat came in on (the owner's hints
+  // and forwards still use the number the owner wrote to).
+  const chatNumber = await sendingNumberFor(env, businessId, conversation);
   try {
     await sendWhatsAppMessage(env, {
       to: customer.whatsapp_number,
       text,
-      phoneNumberId: account.phone_number_id,
+      phoneNumberId: (chatNumber && chatNumber.phone_number_id) || account.phone_number_id,
     });
   } catch (err) {
     console.error("Owner relay send to customer failed:", err instanceof Error ? err.message : String(err));
@@ -344,6 +348,7 @@ async function relayOwnerMedia(env, account, { message, kind, ownerNumber, busin
     return;
   }
 
+  const chatNumber = await sendingNumberFor(env, businessId, conversation); // D1c
   try {
     await sendWhatsAppMedia(env, {
       to: customer.whatsapp_number,
@@ -351,7 +356,7 @@ async function relayOwnerMedia(env, account, { message, kind, ownerNumber, busin
       url: media.url,
       caption,
       filename: fileName,
-      phoneNumberId: account.phone_number_id,
+      phoneNumberId: (chatNumber && chatNumber.phone_number_id) || account.phone_number_id,
     });
   } catch (err) {
     console.error("Owner media send to customer failed:", err instanceof Error ? err.message : String(err));

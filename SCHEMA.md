@@ -81,8 +81,16 @@ this table is READ first by the inbound webhook (by `webhook_key` and `phone_num
 `getAccessToken` and `getAccessTokenForBusiness`, and the number health check, through
 `worker/src/lib/numberLookup.js`. If this table is missing, the query fails or it has no
 row for the number, `whatsapp_accounts` is used (logged as "whatsapp_numbers read
-failed"). Other code (templates, conversations, catalog, appointments, admin shared
-numbers) still reads `whatsapp_accounts` until D1c.
+failed"). Templates, catalog, the free-form card, schedules,
+sequences and the admin shared numbers still read `whatsapp_accounts` (the default
+number) until D5.
+
+`conversations.number_id` (D1c, `uuid` references `whatsapp_numbers(id)` on delete set
+null, indexed): the number the customer last wrote to. Set when a chat is created and
+moved when an open chat gets a message on another number
+(`findOrCreateActiveConversation`). Null means the business default. Replies from the
+dashboard (text and media), appointment notices and the owner relay answer from this
+number through `sendingNumberFor` in `worker/src/lib/numberLookup.js`.
 Credentials are the same AES-GCM ciphertext as in `whatsapp_accounts`, bound to the
 business id.
 

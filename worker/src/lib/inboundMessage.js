@@ -46,7 +46,7 @@ function parseConsentKeyword(text) {
 // Does NOT send anything over WhatsApp — callers decide what to do with
 // the resulting assistantMessage (the webhook sends it; simulate doesn't,
 // since there's no real WhatsApp number on the other end during testing).
-export async function processInboundMessage(env, businessId, { whatsappNumber, customerName, text, whatsappMessageId }) {
+export async function processInboundMessage(env, businessId, { whatsappNumber, customerName, text, whatsappMessageId, numberId = null }) {
   let customerMessage = null;
   let conversation = null;
   let resumed = false;
@@ -65,7 +65,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
 
   if (!resumed) {
     const customer = await findOrCreateCustomer(env, businessId, whatsappNumber, customerName || null);
-    conversation = await findOrCreateActiveConversation(env, businessId, customer.id);
+    conversation = await findOrCreateActiveConversation(env, businessId, customer.id, numberId);
 
     try {
       customerMessage = await insertOne(env, "messages", {

@@ -85,7 +85,7 @@ export async function handleInboundMedia(env, account, message, contacts) {
   const text = caption || (media ? `[${label}]` : `[${label} could not be saved]`);
 
   const customer = await findOrCreateCustomer(env, businessId, whatsappNumber, contactName);
-  const conversation = await findOrCreateActiveConversation(env, businessId, customer.id);
+  const conversation = await findOrCreateActiveConversation(env, businessId, customer.id, account.id || null); // D1c
 
   try {
     await insertOne(env, "messages", {

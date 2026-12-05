@@ -181,6 +181,7 @@ async function handleInboundMessage(env, account, message, contacts) {
     customerName: contactName,
     text,
     whatsappMessageId: message.id,
+    numberId: account.id || null, // D1c: the number this chat came in on
   });
 
   if (result.assistantMessage) {

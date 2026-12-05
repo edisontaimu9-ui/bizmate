@@ -53,6 +53,23 @@ export async function defaultNumberForBusiness(env, businessId) {
   return selectOne(env, "whatsapp_accounts", { business_id: businessId });
 }
 
+// D1c: the number a reply to this chat must leave from. The conversation's own number
+// (conversations.number_id, set from the number the customer last wrote to) when that
+// number is still connected; otherwise the business default. A missing column, a deleted
+// number or a failed read all end at the default, so a reply is never blocked by this.
+export async function sendingNumberFor(env, businessId, conversation) {
+  const numberId = conversation && conversation.number_id;
+  if (numberId) {
+    try {
+      const row = await selectOne(env, "whatsapp_numbers", { id: numberId, business_id: businessId });
+      if (row && row.status === "connected" && row.phone_number_id) return row;
+    } catch (err) {
+      fallbackNote("number_id", err);
+    }
+  }
+  return defaultNumberForBusiness(env, businessId);
+}
+
 // For SQL that joins on the numbers. The same five columns from either source, so the
 // calling SQL does not change. NUMBERS_SRC is whatsapp_numbers plus any whatsapp_accounts
 // row the mirror has not copied; ACCOUNTS_SRC is the old single table.

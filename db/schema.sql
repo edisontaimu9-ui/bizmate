@@ -703,3 +703,11 @@ select business_id, phone_number_id, waba_id, status, true, access_token_enc, ap
 from whatsapp_accounts
 where phone_number_id is not null
 on conflict (phone_number_id) do nothing;
+
+-- D1c: conversations remember the number the customer last wrote to, so replies leave from
+-- that number. Nullable: empty means the business default number. If the number row is
+-- removed the column goes back to null. Run each statement as its own call.
+alter table conversations add column if not exists number_id uuid references whatsapp_numbers(id) on delete set null;
+create index if not exists conversations_number_idx on conversations (number_id);
+update conversations c set number_id = n.id from whatsapp_numbers n where n.business_id = c.business_id and n.is_default and c.number_id is null;
+-- end D1c
