@@ -1,4 +1,4 @@
-import { selectOne } from "../lib/db.js";
+import { numberByPhoneId, numberByWebhookKey } from "../lib/numberLookup.js";
 import { summarize } from "../lib/flowEngine.js";
 import { processInboundMessage } from "../lib/inboundMessage.js";
 import { sendWhatsAppMessage, sendWhatsAppMedia } from "../lib/whatsapp.js";
@@ -21,7 +21,7 @@ const KEY_RE = /^[a-f0-9]{48}$/;
 // malformed, unknown, or the business is disconnected.
 async function accountForKey(env, key) {
   if (!KEY_RE.test(String(key || ""))) return null;
-  const account = await selectOne(env, "whatsapp_accounts", { webhook_key: key });
+  const account = await numberByWebhookKey(env, key); // D1b
   return account && account.status === "connected" ? account : null;
 }
 
@@ -128,7 +128,7 @@ async function processPayload(env, payload, scopedAccount = null) {
         }
         account = scopedAccount;
       } else {
-        account = await selectOne(env, "whatsapp_accounts", { phone_number_id: phoneNumberId });
+        account = await numberByPhoneId(env, phoneNumberId); // D1b
         if (!account) {
           console.error(`WhatsApp webhook: no business connected for phone_number_id ${phoneNumberId}`);
           continue;

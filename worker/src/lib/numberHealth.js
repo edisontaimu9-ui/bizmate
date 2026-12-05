@@ -1,4 +1,5 @@
 import { query } from "./db.js";
+import { queryWithNumbers } from "./numberLookup.js";
 import { getAccessToken } from "./credentials.js";
 import { pushToBusiness } from "./webpush.js";
 
@@ -254,9 +255,10 @@ export async function checkNumber(env, businessId, phoneNumberId) {
 // Free subrequest limit (about 8 calls). Never throws.
 export async function runHealthSweep(env) {
   try {
-    const rows = await query(
+    const rows = await queryWithNumbers(
       env,
-      "SELECT a.business_id, a.phone_number_id FROM whatsapp_accounts a " +
+      (src) =>
+        `SELECT a.business_id, a.phone_number_id FROM ${src} a ` +
         "LEFT JOIN number_health h ON h.phone_number_id = a.phone_number_id " +
         "WHERE a.status = 'connected' AND a.phone_number_id IS NOT NULL " +
         `AND (h.checked_at IS NULL OR h.checked_at < now() - interval '${STALE_MINUTES} minutes') ` +
@@ -271,10 +273,11 @@ export async function runHealthSweep(env) {
 
 // Used by the bell: red numbers of this business that are still its connected number.
 export async function redNumbersFor(env, businessId) {
-  return query(
+  return queryWithNumbers(
     env,
-    "SELECT h.display_phone_number, h.reasons, " + ISO("h.level_since") + " AS at " +
-      "FROM number_health h JOIN whatsapp_accounts a ON a.phone_number_id = h.phone_number_id AND a.business_id = h.business_id " +
+    (src) =>
+      "SELECT h.display_phone_number, h.reasons, " + ISO("h.level_since") + " AS at " +
+      `FROM number_health h JOIN ${src} a ON a.phone_number_id = h.phone_number_id AND a.business_id = h.business_id ` +
       "WHERE h.business_id = $1 AND a.status = 'connected' AND h.level = 'red'",
     [businessId]
   );

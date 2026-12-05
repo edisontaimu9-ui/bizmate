@@ -1,4 +1,5 @@
 import { selectOne, selectMany } from "./db.js";
+import { numberByPhoneId, defaultNumberForBusiness } from "./numberLookup.js";
 
 // Per-business WhatsApp credentials.
 //
@@ -142,7 +143,7 @@ export async function getAccessToken(env, phoneNumberId) {
     return shared.accessToken;
   }
 
-  const account = await selectOne(env, "whatsapp_accounts", { phone_number_id: id });
+  const account = await numberByPhoneId(env, id); // D1b: whatsapp_numbers, fallback whatsapp_accounts
   if (account && account.status === "connected" && account.access_token_enc) {
     return decryptSecret(env, account.access_token_enc, tokenContext(account.business_id));
   }
@@ -152,7 +153,7 @@ export async function getAccessToken(env, phoneNumberId) {
 
 // Same, looked up from the business (used for media downloads).
 export async function getAccessTokenForBusiness(env, businessId) {
-  const account = await selectOne(env, "whatsapp_accounts", { business_id: businessId });
+  const account = await defaultNumberForBusiness(env, businessId); // D1b
   if (!account || !account.phone_number_id) throw new Error("No WhatsApp number connected");
   return getAccessToken(env, account.phone_number_id);
 }

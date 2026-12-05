@@ -1,20 +1,27 @@
 import { query } from "./db.js";
 
 // D1a: keeps whatsapp_numbers in step with whatsapp_accounts (one default row per
-// business). Nothing reads whatsapp_numbers yet, so a failure here must never break
-// connecting or disconnecting: errors are logged and swallowed. If the table does
-// not exist yet (SQL not run), this does nothing visible.
+// business). A failure here must never break connecting or disconnecting: errors are
+// logged and swallowed. If the table does not exist yet (SQL not run), this does nothing
+// visible. D1b: whatsapp_numbers is now READ for the webhook, tokens and health, so a
+// stale row after a failed disconnect or number change would keep an old number alive.
+// That is why a failed mirror is tried once more, and the result is returned (true = in step).
 
 function msg(err) {
   return err instanceof Error ? err.message : String(err);
 }
 
-// Call after whatsapp_accounts was saved. account = the saved row.
+// Call after whatsapp_accounts was saved. account = the saved row. Never throws.
 export async function mirrorAccount(env, account) {
+  if (await mirrorOnce(env, account)) return true;
+  return mirrorOnce(env, account);
+}
+
+async function mirrorOnce(env, account) {
   try {
     if (!account || !account.phone_number_id || account.status !== "connected") {
       await dropDefault(env, account && account.business_id);
-      return;
+      return true;
     }
     // A default row that points at another number is replaced (the owner changed number).
     await query(
@@ -35,8 +42,10 @@ export async function mirrorAccount(env, account) {
         account.access_token_enc, account.app_secret_enc, account.verify_token, account.webhook_key, account.connected_at,
       ]
     );
+    return true;
   } catch (err) {
     console.error("numbers mirror failed (is whatsapp_numbers created?)", msg(err));
+    return false;
   }
 }
 

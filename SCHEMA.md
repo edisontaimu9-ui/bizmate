@@ -70,12 +70,19 @@ no longer matches the business's connected number is ignored by the bell. The la
 customer message, last send and failed sends are never stored: they are read from
 `messages` and `template_sends` on each check.
 
-## WhatsApp numbers (D1a)
+## WhatsApp numbers (D1a, read since D1b)
 `whatsapp_numbers` (`id`, `business_id`, `label`, `phone_number_id` unique, `waba_id`,
 `status`, `is_default`, `access_token_enc`, `app_secret_enc`, `verify_token`,
 `webhook_key` unique, `connected_at`, `created_at`): several numbers per business, one
-default per business (unique partial index). Until D1b it only mirrors
-`whatsapp_accounts` (kept in step by `worker/src/lib/numbersMirror.js`); nothing reads it.
+default per business (unique partial index). `whatsapp_accounts` is still written by
+the connect and disconnect routes and mirrored into this table by
+`worker/src/lib/numbersMirror.js` (tried twice, returns true when in step). Since D1b
+this table is READ first by the inbound webhook (by `webhook_key` and `phone_number_id`),
+`getAccessToken` and `getAccessTokenForBusiness`, and the number health check, through
+`worker/src/lib/numberLookup.js`. If this table is missing, the query fails or it has no
+row for the number, `whatsapp_accounts` is used (logged as "whatsapp_numbers read
+failed"). Other code (templates, conversations, catalog, appointments, admin shared
+numbers) still reads `whatsapp_accounts` until D1c.
 Credentials are the same AES-GCM ciphertext as in `whatsapp_accounts`, bound to the
 business id.
 

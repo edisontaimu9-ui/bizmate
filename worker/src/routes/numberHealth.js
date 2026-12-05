@@ -1,6 +1,7 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness, OWNER } from "../middleware/requireBusiness.js";
-import { selectOne, query } from "../lib/db.js";
+import { query } from "../lib/db.js";
+import { numberByPhoneId, defaultNumberForBusiness, queryWithNumbers } from "../lib/numberLookup.js";
 import { checkNumber, statsFor, viewOf } from "../lib/numberHealth.js";
 import { requireAdmin } from "./adminWhatsapp.js";
 import { json, HttpError } from "../lib/http.js";
@@ -12,7 +13,7 @@ const ISO = (col) => `to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:S
 export async function getNumberHealth(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid, { roles: OWNER });
-  const account = await selectOne(env, "whatsapp_accounts", { business_id: businessId });
+  const account = await defaultNumberForBusiness(env, businessId); // D1b
   if (!account || account.status !== "connected" || !account.phone_number_id) {
     return json({ connected: false });
   }
@@ -24,13 +25,14 @@ export async function getNumberHealth(request, env) {
 async function adminList(env) {
   let rows;
   try {
-    rows = await query(
+    rows = await queryWithNumbers(
       env,
-      "SELECT a.business_id, b.name AS business_name, a.phone_number_id, a.waba_id, (a.access_token_enc IS NOT NULL) AS own, " +
+      (src) =>
+        "SELECT a.business_id, b.name AS business_name, a.phone_number_id, a.waba_id, (a.access_token_enc IS NOT NULL) AS own, " +
         "h.level, h.reasons, h.quality_rating, h.messaging_limit_tier, h.name_status, h.number_status, " +
         "h.display_phone_number, h.verified_name, h.token_ok, h.error, " +
         ISO("h.checked_at") + " AS checked_at, " + ISO("h.level_since") + " AS level_since " +
-        "FROM whatsapp_accounts a JOIN businesses b ON b.id = a.business_id " +
+        `FROM ${src} a JOIN businesses b ON b.id = a.business_id ` +
         "LEFT JOIN number_health h ON h.phone_number_id = a.phone_number_id " +
         "WHERE a.status = 'connected' AND a.phone_number_id IS NOT NULL " +
         "ORDER BY CASE h.level WHEN 'red' THEN 0 WHEN 'yellow' THEN 1 WHEN 'green' THEN 3 ELSE 2 END, b.name LIMIT 200"
@@ -61,7 +63,7 @@ export async function refreshAdminHealth(request, env) {
   const body = await request.json().catch(() => ({}));
   const id = String(body.phoneNumberId ?? "").trim();
   if (!/^\d{5,32}$/.test(id)) throw new HttpError("Invalid phone number ID", 422);
-  const account = await selectOne(env, "whatsapp_accounts", { phone_number_id: id });
+  const account = await numberByPhoneId(env, id); // D1b
   if (!account || account.status !== "connected") throw new HttpError("That number is not connected to a business.", 404);
   await checkNumber(env, account.business_id, id);
   return json({ numbers: await adminList(env) });

@@ -1,0 +1,74 @@
+import { query, selectOne } from "./db.js";
+
+// D1b: every lookup of "which WhatsApp number is this" reads whatsapp_numbers first.
+// whatsapp_accounts is still written by the connect and disconnect routes and stays the
+// fallback, so a missing table, a failed read or a number the mirror has not copied yet
+// never stops sending or receiving. A fallback is logged. One number per business for now.
+
+function msg(err) {
+  return err instanceof Error ? err.message : String(err);
+}
+
+function fallbackNote(what, err) {
+  console.error(`whatsapp_numbers read failed (${what}), using whatsapp_accounts: ${msg(err)}`);
+}
+
+// By Meta's phone number id (inbound webhook, sending, health).
+export async function numberByPhoneId(env, phoneNumberId) {
+  const id = typeof phoneNumberId === "string" ? phoneNumberId.trim() : String(phoneNumberId ?? "").trim();
+  if (!id) return null;
+  try {
+    const row = await selectOne(env, "whatsapp_numbers", { phone_number_id: id });
+    if (row) return row;
+  } catch (err) {
+    fallbackNote("phone_number_id", err);
+  }
+  return selectOne(env, "whatsapp_accounts", { phone_number_id: id });
+}
+
+// By the secret key in a business's own webhook URL. The caller checks the key format.
+export async function numberByWebhookKey(env, key) {
+  try {
+    const row = await selectOne(env, "whatsapp_numbers", { webhook_key: key });
+    if (row) return row;
+  } catch (err) {
+    fallbackNote("webhook_key", err);
+  }
+  return selectOne(env, "whatsapp_accounts", { webhook_key: key });
+}
+
+// The business's default number (its only number until D1c). A disconnected business has
+// no whatsapp_numbers row, so this returns its whatsapp_accounts row with status disconnected.
+export async function defaultNumberForBusiness(env, businessId) {
+  try {
+    const rows = await query(
+      env,
+      "SELECT * FROM whatsapp_numbers WHERE business_id = $1 ORDER BY is_default DESC, created_at LIMIT 1",
+      [businessId]
+    );
+    if (rows[0]) return rows[0];
+  } catch (err) {
+    fallbackNote("business_id", err);
+  }
+  return selectOne(env, "whatsapp_accounts", { business_id: businessId });
+}
+
+// For SQL that joins on the numbers. The same five columns from either source, so the
+// calling SQL does not change. NUMBERS_SRC is whatsapp_numbers plus any whatsapp_accounts
+// row the mirror has not copied; ACCOUNTS_SRC is the old single table.
+const COLS = "business_id, phone_number_id, waba_id, status, access_token_enc";
+export const NUMBERS_SRC =
+  `(SELECT ${COLS} FROM whatsapp_numbers UNION ALL SELECT ${COLS} FROM whatsapp_accounts x0 ` +
+  "WHERE x0.phone_number_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM whatsapp_numbers n0 WHERE n0.phone_number_id = x0.phone_number_id))";
+export const ACCOUNTS_SRC = `(SELECT ${COLS} FROM whatsapp_accounts WHERE phone_number_id IS NOT NULL)`;
+
+// build(src) returns the SQL text with src where the table used to be. Tries the new
+// source, and runs the old one if that query fails (for example the table is missing).
+export async function queryWithNumbers(env, build, params = []) {
+  try {
+    return await query(env, build(NUMBERS_SRC), params);
+  } catch (err) {
+    fallbackNote("sql", err);
+    return query(env, build(ACCOUNTS_SRC), params);
+  }
+}
