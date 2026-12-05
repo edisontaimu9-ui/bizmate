@@ -670,3 +670,36 @@ create table if not exists number_health (
 );
 create index if not exists number_health_business_idx on number_health (business_id);
 alter table number_health enable row level security;
+
+-- D1a: whatsapp_numbers, the table that will hold SEVERAL numbers per business.
+-- For now it only MIRRORS whatsapp_accounts (one default row per business, kept in
+-- step by worker/src/lib/numbersMirror.js on connect and disconnect). Nothing reads
+-- it yet: whatsapp_accounts stays the source of truth until D1b. Credentials are the
+-- same AES-GCM ciphertext, bound to the business id, so rows copy over as they are.
+create table if not exists whatsapp_numbers (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references businesses(id) on delete cascade,
+  label text,
+  phone_number_id text not null,
+  waba_id text,
+  status text not null default 'connected' check (status in ('connected', 'disconnected')),
+  is_default boolean not null default false,
+  access_token_enc text,
+  app_secret_enc text,
+  verify_token text,
+  webhook_key text,
+  connected_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists whatsapp_numbers_phone_number_id_uniq on whatsapp_numbers (phone_number_id);
+create unique index if not exists whatsapp_numbers_webhook_key_uniq on whatsapp_numbers (webhook_key) where webhook_key is not null;
+create unique index if not exists whatsapp_numbers_one_default on whatsapp_numbers (business_id) where is_default;
+create index if not exists whatsapp_numbers_business_idx on whatsapp_numbers (business_id);
+alter table whatsapp_numbers enable row level security;
+
+-- One-time backfill from the existing single row per business. Safe to run again.
+insert into whatsapp_numbers (business_id, phone_number_id, waba_id, status, is_default, access_token_enc, app_secret_enc, verify_token, webhook_key, connected_at)
+select business_id, phone_number_id, waba_id, status, true, access_token_enc, app_secret_enc, verify_token, webhook_key, connected_at
+from whatsapp_accounts
+where phone_number_id is not null
+on conflict (phone_number_id) do nothing;

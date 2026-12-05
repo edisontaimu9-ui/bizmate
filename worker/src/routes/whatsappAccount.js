@@ -9,6 +9,7 @@ import {
   secretContext,
 } from "../lib/credentials.js";
 import { json, HttpError } from "../lib/http.js";
+import { mirrorAccount } from "../lib/numbersMirror.js";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 
@@ -145,6 +146,7 @@ export async function updateWhatsAppAccount(request, env) {
   const account = existing
     ? await updateOne(env, "whatsapp_accounts", { business_id: businessId }, data)
     : await insertOne(env, "whatsapp_accounts", { business_id: businessId, ...data });
+  await mirrorAccount(env, account); // D1a, never throws
 
   return json(await describe(request, env, account, businessId));
 }
@@ -166,5 +168,6 @@ export async function disconnectWhatsAppAccount(request, env) {
     verify_token: null,
     webhook_key: null,
   });
+  await mirrorAccount(env, account); // D1a, never throws
   return json(await describe(request, env, account, businessId));
 }

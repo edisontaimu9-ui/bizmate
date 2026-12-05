@@ -69,3 +69,13 @@ turn to red). Written by `worker/src/lib/numberHealth.js`. A row whose `phone_nu
 no longer matches the business's connected number is ignored by the bell. The last
 customer message, last send and failed sends are never stored: they are read from
 `messages` and `template_sends` on each check.
+
+## WhatsApp numbers (D1a)
+`whatsapp_numbers` (`id`, `business_id`, `label`, `phone_number_id` unique, `waba_id`,
+`status`, `is_default`, `access_token_enc`, `app_secret_enc`, `verify_token`,
+`webhook_key` unique, `connected_at`, `created_at`): several numbers per business, one
+default per business (unique partial index). Until D1b it only mirrors
+`whatsapp_accounts` (kept in step by `worker/src/lib/numbersMirror.js`); nothing reads it.
+Credentials are the same AES-GCM ciphertext as in `whatsapp_accounts`, bound to the
+business id.
+
