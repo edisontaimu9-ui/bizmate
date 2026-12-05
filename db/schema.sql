@@ -622,3 +622,19 @@ create table if not exists routing_settings (
   updated_at timestamptz not null default now()
 );
 alter table routing_settings enable row level security;
+
+-- ---------------------------------------------------------------------------
+-- Team activity (C9): who changed roles, removed people, moved chats, changed routing.
+-- Run on the live database one statement at a time (see MEMORY.md).
+-- ---------------------------------------------------------------------------
+create table if not exists team_activity (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references businesses(id) on delete cascade,
+  actor_uid text not null,
+  action text not null,
+  target_uid text,
+  detail jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists team_activity_business_idx on team_activity (business_id, created_at desc);
+alter table team_activity enable row level security;

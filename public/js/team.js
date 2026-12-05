@@ -12,6 +12,7 @@ onAuthStateChanged(getAuth(), (user) => {
 const $ = (id) => document.getElementById(id);
 let you = { uid: "", role: "" };
 let lastCode = "";
+let allMembers = [];
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -37,9 +38,12 @@ async function load() {
     // A manager cannot invite managers.
     $("inv-manager-opt").hidden = you.role !== "owner";
     if (you.role !== "owner") $("inv-role").value = "agent";
+    allMembers = data.members;
     renderRouting(data.routing);
     renderMembers(data.members);
     renderInvites(data.invites);
+    renderPerms(data.permissions || []);
+    loadActivity();
   } catch (err) {
     // An agent has no business on this page: nav.js moves them, this covers a slow redirect.
     $("members").textContent = err.message;
@@ -68,6 +72,12 @@ function renderMembers(members) {
     }
     row.appendChild(who);
     const acts = el("div", undefined, "tm-acts");
+    if ((Number(m.open_chats) || 0) > 0) {
+      const mv = el("button", "Move chats", "small-btn secondary-btn");
+      mv.type = "button";
+      mv.addEventListener("click", () => toggleMove(m, row));
+      acts.appendChild(mv);
+    }
     if (m.role === "agent") {
       const t = el("button", m.available ? "Set away" : "Set available", "small-btn secondary-btn");
       t.type = "button";
@@ -201,7 +211,9 @@ async function changeRole(m, sel) {
 
 async function removeMember(m, btn) {
   const name = m.display_name || m.email || "this person";
-  if (!confirm("Remove " + name + " from the team? They lose access at once.")) return;
+  const open = Number(m.open_chats) || 0;
+  const note = open ? ` Their ${open} open chat${open === 1 ? "" : "s"} will be left unassigned (use Move chats first to hand them to someone).` : "";
+  if (!confirm("Remove " + name + " from the team? They lose access at once." + note)) return;
   say("mem-error", "");
   btn.disabled = true;
   try {
@@ -210,6 +222,112 @@ async function removeMember(m, btn) {
     say("mem-error", err.message);
   }
   load();
+}
+
+// Hand all of one person's open chats to someone else, or back to nobody.
+function toggleMove(m, row) {
+  const next = row.nextElementSibling;
+  if (next && next.classList.contains("tm-move")) { next.remove(); return; }
+  const panel = el("div", undefined, "tm-move");
+  const n = Number(m.open_chats) || 0;
+  panel.appendChild(el("div", `Move ${n} open chat${n === 1 ? "" : "s"} to:`, "tm-sub"));
+  const sel = el("select");
+  const none = el("option", "Nobody (back to the queue)");
+  none.value = "";
+  sel.appendChild(none);
+  for (const o of allMembers) {
+    if (o.uid === m.uid) continue;
+    const opt = el("option", (o.display_name || o.email || o.uid) + " (" + o.role + ")");
+    opt.value = o.uid;
+    sel.appendChild(opt);
+  }
+  const acts = el("div", undefined, "tm-acts");
+  const go = el("button", "Move", "small-btn");
+  go.type = "button";
+  const cancel = el("button", "Cancel", "small-btn secondary-btn");
+  cancel.type = "button";
+  cancel.addEventListener("click", () => panel.remove());
+  go.addEventListener("click", async () => {
+    say("mem-error", "");
+    go.disabled = true;
+    try {
+      const r = await apiFetch("/api/team/members/" + encodeURIComponent(m.uid) + "/reassign", {
+        method: "POST",
+        body: { to: sel.value || null },
+      });
+      panel.textContent = r.moved + " chat" + (r.moved === 1 ? "" : "s") + " moved.";
+      setTimeout(load, 900);
+    } catch (err) {
+      say("mem-error", err.message);
+      go.disabled = false;
+    }
+  });
+  acts.append(go, cancel);
+  panel.append(sel, acts);
+  row.after(panel);
+}
+
+const MARK = { true: ["Yes", "yes"], false: ["No", "no"], own: ["Own chats", "own"] };
+function renderPerms(rows) {
+  const box = $("perms");
+  box.textContent = "";
+  if (!rows.length) return;
+  const table = el("table");
+  const head = el("tr");
+  for (const h of ["", "Owner", "Manager", "Agent"]) head.appendChild(el("th", h));
+  table.appendChild(head);
+  let group = "";
+  for (const p of rows) {
+    if (p.group !== group) {
+      group = p.group;
+      const g = el("tr", undefined, "grp");
+      const c = el("td", group);
+      c.colSpan = 4;
+      g.appendChild(c);
+      table.appendChild(g);
+    }
+    const tr = el("tr");
+    tr.appendChild(el("td", p.label));
+    for (const role of ["owner", "manager", "agent"]) {
+      const [text, cls] = MARK[String(p[role])];
+      tr.appendChild(el("td", text, cls));
+    }
+    table.appendChild(tr);
+  }
+  box.appendChild(table);
+}
+
+function sentence(a) {
+  const who = a.actor_name || "Someone";
+  const to = a.target_name || "someone";
+  const d = a.detail || {};
+  switch (a.action) {
+    case "role_changed": return `${who} changed ${to} from ${d.from} to ${d.to}.`;
+    case "member_removed": return `${who} removed ${to} (${d.role || "member"}).`;
+    case "member_joined": return `${to} joined as ${d.role}.`;
+    case "chats_moved": return `${who} moved ${d.count} chat${d.count === 1 ? "" : "s"} from ${to} to ${d.to ? a.to_name || "a team member" : "nobody"}.`;
+    case "invite_created": return `${who} created a ${d.role} invite.`;
+    case "invite_revoked": return `${who} cancelled an invite.`;
+    case "routing_changed": return `${who} set automatic assignment to ${String(d.mode || "").replace("_", " ")}${d.mode !== "off" ? `, up to ${d.max_open} open chats each` : ""}.`;
+    case "availability_set": return `${who} set ${to} ${d.available ? "Available" : "Away"}.`;
+    default: return `${who}: ${a.action}.`;
+  }
+}
+
+async function loadActivity() {
+  const box = $("activity");
+  try {
+    const rows = await apiFetch("/api/team/activity?limit=20");
+    box.textContent = "";
+    if (!rows.length) { box.appendChild(el("div", "Nothing yet.", "tm-sub")); return; }
+    for (const a of rows) {
+      const r = el("div", undefined, "tm-act-row");
+      r.append(el("span", sentence(a)), el("span", new Date(a.created_at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), "tm-sub"));
+      box.appendChild(r);
+    }
+  } catch (err) {
+    box.textContent = err.message;
+  }
 }
 
 async function cancelInvite(i, btn) {

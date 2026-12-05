@@ -28,6 +28,19 @@
     .tm-pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border, #ccc); margin-left: 6px; vertical-align: middle; }
     .tm-pill.on { color: #1a7f37; border-color: #1a7f37; }
     .tm-pill.off { color: var(--muted); }
+    .tm-perms { overflow-x: auto; margin-top: 8px; }
+    .tm-perms table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+    .tm-perms th, .tm-perms td { padding: 6px 8px; border-bottom: 1px solid var(--border, #ddd); text-align: center; }
+    .tm-perms th:first-child, .tm-perms td:first-child { text-align: left; }
+    .tm-perms .grp td { text-align: left; font-weight: 700; padding-top: 12px; border-bottom: none; }
+    .tm-perms .yes { color: #1a7f37; font-weight: 700; }
+    .tm-perms .no { color: var(--muted); }
+    .tm-perms .own { color: #9a6700; font-weight: 600; }
+    .tm-move { display: grid; gap: 8px; padding: 10px 0 4px; border-bottom: 1px solid var(--border, #ddd); }
+    .tm-move select { width: 100%; box-sizing: border-box; }
+    .tm-move .tm-acts { display: flex; gap: 8px; }
+    .tm-act-row { font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--border, #ddd); }
+    .tm-act-row .tm-sub { display: block; }
     .tm-rt { display: grid; gap: 10px; }
     .tm-rt label { font-size: 13px; display: grid; gap: 4px; }
     .tm-rt select, .tm-rt input[type=number] { width: 100%; box-sizing: border-box; }
@@ -114,17 +127,19 @@
       </div>
 
       <div class="form-card">
+        <h3>Recent changes</h3>
+        <div id="activity"><div class="tm-sub">Loading…</div></div>
+      </div>
+
+      <div class="form-card">
         <h3>What each role can do</h3>
-        <div class="tm-roles">
-          <b>Owner</b>: everything, including the WhatsApp connection, the business profile and roles.<br>
-          <b>Manager</b>: everything except the WhatsApp connection, the business profile and roles. Can invite and remove agents.<br>
-          <b>Agent</b>: conversations only: read and reply, take over, notes, follow-ups, saved replies. No contacts, campaigns or settings. Customer phone numbers are hidden (only the last 3 digits show); agents reply through BizMate.
-        </div>
+        <div class="tm-note">Agents only reach chats assigned to them or to nobody. Customer phone numbers are hidden from agents (only the last 3 digits show); agents reply through BizMate.</div>
+        <div id="perms" class="tm-perms"></div>
       </div>
     </div>
   </div>
 
-  <script type="module" src="../js/team.js?v=3"></script>
+  <script type="module" src="../js/team.js?v=4"></script>
   <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>

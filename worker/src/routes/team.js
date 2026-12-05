@@ -1,8 +1,11 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireMember, MANAGER_UP, OWNER } from "../middleware/requireBusiness.js";
 import { json, HttpError } from "../lib/http.js";
-import { listTeam, createInvite, revokeInvite, joinWithCode, changeRole, removeMember } from "../lib/team.js";
+import { listTeam, createInvite, revokeInvite, joinWithCode, changeRole, removeMember, moveChats } from "../lib/team.js";
 import { getRouting } from "../lib/routing.js";
+import { permissionTable } from "../lib/permissions.js";
+import { recordActivity, listActivity } from "../lib/activity.js";
+import { pushToBusiness } from "../lib/webpush.js";
 
 async function actor(request, env, roles = MANAGER_UP) {
   const { uid } = await requireAuth(request, env);
@@ -10,23 +13,34 @@ async function actor(request, env, roles = MANAGER_UP) {
   return { uid, role: m.role, businessId: m.businessId };
 }
 
-// GET /api/team -> { you: {uid, role}, members (with available, open_chats), invites, routing }  (owner and manager)
+// GET /api/team -> { you: {uid, role}, members (with available, open_chats), invites, routing, permissions }  (owner and manager)
 export async function getTeam(request, env) {
   const a = await actor(request, env);
-  return json({ you: { uid: a.uid, role: a.role }, ...(await listTeam(env, a.businessId)), routing: await getRouting(env, a.businessId) });
+  return json({ you: { uid: a.uid, role: a.role }, ...(await listTeam(env, a.businessId)), routing: await getRouting(env, a.businessId), permissions: permissionTable() });
+}
+
+// GET /api/team/activity?limit=50 -> recent team changes, newest first (owner and manager)
+export async function getActivity(request, env) {
+  const a = await actor(request, env);
+  const limit = new URL(request.url).searchParams.get("limit");
+  return json(await listActivity(env, a.businessId, limit));
 }
 
 // POST /api/team/invites { role: "manager" | "agent" } -> { id, role, code, expires_at }
 export async function postInvite(request, env) {
   const a = await actor(request, env);
   const body = await request.json().catch(() => ({}));
-  return json(await createInvite(env, a.businessId, a, String(body.role || "")), 201);
+  const invite = await createInvite(env, a.businessId, a, String(body.role || ""));
+  await recordActivity(env, a.businessId, a.uid, "invite_created", { detail: { role: invite.role } });
+  return json(invite, 201);
 }
 
 // DELETE /api/team/invites/:id
 export async function deleteInvite(request, env, params) {
   const a = await actor(request, env);
-  return json(await revokeInvite(env, a.businessId, a, params.id));
+  const out = await revokeInvite(env, a.businessId, a, params.id);
+  await recordActivity(env, a.businessId, a.uid, "invite_revoked");
+  return json(out);
 }
 
 // POST /api/team/join { code }. Any signed-in account that has no business yet.
@@ -34,18 +48,46 @@ export async function joinTeam(request, env) {
   const { uid } = await requireAuth(request, env);
   const body = await request.json().catch(() => ({}));
   if (!body.code) throw new HttpError("Enter the invite code", 422);
-  return json(await joinWithCode(env, uid, body.code));
+  const joined = await joinWithCode(env, uid, body.code);
+  await recordActivity(env, joined.business_id, uid, "member_joined", { target: uid, detail: { role: joined.role } });
+  return json(joined);
 }
 
 // PATCH /api/team/members/:uid { role }  (owner only)
 export async function patchMember(request, env, params) {
   const a = await actor(request, env, OWNER);
   const body = await request.json().catch(() => ({}));
-  return json(await changeRole(env, a.businessId, a, params.uid, String(body.role || "")));
+  const out = await changeRole(env, a.businessId, a, params.uid, String(body.role || ""));
+  if (out.from !== out.role) await recordActivity(env, a.businessId, a.uid, "role_changed", { target: out.uid, detail: { from: out.from, to: out.role } });
+  return json({ uid: out.uid, role: out.role });
 }
 
 // DELETE /api/team/members/:uid  (owner removes anyone but the owner, manager removes agents)
 export async function deleteMember(request, env, params) {
   const a = await actor(request, env);
-  return json(await removeMember(env, a.businessId, a, params.uid));
+  const out = await removeMember(env, a.businessId, a, params.uid);
+  await recordActivity(env, a.businessId, a.uid, "member_removed", { target: params.uid, detail: { role: out.role } });
+  return json({ ok: true });
+}
+
+// POST /api/team/members/:uid/reassign { to: <member uid> | null }  (owner and manager)
+// Moves all of that person's open chats to another person, or back to nobody.
+export async function postMoveChats(request, env, params) {
+  const a = await actor(request, env);
+  const body = await request.json().catch(() => ({}));
+  if (!Object.prototype.hasOwnProperty.call(body, "to") || (body.to !== null && typeof body.to !== "string")) {
+    throw new HttpError("to is required (a team member id, or null for nobody)", 422);
+  }
+  const out = await moveChats(env, a.businessId, a, params.uid, body.to);
+  if (out.moved > 0) {
+    await recordActivity(env, a.businessId, a.uid, "chats_moved", { target: out.from, detail: { to: out.to, count: out.moved } });
+    if (out.to) {
+      await pushToBusiness(env, a.businessId, {
+        toUid: out.to,
+        body: out.moved === 1 ? "A chat was assigned to you." : `${out.moved} chats were assigned to you.`,
+        url: "/pages/conversations.html",
+      }); // never throws
+    }
+  }
+  return json(out);
 }

@@ -43,3 +43,11 @@ chose the holder. `routing_settings` (one row per business, no row means off):
 `mode` (`off`, `round_robin`, `least_busy`), `max_open` (1 to 100, default 10),
 `sticky` (default true), `updated_by`, `updated_at`. Open chats for an agent means
 assigned to them and not closed.
+
+## Team activity (C9)
+`team_activity` (`business_id`, `actor_uid`, `action`, `target_uid`, `detail` jsonb,
+`created_at`): who changed roles, removed people, moved chats, joined, invited or
+changed routing. Actions: `invite_created`, `invite_revoked`, `member_joined`,
+`role_changed`, `member_removed`, `chats_moved`, `routing_changed`,
+`availability_set`. The newest 500 rows per business are kept. `actor_uid` and
+`target_uid` are plain text (no foreign key) so the history survives a removal.

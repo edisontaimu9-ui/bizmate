@@ -156,7 +156,35 @@ export async function changeRole(env, businessId, actor, targetUid, newRole) {
     `UPDATE business_members SET role = $3 WHERE business_id = $1 AND uid = $2 AND role <> 'owner' RETURNING uid, role`,
     [businessId, m.uid, newRole]
   );
-  return rows[0];
+  return { ...rows[0], from: m.role };
+}
+
+// Moves every OPEN chat held by one person to another person, or back to nobody.
+// Owner and manager only (the route enforces it). Like a manual assignment it ignores
+// availability and the cap. With automatic routing on, chats going back to nobody that
+// wait for a person are queued for the next free agent. Closed chats keep their holder as history.
+export async function moveChats(env, businessId, actor, fromUid, to) {
+  const from = await targetMember(env, businessId, fromUid);
+  const dest = to === null || to === undefined || to === "" ? null : checkUid(to);
+  if (dest !== null) {
+    const d = await selectOne(env, "business_members", { business_id: businessId, uid: dest });
+    if (!d) throw new HttpError("That person is not on this team", 422);
+    if (d.uid === from.uid) throw new HttpError("Pick a different person", 422);
+  }
+  const rows = await query(
+    env,
+    `UPDATE conversations
+        SET assigned_to = $3,
+            assigned_at = CASE WHEN $3::text IS NULL THEN NULL ELSE now() END,
+            assigned_by = $4,
+            awaiting_route = CASE WHEN $3::text IS NULL AND status = 'human'
+                                   AND EXISTS (SELECT 1 FROM routing_settings r WHERE r.business_id = $1 AND r.mode <> 'off')
+                              THEN true ELSE false END
+      WHERE business_id = $1 AND assigned_to = $2 AND status <> 'closed'
+      RETURNING id`,
+    [businessId, from.uid, dest, actor.uid]
+  );
+  return { moved: rows.length, from: from.uid, to: dest };
 }
 
 export async function removeMember(env, businessId, actor, targetUid) {
@@ -175,5 +203,5 @@ export async function removeMember(env, businessId, actor, targetUid) {
   // Their phone must stop getting this business's pushes at once.
   await query(env, `DELETE FROM push_subscriptions WHERE business_id = $1 AND user_uid = $2`, [businessId, m.uid]);
   await query(env, `DELETE FROM business_members WHERE business_id = $1 AND uid = $2 AND role <> 'owner'`, [businessId, m.uid]);
-  return { ok: true };
+  return { ok: true, role: m.role };
 }

@@ -102,9 +102,29 @@ export async function updateConversationStatus(request, env, params) {
     throw new HttpError("status must be 'assistant', 'human', or 'closed'", 422);
   }
 
+  // Reopening a closed chat (C9). A customer can have only one open chat, so if they wrote
+  // again and got a new one, say so instead of failing. The chat comes back as "assistant"
+  // first; "human" then goes through the normal take-over steps below.
+  let current = existing;
+  if (existing.status === "closed" && body.status !== "closed") {
+    const taken = () => new HttpError("This customer already has an open chat. Open that one instead.", 409);
+    const other = await query(
+      env,
+      "select id from conversations where business_id = $1 and customer_id = $2 and status <> 'closed' and id <> $3 limit 1",
+      [businessId, existing.customer_id, existing.id]
+    );
+    if (other.length) throw taken();
+    try {
+      current = await updateOne(env, "conversations", { id: params.id, business_id: businessId }, { status: "assistant", awaiting_route: false });
+    } catch (err) {
+      if (/conversations_one_open_per_customer/.test(err instanceof Error ? err.message : String(err))) throw taken();
+      throw err;
+    }
+  }
+
   // An agent who takes over a chat nobody has picked up becomes its owner.
   // Claimed first, so two agents tapping Take over at once have one winner.
-  if (body.status === "human" && !(await claimIfUnassigned(env, a, existing))) {
+  if (body.status === "human" && !(await claimIfUnassigned(env, a, current))) {
     throw new HttpError("Someone else got this chat first. Reload to see who has it.", 409);
   }
 
