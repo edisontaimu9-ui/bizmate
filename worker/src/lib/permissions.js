@@ -30,6 +30,7 @@ export const PERMISSIONS = [
   { id: "team.availability_other", group: "Team", label: "Set an agent Available or Away", owner: true, manager: true, agent: false },
   { id: "team.availability_self", group: "Team", label: "Set your own Available or Away", owner: false, manager: false, agent: true },
   { id: "team.routing", group: "Team", label: "Automatic assignment settings", owner: true, manager: true, agent: false },
+  { id: "team.reports", group: "Team", label: "Agent response time and chats handled reports (CSV)", owner: true, manager: true, agent: false },
   { id: "team.activity", group: "Team", label: "See recent team changes", owner: true, manager: true, agent: false },
   // business
   { id: "business.saved_replies", group: "Business", label: "Use saved replies (agents cannot edit them)", owner: true, manager: true, agent: true },

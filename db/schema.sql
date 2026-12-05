@@ -638,3 +638,10 @@ create table if not exists team_activity (
 );
 create index if not exists team_activity_business_idx on team_activity (business_id, created_at desc);
 alter table team_activity enable row level security;
+
+-- ---------------------------------------------------------------------------
+-- Agent reports (C10): speeds up the staff reply lookups. Optional, nothing breaks without it.
+-- Run on the live database (see MEMORY.md).
+-- ---------------------------------------------------------------------------
+create index if not exists messages_staff_idx on messages (business_id, created_at) where sender = 'owner';
+

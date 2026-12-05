@@ -51,3 +51,8 @@ changed routing. Actions: `invite_created`, `invite_revoked`, `member_joined`,
 `role_changed`, `member_removed`, `chats_moved`, `routing_changed`,
 `availability_set`. The newest 500 rows per business are kept. `actor_uid` and
 `target_uid` are plain text (no foreign key) so the history survives a removal.
+
+## Agent reports (C10)
+No new table. The reports read `messages` (`sender`, `sent_by`, `created_at`, `conversation_id`)
+and never the message text. Optional index `messages_staff_idx` on `messages (business_id,
+created_at)` for rows where `sender = 'owner'`, so the staff reply lookup stays fast.

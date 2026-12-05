@@ -43,6 +43,20 @@
     .tm-act-row .tm-sub { display: block; }
     .tm-rt { display: grid; gap: 10px; }
     .tm-rt label { font-size: 13px; display: grid; gap: 4px; }
+    .ar-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+    .ar-bar select { width: auto; margin: 0; }
+    .ar-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 10px 0; }
+    .ar-tile { padding: 10px 8px; border-radius: 10px; border: 1px solid var(--border, #ccc); text-align: center; }
+    .ar-tile b { display: block; font-size: 18px; }
+    .ar-tile span { font-size: 12px; color: var(--muted); }
+    .ar-person { padding: 10px 0; border-top: 1px solid var(--border, #ddd); }
+    .ar-person:first-child { border-top: 0; }
+    .ar-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; font-size: 13px; margin-top: 4px; }
+    .ar-grid span:nth-child(odd) { color: var(--muted); }
+    .ar-days { overflow-x: auto; margin-top: 6px; }
+    .ar-days table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+    .ar-days th, .ar-days td { padding: 5px 8px; border-bottom: 1px solid var(--border, #ddd); text-align: right; white-space: nowrap; }
+    .ar-days th:first-child, .ar-days td:first-child { text-align: left; }
     .tm-rt select, .tm-rt input[type=number] { width: 100%; box-sizing: border-box; }
     .tm-rt .tm-chk { display: flex; gap: 8px; align-items: center; }
     .tm-rt .tm-chk input { width: auto; margin: 0; }
@@ -126,6 +140,30 @@
         <div id="invites"><div class="tm-sub">Loading…</div></div>
       </div>
 
+      <div class="form-card" id="agent-report-card">
+        <h3>Response time and chats handled</h3>
+        <div class="tm-note">Worked out from message times. Waiting time runs from the customer's message to the staff reply; the assistant's own replies do not count. Waits over 24 hours are counted separately and left out of the average and median. Times are Malawi time.</div>
+        <div class="ar-bar">
+          <select id="ar-range">
+            <option value="7">Last 7 days</option>
+            <option value="30" selected>Last 30 days</option>
+            <option value="90">Last 90 days</option>
+          </select>
+          <button type="button" class="small-btn secondary-btn" id="ar-refresh">Refresh</button>
+        </div>
+        <div class="error-text" id="ar-error"></div>
+        <div class="ar-tiles" id="ar-tiles"></div>
+        <h3>By person</h3>
+        <div id="ar-people"><div class="tm-sub">Loading…</div></div>
+        <h3>By day</h3>
+        <div class="ar-days" id="ar-days"></div>
+        <div class="ar-bar">
+          <button type="button" class="small-btn" id="ar-csv-people" disabled>Download people CSV</button>
+          <button type="button" class="small-btn" id="ar-csv-days" disabled>Download per day CSV</button>
+        </div>
+        <div class="tm-note" id="ar-note"></div>
+      </div>
+
       <div class="form-card">
         <h3>Recent changes</h3>
         <div id="activity"><div class="tm-sub">Loading…</div></div>
@@ -140,6 +178,7 @@
   </div>
 
   <script type="module" src="../js/team.js?v=4"></script>
+  <script type="module" src="../js/agent-report.js?v=1"></script>
   <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=2"></script>
 </body>
