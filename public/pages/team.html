@@ -58,8 +58,8 @@
     .ar-days th, .ar-days td { padding: 5px 8px; border-bottom: 1px solid var(--border, #ddd); text-align: right; white-space: nowrap; }
     .ar-days th:first-child, .ar-days td:first-child { text-align: left; }
     .tm-rt select, .tm-rt input[type=number] { width: 100%; box-sizing: border-box; }
-    .tm-rt .tm-chk { display: flex; gap: 8px; align-items: center; }
-    .tm-rt .tm-chk input { width: auto; margin: 0; }
+    .tm-rt .tm-chk, .tm-move .tm-chk { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+    .tm-rt .tm-chk input, .tm-move .tm-chk input { width: auto; margin: 0; }
   </style>
 </head>
 <body>
@@ -171,13 +171,13 @@
 
       <div class="form-card">
         <h3>What each role can do</h3>
-        <div class="tm-note">Agents only reach chats assigned to them or to nobody. Customer phone numbers are hidden from agents (only the last 3 digits show); agents reply through BizMate.</div>
+        <div class="tm-note">Agents only reach chats assigned to them or to nobody (and, if you limit an agent to some WhatsApp numbers, only unassigned chats of those numbers). Customer phone numbers are hidden from agents (only the last 3 digits show); agents reply through BizMate.</div>
         <div id="perms" class="tm-perms"></div>
       </div>
     </div>
   </div>
 
-  <script type="module" src="../js/team.js?v=4"></script>
+  <script type="module" src="../js/team.js?v=5"></script>
   <script type="module" src="../js/agent-report.js?v=1"></script>
   <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=3"></script>

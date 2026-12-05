@@ -717,3 +717,18 @@ update conversations c set number_id = n.id from whatsapp_numbers n where n.busi
 -- removed later the rows fail with a clear message instead of silently sending from another number.
 alter table scheduled_sends add column if not exists number_id uuid;
 alter table drip_sequences add column if not exists number_id uuid;
+
+-- D3: which WhatsApp numbers an agent covers. business_members.numbers_limited = false (the
+-- default) means every number, so nothing changes until a manager limits an agent. When it is
+-- true the agent covers only the numbers in number_members (a limited agent with no rows
+-- covers none, so removing a number never widens access). Run each statement as its own call.
+create table if not exists number_members (
+  number_id uuid not null references whatsapp_numbers(id) on delete cascade,
+  business_id uuid not null references businesses(id) on delete cascade,
+  uid text not null references business_members(uid) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (number_id, uid)
+);
+create index if not exists number_members_business_uid_idx on number_members (business_id, uid);
+alter table number_members enable row level security;
+alter table business_members add column if not exists numbers_limited boolean not null default false;

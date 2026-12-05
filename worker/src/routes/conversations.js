@@ -8,6 +8,7 @@ import { ownerMediaKind, ownerMediaRule, cleanFileName } from "../lib/chatMedia.
 import { sendWhatsAppMessage, sendWhatsAppMedia } from "../lib/whatsapp.js";
 import { isOwnedFileUrl } from "../lib/storage.js";
 import { json, HttpError } from "../lib/http.js";
+import { agentCoverage } from "../lib/numberAccess.js";
 import { loadVisibleConversation, assignConversation, claimIfUnassigned, inboxCounts, personName } from "../lib/assignment.js";
 import { customerForViewer, messageForViewer } from "../lib/phoneMask.js";
 
@@ -30,7 +31,8 @@ const DUPLICATE_WINDOW_MS = 5000; // identical owner text within this window = d
 export async function listConversations(request, env) {
   const a = await actorFrom(request, env);
   const filters = parseConversationFilters(new URL(request.url).searchParams);
-  const { text, values } = buildConversationQuery(a.businessId, filters, { uid: a.uid, role: a.role });
+  const cov = a.role === "agent" ? await agentCoverage(env, a.businessId, a.uid) : null;
+  const { text, values } = buildConversationQuery(a.businessId, filters, { uid: a.uid, role: a.role, cov });
   const rows = await query(env, text, values);
   // Agents get the customer with the number masked (C8).
   return json(a.role === "agent" ? rows.map((r) => ({ ...r, customer: customerForViewer(r.customer, a.role) })) : rows);
@@ -39,7 +41,11 @@ export async function listConversations(request, env) {
 // GET /api/conversations/numbers -> [{ id, label, is_default }] (connected numbers of this business)
 export async function inboxNumbers(request, env) {
   const a = await actorFrom(request, env);
-  return json(await listInboxNumbers(env, a.businessId));
+  const all = await listInboxNumbers(env, a.businessId);
+  // D3: a limited agent only gets the numbers they cover (fewer than 2 hides the filter).
+  if (a.role !== "agent") return json(all);
+  const cov = await agentCoverage(env, a.businessId, a.uid);
+  return json(cov ? all.filter((n) => cov.ids.includes(String(n.id))) : all);
 }
 
 // GET /api/conversations/counts -> { mine, unassigned, all, you } (open chats; an agent's "all" is only what they can see)

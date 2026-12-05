@@ -162,6 +162,25 @@ async function sendOne(env, sub, message) {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// The audience query for one chat. withNumbers adds the D3 number coverage for free chats.
+function chatTargetsSql(withNumbers) {
+  const free = withNumbers
+    ? `(m.available and (not m.numbers_limited or exists (select 1 from number_members nm
+          where nm.business_id = $1 and nm.uid = m.uid
+            and nm.number_id = coalesce((select number_id from ch), (select d.id from whatsapp_numbers d where d.business_id = $1 and d.is_default limit 1)))))`
+    : "m.available";
+  return `with ch as (select assigned_to, number_id from conversations where id = $2 and business_id = $1)
+       select s.* from push_subscriptions s
+         join business_members m on m.uid = s.user_uid and m.business_id = s.business_id
+        where s.business_id = $1
+          and (m.role in ('owner', 'manager')
+               or (m.role = 'agent' and exists (select 1 from ch)
+                   and case when (select assigned_to from ch) is not null
+                            then m.uid = (select assigned_to from ch)
+                            else ${free} end))
+        order by s.created_at limit 20`;
+}
+
 // Which devices get a push (C7). Owner and manager devices always get it.
 //  - about one chat (opts.conversationId): the person holding it; if nobody holds
 //    it, every agent who is available. Agents never get a push (customer name,
@@ -177,20 +196,14 @@ export async function selectPushTargets(env, businessId, opts) {
   }
   const chatId = String(o.conversationId || "");
   if (UUID_RE.test(chatId)) {
-    return query(
-      env,
-      `with ch as (select assigned_to from conversations where id = $2 and business_id = $1)
-       select s.* from push_subscriptions s
-         join business_members m on m.uid = s.user_uid and m.business_id = s.business_id
-        where s.business_id = $1
-          and (m.role in ('owner', 'manager')
-               or (m.role = 'agent' and exists (select 1 from ch)
-                   and case when (select assigned_to from ch) is not null
-                            then m.uid = (select assigned_to from ch)
-                            else m.available end))
-        order by s.created_at limit 20`,
-      [businessId, chatId]
-    );
+    // D3: for a chat nobody holds, an agent limited to some WhatsApp numbers only hears about the numbers they cover.
+    // Without the D3 table the first query fails and the second (the C7 rule) runs, so nothing breaks before the SQL.
+    try {
+      return await query(env, chatTargetsSql(true), [businessId, chatId]);
+    } catch (err) {
+      console.error("push: number coverage audience failed, using the plain one", err instanceof Error ? err.message : String(err));
+      return query(env, chatTargetsSql(false), [businessId, chatId]);
+    }
   }
   return query(
     env,

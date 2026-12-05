@@ -1,5 +1,6 @@
 import { query, selectOne } from "./db.js";
 import { HttpError } from "./http.js";
+import { agentCoverage, coversNumber, coverageClause } from "./numberAccess.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -8,9 +9,12 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // nobody has picked up yet (so they can claim them). A chat assigned to
 // someone else does not exist for an agent (404, not 403, so it does not even
 // confirm the chat is there).
-export function canSeeConversation(role, uid, conversation) {
+// D3: an agent limited to some WhatsApp numbers (cov, see numberAccess.js) only gets the
+// unassigned chats of those numbers. A chat assigned to them is always theirs.
+export function canSeeConversation(role, uid, conversation, cov = null) {
   if (role !== "agent") return true;
-  return !conversation.assigned_to || conversation.assigned_to === uid;
+  if (conversation.assigned_to) return conversation.assigned_to === uid;
+  return coversNumber(cov, conversation.number_id);
 }
 
 // A readable name for a person: display name, else the part of the email before @.
@@ -27,16 +31,21 @@ export function personName(displayName, email) {
 export async function loadVisibleConversation(env, actor, conversationId) {
   if (!UUID_RE.test(String(conversationId || ""))) throw new HttpError("Conversation not found", 404);
   const c = await selectOne(env, "conversations", { id: conversationId, business_id: actor.businessId });
-  if (!c || !canSeeConversation(actor.role, actor.uid, c)) throw new HttpError("Conversation not found", 404);
+  if (!c) throw new HttpError("Conversation not found", 404);
+  // One extra read, agents only.
+  const cov = actor.role === "agent" && !c.assigned_to ? await agentCoverage(env, actor.businessId, actor.uid) : null;
+  if (!canSeeConversation(actor.role, actor.uid, c, cov)) throw new HttpError("Conversation not found", 404);
   return c;
 }
 
 // SQL fragment for list queries: the rows this person may see.
 // `alias` is the conversations alias, `add` pushes a value and returns its $n.
-export function scopeClause(role, uid, alias, add) {
+// cov (D3) is the agent's number coverage, null for every number.
+export function scopeClause(role, uid, alias, add, cov = null) {
   if (role !== "agent") return null;
   const p = add(uid);
-  return `(${alias}.assigned_to is null or ${alias}.assigned_to = ${p})`;
+  if (!cov) return `(${alias}.assigned_to is null or ${alias}.assigned_to = ${p})`;
+  return `(${alias}.assigned_to = ${p} or (${alias}.assigned_to is null and ${coverageClause(cov, alias, add)}))`;
 }
 
 // Is this uid a member of this business? Used before assigning a chat to them.
@@ -80,6 +89,11 @@ export async function assignConversation(env, actor, conversationId, target) {
   if (to !== null && !(await isMember(env, actor.businessId, to))) {
     throw new HttpError("That person is not on your team", 422);
   }
+  // D3: a limited agent cannot be given a chat of a number they do not cover.
+  if (to !== null && to !== (conv.assigned_to ?? null)) {
+    const targetCov = await agentCoverage(env, actor.businessId, to);
+    if (!coversNumber(targetCov, conv.number_id)) throw new HttpError("That agent does not cover this chat's WhatsApp number", 422);
+  }
 
   // Guard in SQL: an agent claim only wins on a still-unassigned chat, an agent
   // release only on their own. Managers are not guarded (they may reassign).
@@ -107,6 +121,8 @@ export async function claimIfUnassigned(env, actor, conversation) {
   if (actor.role !== "agent") return true;
   if (conversation.assigned_to === actor.uid) return true;
   if (conversation.assigned_to) return false;
+  const cov = await agentCoverage(env, actor.businessId, actor.uid);
+  if (!coversNumber(cov, conversation.number_id)) return false;
   const rows = await query(
     env,
     `update conversations set assigned_to = $3, assigned_at = now(), assigned_by = $3, awaiting_route = false
@@ -119,15 +135,20 @@ export async function claimIfUnassigned(env, actor, conversation) {
 }
 
 // Counts for the inbox tabs. Open chats only (assistant or human).
+// D3: a limited agent's Unassigned and All only count the numbers they cover.
 export async function inboxCounts(env, businessId, role, uid) {
+  const cov = role === "agent" ? await agentCoverage(env, businessId, uid) : null;
+  const values = [businessId, uid];
+  const add = (v) => { values.push(v); return `$${values.length}`; };
+  const free = cov ? `assigned_to is null and ${coverageClause(cov, "conversations", add)}` : "assigned_to is null";
   const rows = await query(
     env,
     `select
        count(*) filter (where assigned_to = $2)::int as mine,
-       count(*) filter (where assigned_to is null)::int as unassigned,
+       count(*) filter (where ${free})::int as unassigned,
        count(*)::int as total
      from conversations where business_id = $1 and status <> 'closed'`,
-    [businessId, uid]
+    values
   );
   const r = rows[0] || { mine: 0, unassigned: 0, total: 0 };
   // An agent's "all" is only what they may see.

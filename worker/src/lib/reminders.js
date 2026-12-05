@@ -2,6 +2,8 @@ import { query, selectOne } from "./db.js";
 import { HttpError } from "./http.js";
 import { pushToBusiness } from "./webpush.js";
 import { safeName, customerLabel } from "./phoneMask.js";
+import { scopeClause } from "./assignment.js";
+import { agentCoverage } from "./numberAccess.js";
 
 export const MAX_ACTIVE_PER_CONVERSATION = 20;
 const MAX_NOTE = 200;
@@ -83,6 +85,11 @@ export async function finishReminder(env, businessId, conversationId, reminderId
 // An agent only gets reminders of chats they may see (their own or unassigned).
 export async function listDueReminders(env, businessId, viewer = null) {
   const agent = viewer && viewer.role === "agent";
+  // D3: a limited agent only gets reminders of the unassigned chats of their numbers (their own always).
+  const cov = agent ? await agentCoverage(env, businessId, viewer.uid) : null;
+  const values = [businessId];
+  const add = (v) => { values.push(v); return `$${values.length}`; };
+  const scope = agent ? `and ${scopeClause("agent", viewer.uid, "c", add, cov)}` : "";
   const rows = await query(
     env,
     `select r.id, r.conversation_id, r.due_at, r.note, r.status, cu.name as customer_name
@@ -90,9 +97,9 @@ export async function listDueReminders(env, businessId, viewer = null) {
      join conversations c on c.id = r.conversation_id and c.business_id = r.business_id
      join customers cu on cu.id = c.customer_id and cu.business_id = c.business_id
      where r.business_id = $1 and r.status in ('pending','fired') and r.due_at <= now()
-     ${agent ? "and (c.assigned_to is null or c.assigned_to = $2)" : ""}
+     ${scope}
      order by r.due_at asc limit 50`,
-    agent ? [businessId, viewer.uid] : [businessId]
+    values
   );
   return agent ? rows.map((r) => ({ ...r, customer_name: safeName(r.customer_name) })) : rows;
 }

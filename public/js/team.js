@@ -13,6 +13,7 @@ const $ = (id) => document.getElementById(id);
 let you = { uid: "", role: "" };
 let lastCode = "";
 let allMembers = [];
+let numberInfo = { numbers: [], byUid: {} }; // D3: connected numbers and each agent's coverage
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -40,6 +41,7 @@ async function load() {
     if (you.role !== "owner") $("inv-role").value = "agent";
     allMembers = data.members;
     renderRouting(data.routing);
+    await loadNumbers(); // D3, never blocks the page
     renderMembers(data.members);
     renderInvites(data.invites);
     renderPerms(data.permissions || []);
@@ -49,6 +51,80 @@ async function load() {
     $("members").textContent = err.message;
     $("invites").textContent = "";
   }
+}
+
+// D3: the numbers and who covers what. A failed read just means no number controls.
+async function loadNumbers() {
+  numberInfo = { numbers: [], byUid: {} };
+  try {
+    const d = await apiFetch("/api/team/numbers");
+    numberInfo.numbers = Array.isArray(d.numbers) ? d.numbers : [];
+    for (const m of d.members || []) numberInfo.byUid[m.uid] = m;
+  } catch (err) {
+    numberInfo = { numbers: [], byUid: {} };
+  }
+}
+
+// "All numbers" or "Numbers: A, B" for an agent row. Empty when the business has fewer than 2 numbers.
+function coverText(m) {
+  if (numberInfo.numbers.length < 2 || m.role !== "agent") return "";
+  const c = numberInfo.byUid[m.uid];
+  if (!c || !c.limited) return " · all numbers";
+  const names = numberInfo.numbers.filter((n) => c.numberIds.includes(n.id)).map((n) => n.label);
+  return " · numbers: " + (names.length ? names.join(", ") : "none");
+}
+
+function toggleNumbers(m, row) {
+  const next = row.nextElementSibling;
+  if (next && next.classList.contains("tm-move")) { next.remove(); return; }
+  const c = numberInfo.byUid[m.uid] || { limited: false, numberIds: [] };
+  const panel = el("div", undefined, "tm-move");
+  panel.appendChild(el("div", "Which WhatsApp numbers does this agent cover? They only see new and unassigned chats of these numbers. Chats already assigned to them stay theirs.", "tm-sub"));
+  const all = el("label", undefined, "tm-chk");
+  const allBox = el("input");
+  allBox.type = "checkbox";
+  allBox.checked = !c.limited;
+  all.append(allBox, document.createTextNode(" All numbers"));
+  panel.appendChild(all);
+  const boxes = [];
+  for (const n of numberInfo.numbers) {
+    const l = el("label", undefined, "tm-chk");
+    const b = el("input");
+    b.type = "checkbox";
+    b.value = n.id;
+    b.checked = c.limited && c.numberIds.includes(n.id);
+    b.disabled = allBox.checked;
+    l.append(b, document.createTextNode(" " + n.label + (n.is_default ? " (default)" : "")));
+    boxes.push(b);
+    panel.appendChild(l);
+  }
+  allBox.addEventListener("change", () => { for (const b of boxes) { b.disabled = allBox.checked; if (allBox.checked) b.checked = false; } });
+  const acts = el("div", undefined, "tm-acts");
+  const go = el("button", "Save", "small-btn");
+  go.type = "button";
+  const cancel = el("button", "Cancel", "small-btn secondary-btn");
+  cancel.type = "button";
+  cancel.addEventListener("click", () => panel.remove());
+  go.addEventListener("click", async () => {
+    say("mem-error", "");
+    const picked = boxes.filter((b) => b.checked).map((b) => b.value);
+    if (!allBox.checked && !picked.length) { say("mem-error", "Pick at least one number, or choose all numbers."); return; }
+    go.disabled = true;
+    try {
+      await apiFetch("/api/team/members/" + encodeURIComponent(m.uid) + "/numbers", {
+        method: "PATCH",
+        body: { numberIds: allBox.checked ? null : picked },
+      });
+      panel.textContent = "Saved.";
+      setTimeout(load, 700);
+    } catch (err) {
+      say("mem-error", err.message);
+      go.disabled = false;
+    }
+  });
+  acts.append(go, cancel);
+  panel.appendChild(acts);
+  row.after(panel);
 }
 
 function canRemove(target) {
@@ -68,7 +144,7 @@ function renderMembers(members) {
       const pill = el("span", m.available ? "Available" : "Away", "tm-pill " + (m.available ? "on" : "off"));
       who.firstChild.appendChild(pill);
       const n = Number(m.open_chats) || 0;
-      who.lastChild.textContent += " · " + n + " open chat" + (n === 1 ? "" : "s");
+      who.lastChild.textContent += " · " + n + " open chat" + (n === 1 ? "" : "s") + coverText(m);
     }
     row.appendChild(who);
     const acts = el("div", undefined, "tm-acts");
@@ -77,6 +153,12 @@ function renderMembers(members) {
       mv.type = "button";
       mv.addEventListener("click", () => toggleMove(m, row));
       acts.appendChild(mv);
+    }
+    if (m.role === "agent" && numberInfo.numbers.length >= 2) {
+      const nb = el("button", "Numbers", "small-btn secondary-btn");
+      nb.type = "button";
+      nb.addEventListener("click", () => toggleNumbers(m, row));
+      acts.appendChild(nb);
     }
     if (m.role === "agent") {
       const t = el("button", m.available ? "Set away" : "Set available", "small-btn secondary-btn");
@@ -255,7 +337,8 @@ function toggleMove(m, row) {
         method: "POST",
         body: { to: sel.value || null },
       });
-      panel.textContent = r.moved + " chat" + (r.moved === 1 ? "" : "s") + " moved.";
+      panel.textContent = r.moved + " chat" + (r.moved === 1 ? "" : "s") + " moved." +
+        (r.skipped ? " " + r.skipped + " stayed because that agent does not cover their WhatsApp number." : "");
       setTimeout(load, 900);
     } catch (err) {
       say("mem-error", err.message);
@@ -309,6 +392,7 @@ function sentence(a) {
     case "invite_created": return `${who} created a ${d.role} invite.`;
     case "invite_revoked": return `${who} cancelled an invite.`;
     case "routing_changed": return `${who} set automatic assignment to ${String(d.mode || "").replace("_", " ")}${d.mode !== "off" ? `, up to ${d.max_open} open chats each` : ""}.`;
+    case "numbers_set": return d.all ? `${who} set ${to} to cover all numbers.` : `${who} limited ${to} to ${d.count} number${d.count === 1 ? "" : "s"}.`;
     case "availability_set": return `${who} set ${to} ${d.available ? "Available" : "Away"}.`;
     default: return `${who}: ${a.action}.`;
   }

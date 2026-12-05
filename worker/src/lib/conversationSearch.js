@@ -32,7 +32,7 @@ const likeEscape = (s) => s.replace(/[\\%_]/g, "\\$&");
 
 // One query: conversations of this business joined to their customer.
 // Search matches name, number, last message preview and any message text.
-// viewer = { uid, role }. An agent only ever gets chats assigned to them or to
+// viewer = { uid, role, cov } (cov = the agent's number coverage, D3, null for every number). An agent only ever gets chats assigned to them or to
 // nobody, whatever the filters say. Without a viewer nothing is narrowed
 // (kept so older callers still work).
 export function buildConversationQuery(businessId, f, viewer = null) {
@@ -40,7 +40,7 @@ export function buildConversationQuery(businessId, f, viewer = null) {
   const add = (v) => { values.push(v); return `$${values.length}`; };
   const where = ["c.business_id = $1"];
   if (viewer) {
-    const scope = scopeClause(viewer.role, viewer.uid, "c", add);
+    const scope = scopeClause(viewer.role, viewer.uid, "c", add, viewer.cov || null);
     if (scope) where.push(scope);
     if (f.view === "mine") where.push(`c.assigned_to = ${add(viewer.uid)}`);
     else if (f.view === "unassigned") where.push("c.assigned_to is null");

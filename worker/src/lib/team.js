@@ -1,5 +1,6 @@
 import { query, selectOne, insertOne, deleteOne } from "./db.js";
 import { HttpError } from "./http.js";
+import { agentCoverage, coverageClause } from "./numberAccess.js";
 
 export const INVITE_DAYS = 7;
 export const MAX_OPEN_INVITES = 20;
@@ -171,6 +172,11 @@ export async function moveChats(env, businessId, actor, fromUid, to) {
     if (!d) throw new HttpError("That person is not on this team", 422);
     if (d.uid === from.uid) throw new HttpError("Pick a different person", 422);
   }
+  // D3: a limited agent only gets the chats of numbers they cover. The others stay where they are.
+  const destCov = dest === null ? null : await agentCoverage(env, businessId, dest);
+  const values = [businessId, from.uid, dest, actor.uid];
+  const add = (v) => { values.push(v); return `$${values.length}`; };
+  const covSql = destCov ? ` AND ${coverageClause(destCov, "conversations", add)}` : "";
   const rows = await query(
     env,
     `UPDATE conversations
@@ -180,11 +186,20 @@ export async function moveChats(env, businessId, actor, fromUid, to) {
             awaiting_route = CASE WHEN $3::text IS NULL AND status = 'human'
                                    AND EXISTS (SELECT 1 FROM routing_settings r WHERE r.business_id = $1 AND r.mode <> 'off')
                               THEN true ELSE false END
-      WHERE business_id = $1 AND assigned_to = $2 AND status <> 'closed'
+      WHERE business_id = $1 AND assigned_to = $2 AND status <> 'closed'${covSql}
       RETURNING id`,
-    [businessId, from.uid, dest, actor.uid]
+    values
   );
-  return { moved: rows.length, from: from.uid, to: dest };
+  let skipped = 0;
+  if (destCov) {
+    const left = await query(
+      env,
+      `SELECT count(*)::int AS n FROM conversations WHERE business_id = $1 AND assigned_to = $2 AND status <> 'closed'`,
+      [businessId, from.uid]
+    );
+    skipped = Number(left[0]?.n) || 0;
+  }
+  return { moved: rows.length, skipped, from: from.uid, to: dest };
 }
 
 export async function removeMember(env, businessId, actor, targetUid) {

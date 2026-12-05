@@ -119,3 +119,15 @@ Template routes (`list`, `create`, `edit`, `delete`, `media-sample`, `send`, `sc
 `whatsapp_numbers.id` of the same business; empty means the default. `templateAccountFor`
 in `numberLookup.js` resolves it. Rows without `number_id` behave exactly as before.
 
+
+D3: `business_members.numbers_limited` (boolean, default false) and the table
+`number_members` (`number_id` references `whatsapp_numbers(id)` on delete cascade, `business_id`,
+`uid` references `business_members(uid)` on delete cascade, primary key `(number_id, uid)`)
+say which WhatsApp numbers an agent covers. `numbers_limited = false` means every number.
+When true the agent covers only the numbers in `number_members`; with no rows they cover
+none (a removed number never widens access). Only agents are limited. A chat with a null
+`number_id` belongs to the default number. A limited agent sees a chat if it is assigned to
+them, or if it is unassigned and its number is covered (`worker/src/lib/numberAccess.js`,
+used by `assignment.js`, the inbox query, counts, reminders, routing and the push audience).
+`GET /api/team/numbers` and `PATCH /api/team/members/:uid/numbers { numberIds }` (owner and
+manager; `null` = every number) manage it; activity action `numbers_set`.

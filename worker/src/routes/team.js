@@ -6,6 +6,7 @@ import { getRouting } from "../lib/routing.js";
 import { permissionTable } from "../lib/permissions.js";
 import { recordActivity, listActivity } from "../lib/activity.js";
 import { pushToBusiness } from "../lib/webpush.js";
+import { listCoverage, setCoverage } from "../lib/numberAccess.js";
 
 async function actor(request, env, roles = MANAGER_UP) {
   const { uid } = await requireAuth(request, env);
@@ -89,5 +90,24 @@ export async function postMoveChats(request, env, params) {
       }); // never throws
     }
   }
+  return json(out);
+}
+
+// GET /api/team/numbers -> { numbers: [{id, label, is_default}], members: [{uid, limited, numberIds}] }  (owner and manager)
+// D3: which WhatsApp numbers each agent covers. limited false = every number.
+export async function getTeamNumbers(request, env) {
+  const a = await actor(request, env);
+  return json(await listCoverage(env, a.businessId));
+}
+
+// PATCH /api/team/members/:uid/numbers { numberIds: [id, ...] | null }  (owner and manager, agents only)
+// null = every number. A list = only those numbers (at least one).
+export async function putMemberNumbers(request, env, params) {
+  const a = await actor(request, env);
+  const body = await request.json().catch(() => ({}));
+  if (!Object.prototype.hasOwnProperty.call(body, "numberIds")) throw new HttpError("numberIds is required (a list of number ids, or null for every number)", 422);
+  if (body.numberIds !== null && !Array.isArray(body.numberIds)) throw new HttpError("numberIds must be a list or null", 422);
+  const out = await setCoverage(env, a.businessId, params.uid, body.numberIds);
+  await recordActivity(env, a.businessId, a.uid, "numbers_set", { target: params.uid, detail: { all: !out.limited, count: out.numberIds.length } });
   return json(out);
 }

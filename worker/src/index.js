@@ -19,7 +19,7 @@ import { listSegments, createSegment, deleteSegment } from "./routes/segments.js
 import { listSavedRepliesRoute, createSavedReplyRoute, updateSavedReplyRoute, deleteSavedReplyRoute } from "./routes/savedReplies.js";
 import { listNotesRoute, addNoteRoute, deleteNoteRoute } from "./routes/conversationNotes.js";
 import { listRemindersRoute, addReminderRoute, finishReminderRoute, listDueRemindersRoute } from "./routes/reminders.js";
-import { getTeam, postInvite, deleteInvite, joinTeam, patchMember, deleteMember, getActivity, postMoveChats } from "./routes/team.js";
+import { getTeam, postInvite, deleteInvite, joinTeam, patchMember, deleteMember, getActivity, postMoveChats, getTeamNumbers, putMemberNumbers } from "./routes/team.js";
 import { getAvailability, patchMyAvailability, patchMemberAvailability, patchRouting } from "./routes/routing.js";
 import { runScheduledHttp } from "./routes/runScheduled.js";
 import { updateCustomerConsent } from "./routes/conversations.js";
@@ -170,6 +170,8 @@ const routes = [
   ["PATCH", "/api/team/members/:uid/availability", patchMemberAvailability],
   ["POST", "/api/team/members/:uid/reassign", postMoveChats],
   ["GET", "/api/team/activity", getActivity],
+  ["GET", "/api/team/numbers", getTeamNumbers],
+  ["PATCH", "/api/team/members/:uid/numbers", putMemberNumbers],
   ["GET", "/api/availability", getAvailability],
   ["PATCH", "/api/availability", patchMyAvailability],
   ["PATCH", "/api/routing", patchRouting],
