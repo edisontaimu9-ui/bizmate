@@ -15,6 +15,7 @@ async function start() {
   loadFollowUps();
   await loadCounts(true);
   loadConversations();
+  loadNumbers();
   if (role !== "agent") loadPeople();
   else loadAvailability();
 }
@@ -105,6 +106,8 @@ const searchInput = document.getElementById("conv-search");
 const statusFilter = document.getElementById("status-filter");
 const intentFilter = document.getElementById("intent-filter");
 const tagFilter = document.getElementById("tag-filter");
+const numberFilter = document.getElementById("number-filter");
+let numbers = []; // D2: connected numbers, only used when the business has more than one
 const countEl = document.getElementById("conv-count");
 const clearLink = document.getElementById("conv-clear");
 const EMPTY_TEXT = emptyState.textContent;
@@ -120,6 +123,7 @@ function filterQuery(withView = false) {
   if (statusFilter.value) p.set("status", statusFilter.value);
   if (intentFilter.value) p.set("intent", intentFilter.value);
   if (tagFilter.value) p.set("tag", tagFilter.value);
+  if (numberFilter.value) p.set("number", numberFilter.value);
   return p.toString();
 }
 
@@ -144,7 +148,7 @@ searchInput.addEventListener("input", () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(applyFilter, 350);
 });
-for (const el of [statusFilter, intentFilter, tagFilter, personFilter]) el.addEventListener("change", applyFilter);
+for (const el of [statusFilter, intentFilter, tagFilter, personFilter, numberFilter]) el.addEventListener("change", applyFilter);
 clearLink.addEventListener("click", (e) => {
   e.preventDefault();
   searchInput.value = "";
@@ -152,6 +156,7 @@ clearLink.addEventListener("click", (e) => {
   intentFilter.value = "";
   tagFilter.value = "";
   personFilter.value = "";
+  numberFilter.value = "";
   applyFilter();
 });
 
@@ -178,6 +183,35 @@ async function loadCounts(first = false) {
       markTab();
     }
   }
+}
+
+// D2: with two or more numbers the inbox gets a Number filter and each chat shows its number.
+async function loadNumbers() {
+  try {
+    const list = await apiFetch("/api/conversations/numbers");
+    numbers = Array.isArray(list) ? list : [];
+  } catch (err) {
+    console.error(err);
+    numbers = [];
+  }
+  const keep = numberFilter.value;
+  numberFilter.innerHTML = '<option value="">Number</option>';
+  for (const n of numbers) {
+    const o = document.createElement("option");
+    o.value = n.id;
+    o.textContent = n.label;
+    numberFilter.appendChild(o);
+  }
+  numberFilter.value = numbers.some((n) => n.id === keep) ? keep : "";
+  numberFilter.style.display = numbers.length > 1 ? "" : "none";
+  if (allConversations.length) renderList(allConversations);
+}
+
+// The number a chat uses. No number on the chat means the business default.
+function numberBadge(c) {
+  if (numbers.length < 2) return "";
+  const n = numbers.find((x) => x.id === c.number_id) || numbers.find((x) => x.is_default);
+  return n ? `<span class="assign-badge">${escapeHtml(n.label)}</span>` : "";
 }
 
 // People for the Person filter (owner and manager). Agents never call this.
@@ -262,6 +296,7 @@ function renderList(conversations) {
       <div class="conv-preview">${escapeHtml(c.last_message_preview || "")}</div>
       <span class="status-badge ${c.status}">${escapeHtml(c.status)}</span>
       ${assignBadge(c)}
+      ${numberBadge(c)}
       ${c.intent ? `<span class="status-badge ${c.intent === "complaint" ? "human" : ""}">${escapeHtml(c.intent)}</span>` : ""}
     `;
     listEl.appendChild(a);

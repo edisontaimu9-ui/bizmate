@@ -5,8 +5,9 @@ const STATUSES = ["assistant", "human", "closed"];
 const INTENTS = ["sales", "support", "complaint", "booking", "other"];
 const VIEWS = ["all", "mine", "unassigned"];
 const MAX_LIMIT = 500;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Reads and checks ?q=&status=&intent=&tag=&view=&assignee=&limit= for the conversations list.
+// Reads and checks ?q=&status=&intent=&tag=&view=&assignee=&number=&limit= for the conversations list.
 // view: all (default), mine, unassigned. assignee: a team member's uid (owner and manager only, checked in the query builder).
 export function parseConversationFilters(params) {
   const q = String(params.get("q") || "").trim().slice(0, 100);
@@ -18,10 +19,13 @@ export function parseConversationFilters(params) {
   const view = String(params.get("view") || "").trim();
   if (view && !VIEWS.includes(view)) throw new HttpError("view must be all, mine or unassigned", 422);
   const assignee = String(params.get("assignee") || "").trim().slice(0, 128);
+  // D2: only the chats of one WhatsApp number (its whatsapp_numbers.id).
+  const number = String(params.get("number") || "").trim();
+  if (number && !UUID.test(number)) throw new HttpError("number must be a number id", 422);
   let limit = Number.parseInt(params.get("limit") || "", 10);
   if (!Number.isFinite(limit) || limit < 1) limit = MAX_LIMIT;
   limit = Math.min(limit, MAX_LIMIT);
-  return { q, status, intent, tag, view, assignee, limit };
+  return { q, status, intent, tag, view, assignee, number, limit };
 }
 
 const likeEscape = (s) => s.replace(/[\\%_]/g, "\\$&");
@@ -43,6 +47,14 @@ export function buildConversationQuery(businessId, f, viewer = null) {
     // Filtering by person is for owner and manager. An agent's filter would only ever
     // narrow to themselves or nobody, so it is ignored for them.
     if (f.assignee && viewer.role !== "agent") where.push(`c.assigned_to = ${add(f.assignee)}`);
+  }
+  if (f.number) {
+    // A chat with no number belongs to the business default, so the default number shows those too.
+    const n = add(f.number);
+    where.push(
+      `(c.number_id = ${n} or (c.number_id is null and exists ` +
+        `(select 1 from whatsapp_numbers wn where wn.id = ${n} and wn.business_id = c.business_id and wn.is_default)))`
+    );
   }
   if (f.status) where.push(`c.status = ${add(f.status)}`);
   if (f.intent) where.push(`c.intent = ${add(f.intent)}`);

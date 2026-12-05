@@ -41,6 +41,7 @@ import { testChat } from "./routes/assistant.js";
 import {
   listConversations,
   conversationCounts,
+  inboxNumbers,
   getConversation,
   updateConversationStatus,
   updateConversationAssignment,
@@ -144,6 +145,7 @@ const routes = [
   ["DELETE", "/api/saved-replies/:id", deleteSavedReplyRoute],
   ["POST", "/api/internal/run-scheduled", runScheduledHttp],
   ["GET", "/api/conversations", listConversations],
+  ["GET", "/api/conversations/numbers", inboxNumbers],
   ["GET", "/api/conversations/counts", conversationCounts],
   ["GET", "/api/conversations/:id", getConversation],
   ["PATCH", "/api/conversations/:id/consent", updateCustomerConsent],

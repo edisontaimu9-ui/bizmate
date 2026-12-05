@@ -107,3 +107,8 @@ number through `sendingNumberFor` in `worker/src/lib/numberLookup.js`.
 Credentials are the same AES-GCM ciphertext as in `whatsapp_accounts`, bound to the
 business id.
 
+D2a adds no columns. `GET /api/conversations?number=<whatsapp_numbers.id>` filters by
+`conversations.number_id`; a chat with a null `number_id` counts for the business default
+number. `GET /api/conversations/numbers` lists the business's connected numbers (id, label,
+is_default) for the inbox.
+

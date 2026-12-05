@@ -2,6 +2,7 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { requireMember, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { selectOne, selectMany, insertOne, updateOne, query } from "../lib/db.js";
 import { sendingNumberFor } from "../lib/numberLookup.js";
+import { listInboxNumbers } from "../lib/inboxNumbers.js";
 import { parseConversationFilters, buildConversationQuery } from "../lib/conversationSearch.js";
 import { ownerMediaKind, ownerMediaRule, cleanFileName } from "../lib/chatMedia.js";
 import { sendWhatsAppMessage, sendWhatsAppMedia } from "../lib/whatsapp.js";
@@ -33,6 +34,12 @@ export async function listConversations(request, env) {
   const rows = await query(env, text, values);
   // Agents get the customer with the number masked (C8).
   return json(a.role === "agent" ? rows.map((r) => ({ ...r, customer: customerForViewer(r.customer, a.role) })) : rows);
+}
+
+// GET /api/conversations/numbers -> [{ id, label, is_default }] (connected numbers of this business)
+export async function inboxNumbers(request, env) {
+  const a = await actorFrom(request, env);
+  return json(await listInboxNumbers(env, a.businessId));
 }
 
 // GET /api/conversations/counts -> { mine, unassigned, all, you } (open chats; an agent's "all" is only what they can see)
