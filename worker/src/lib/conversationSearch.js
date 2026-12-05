@@ -49,15 +49,18 @@ export function buildConversationQuery(businessId, f, viewer = null) {
   if (f.tag) where.push(`exists (select 1 from unnest(cu.tags) t where lower(t) = lower(${add(f.tag)}))`);
   if (f.q) {
     const like = add(`%${likeEscape(f.q)}%`);
+    // An agent cannot search by number: matching on it would let them test guesses at a hidden number (C8).
+    const byNumber = !viewer || viewer.role !== "agent";
     const terms = [
-      `cu.name ilike ${like}`,
-      `cu.whatsapp_number ilike ${like}`,
+      // A name that is really a number is hidden from agents, so it cannot be searched either.
+      byNumber ? `cu.name ilike ${like}` : `(cu.name ilike ${like} and length(regexp_replace(cu.name, '\\D', '', 'g')) < 7)`,
+      ...(byNumber ? [`cu.whatsapp_number ilike ${like}`] : []),
       `c.last_message_preview ilike ${like}`,
       `exists (select 1 from messages m where m.conversation_id = c.id and m.business_id = c.business_id and m.text ilike ${like})`,
     ];
     // A typed number like 0998 706 971 should find +265998706971.
     const digits = f.q.replace(/[\s+()-]/g, "");
-    if (/^\d{4,}$/.test(digits)) {
+    if (byNumber && /^\d{4,}$/.test(digits)) {
       const tail = digits.replace(/^0+/, "");
       if (tail.length >= 4) terms.push(`cu.whatsapp_number like ${add(`%${likeEscape(tail)}%`)}`);
     }

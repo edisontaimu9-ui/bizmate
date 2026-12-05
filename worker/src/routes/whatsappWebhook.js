@@ -8,6 +8,7 @@ import { isOwnerNumber, handleOwnerMessage, forwardToOwner, markOwnerActive } fr
 import { handleInboundMedia } from "../lib/inboundMedia.js";
 import { recordTemplateStatus, markTemplateReply } from "../lib/templateStatus.js";
 import { pushToBusiness } from "../lib/webpush.js";
+import { customerLabel } from "../lib/phoneMask.js";
 import { inboundText } from "../lib/inboundText.js";
 
 // GET /webhooks/whatsapp — Meta's verification handshake, called once when
@@ -207,7 +208,7 @@ async function handleInboundMessage(env, account, message, contacts) {
   if (result.bookingRequested) {
     const b = result.bookingRequested;
     await pushToBusiness(env, businessId, {
-      body: `${contactName || whatsappNumber} wants to book ${b.when}.`,
+      body: `${customerLabel(contactName, whatsappNumber)} wants to book ${b.when}.`,
       conversationId: result.conversation?.id,
     }); // never throws
     await forwardToOwner(env, account, {
@@ -222,8 +223,8 @@ async function handleInboundMessage(env, account, message, contacts) {
   if (result.flowCompleted) {
     await pushToBusiness(env, businessId, {
       body: result.flowCompleted.lead?.status === "hot"
-        ? `HOT LEAD: ${contactName || whatsappNumber} completed "${result.flowCompleted.flowName}".`
-        : `${contactName || whatsappNumber} completed "${result.flowCompleted.flowName}".`,
+        ? `HOT LEAD: ${customerLabel(contactName, whatsappNumber)} completed "${result.flowCompleted.flowName}".`
+        : `${customerLabel(contactName, whatsappNumber)} completed "${result.flowCompleted.flowName}".`,
       conversationId: result.conversation?.id,
     }); // never throws
     await forwardToOwner(env, account, {
@@ -238,7 +239,7 @@ async function handleInboundMessage(env, account, message, contacts) {
   // is also handed to a person, the handoff alert below already relays it.
   if (result.complaintNew && !result.duplicate) {
     await pushToBusiness(env, businessId, {
-      body: `Complaint from ${contactName || whatsappNumber}.`,
+      body: `Complaint from ${customerLabel(contactName, whatsappNumber)}.`,
       conversationId: result.conversation?.id,
     }); // never throws
     if (result.conversation?.status !== "human") {
@@ -255,7 +256,7 @@ async function handleInboundMessage(env, account, message, contacts) {
   // Duplicates come back with no conversation, so they are not forwarded twice.
   if (result.conversation?.status === "human" && !result.duplicate) {
     await pushToBusiness(env, businessId, {
-      body: `${contactName || whatsappNumber} is waiting for you.`,
+      body: `${customerLabel(contactName, whatsappNumber)} is waiting for you.`,
       conversationId: result.conversation.id,
     }); // never throws
     await forwardToOwner(env, account, {

@@ -1,6 +1,7 @@
 import { query, selectOne } from "./db.js";
 import { HttpError } from "./http.js";
 import { pushToBusiness } from "./webpush.js";
+import { safeName, customerLabel } from "./phoneMask.js";
 
 export const MAX_ACTIVE_PER_CONVERSATION = 20;
 const MAX_NOTE = 200;
@@ -82,7 +83,7 @@ export async function finishReminder(env, businessId, conversationId, reminderId
 // An agent only gets reminders of chats they may see (their own or unassigned).
 export async function listDueReminders(env, businessId, viewer = null) {
   const agent = viewer && viewer.role === "agent";
-  return query(
+  const rows = await query(
     env,
     `select r.id, r.conversation_id, r.due_at, r.note, r.status, cu.name as customer_name
      from conversation_reminders r
@@ -93,6 +94,7 @@ export async function listDueReminders(env, businessId, viewer = null) {
      order by r.due_at asc limit 50`,
     agent ? [businessId, viewer.uid] : [businessId]
   );
+  return agent ? rows.map((r) => ({ ...r, customer_name: safeName(r.customer_name) })) : rows;
 }
 
 // Called every scheduler tick. Claims due reminders one time only (pending -> fired),
@@ -125,7 +127,7 @@ export async function runDueReminders(env, push = pushToBusiness) {
     try {
       if (list.length === 1) {
         const r = list[0];
-        const who = r.customer_name || "a customer";
+        const who = customerLabel(r.customer_name, "", "a customer");
         await push(env, businessId, {
           body: `Follow up with ${who}${r.note ? `: ${r.note}` : "."}`,
           conversationId: r.conversation_id,

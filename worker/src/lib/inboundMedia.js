@@ -7,6 +7,7 @@ import { forwardToOwner, forwardMediaToOwner } from "./ownerRelay.js";
 import { withinLimit } from "./rateLimit.js";
 import { pushToBusiness } from "./webpush.js";
 import { autoRoute } from "./routing.js";
+import { customerLabel } from "./phoneMask.js";
 import { inboundSpec, INBOUND_KINDS, KIND_WORDS, cleanFileName } from "./chatMedia.js";
 
 // Inbound images, voice notes, video and documents. The bot cannot understand media, so
@@ -147,7 +148,7 @@ export async function handleInboundMedia(env, account, message, contacts) {
     ? `Sent ${what}${fileName ? ` (${fileName})` : ""}${caption ? `: ${caption}` : ""}. Open the dashboard to view it.`
     : `Sent ${what} that could not be saved (too large or unsupported).`;
   await pushToBusiness(env, businessId, {
-    body: `${contactName || whatsappNumber} sent ${words.push}.`,
+    body: `${customerLabel(contactName, whatsappNumber)} sent ${words.push}.`,
     conversationId: conversation.id,
   }); // never throws
   await forwardToOwner(env, account, {

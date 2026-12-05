@@ -1,6 +1,7 @@
 import { query } from "./db.js";
 import { HttpError } from "./http.js";
 import { pushToBusiness } from "./webpush.js";
+import { customerLabel } from "./phoneMask.js";
 
 // Availability, workload and automatic routing (C7).
 //
@@ -279,7 +280,7 @@ export async function routeWaiting(env, businessId, limit = TOGGLE_CHATS, opts =
     if (opts.notify && row.assigned_to) {
       await pushToBusiness(env, businessId, {
         toUid: row.assigned_to,
-        body: `${chat.customer_name || "A customer"} was assigned to you.`,
+        body: `${customerLabel(chat.customer_name, "")} was assigned to you.`,
         conversationId: chat.id,
       }); // never throws
     }

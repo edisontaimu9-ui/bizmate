@@ -7,6 +7,7 @@ import { sendWhatsAppMessage, sendWhatsAppMedia } from "../lib/whatsapp.js";
 import { isOwnedFileUrl } from "../lib/storage.js";
 import { json, HttpError } from "../lib/http.js";
 import { loadVisibleConversation, assignConversation, claimIfUnassigned, inboxCounts, personName } from "../lib/assignment.js";
+import { customerForViewer, messageForViewer } from "../lib/phoneMask.js";
 
 // Who is calling and what they may do. business_id and role both come from the
 // membership row, never from the client.
@@ -28,7 +29,9 @@ export async function listConversations(request, env) {
   const a = await actorFrom(request, env);
   const filters = parseConversationFilters(new URL(request.url).searchParams);
   const { text, values } = buildConversationQuery(a.businessId, filters, { uid: a.uid, role: a.role });
-  return json(await query(env, text, values));
+  const rows = await query(env, text, values);
+  // Agents get the customer with the number masked (C8).
+  return json(a.role === "agent" ? rows.map((r) => ({ ...r, customer: customerForViewer(r.customer, a.role) })) : rows);
 }
 
 // GET /api/conversations/counts -> { mine, unassigned, all, you } (open chats; an agent's "all" is only what they can see)
@@ -57,12 +60,12 @@ export async function getConversation(request, env, params) {
   ]);
 
   const messages = rows.map(({ sender_display, sender_email, ...m }) => ({
-    ...m,
+    ...messageForViewer(m, a.role),
     sent_by_name: m.sent_by ? personName(sender_display, sender_email) : null,
   }));
   return json({
     ...conversation,
-    customer,
+    customer: customerForViewer(customer, a.role),
     messages,
     assigned_name: assignee ? personName(assignee.display_name, assignee.email) : null,
     you: { uid: a.uid, role: a.role },
@@ -141,7 +144,7 @@ export async function sendOwnerMessage(request, env, params) {
   );
   const last = recent[0];
   if (last && last.text === text && Date.now() - new Date(last.created_at).getTime() < DUPLICATE_WINDOW_MS) {
-    return json(last, 200);
+    return json(messageForViewer(last, a.role), 200);
   }
 
   // Deliver over WhatsApp first; only store the reply if Meta accepts it, so
@@ -197,7 +200,7 @@ export async function sendOwnerMessage(request, env, params) {
     console.error("conversation preview update failed", err);
   }
 
-  return json(message, 201);
+  return json(messageForViewer(message, a.role), 201);
 }
 
 // Owner sends an image from the dashboard. The browser has already uploaded
@@ -278,7 +281,7 @@ async function sendOwnerImage(env, { businessId, conversation, params, body, act
   } catch (err) {
     console.error("conversation preview update failed", err);
   }
-  return json(message, 201);
+  return json(messageForViewer(message, a.role), 201);
 }
 
 // PATCH /api/conversations/:id/consent   { opt_in_status: "unknown" | "opted_in" | "opted_out" }
@@ -305,5 +308,5 @@ export async function updateCustomerConsent(request, env, params) {
   }
 
   const updated = await updateOne(env, "customers", { id: conversation.customer_id, business_id: businessId }, patch);
-  return json(updated);
+  return json(customerForViewer(updated, a.role));
 }
