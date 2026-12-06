@@ -10,6 +10,7 @@ import { recordTemplateStatus, markTemplateReply } from "../lib/templateStatus.j
 import { pushToBusiness } from "../lib/webpush.js";
 import { customerLabel } from "../lib/phoneMask.js";
 import { inboundText } from "../lib/inboundText.js";
+import { handleCoexistenceChange } from "../lib/coexistenceWebhook.js";
 
 // GET /webhooks/whatsapp — Meta's verification handshake, called once when
 // you configure the webhook in Meta's dashboard. Public endpoint, no bearer
@@ -108,6 +109,8 @@ export async function receiveWebhook(request, env, params = {}) {
 async function processPayload(env, payload, scopedAccount = null) {
   for (const entry of payload.entry || []) {
     for (const change of entry.changes || []) {
+      // D7/D8: echoes of Business app messages, history import, contacts, account changes.
+      if (await handleCoexistenceChange(env, entry, change, scopedAccount)) continue;
       const value = change.value || {};
       const phoneNumberId = value.metadata?.phone_number_id;
       const messages = value.messages || [];
@@ -141,7 +144,9 @@ async function processPayload(env, payload, scopedAccount = null) {
         }
         // Businesses with their own credentials are signed with their own app
         // secret on their own URL, never through the shared endpoint.
-        if (account.access_token_enc) {
+        // D6: a number connected through Facebook (connection = embedded) has a token but is
+        // signed by BizMate's own Meta app, so it belongs on this shared endpoint.
+        if (account.access_token_enc && account.connection !== "embedded") {
           console.error(`WhatsApp webhook: ${phoneNumberId} uses its own webhook URL, ignoring shared endpoint`);
           continue;
         }

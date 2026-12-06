@@ -181,8 +181,17 @@ export async function buildAgentReport(env, businessId, days, nowMs = Date.now()
   const leadIso = new Date(fromMs - LEAD_MS).toISOString();
   const toIso = new Date(toMs).toISOString();
 
+  // D7/D8: messages mirrored from the WhatsApp Business app or imported from its history are
+  // not staff work done in BizMate, so they are left out (when the column exists yet).
+  let notApp = "";
+  try {
+    const col = await query(env, "select 1 as ok from information_schema.columns where table_name = 'messages' and column_name = 'source' limit 1");
+    if (col.length) notApp = " and source is null";
+  } catch {
+    notApp = "";
+  }
   const staffChats = `select distinct conversation_id from messages
-                       where business_id = $1::uuid and sender = 'owner' and created_at >= $2::timestamptz and created_at < $3::timestamptz`;
+                       where business_id = $1::uuid and sender = 'owner'${notApp} and created_at >= $2::timestamptz and created_at < $3::timestamptz`;
   const [rows, prior] = await Promise.all([
     query(
       env,
@@ -197,7 +206,7 @@ export async function buildAgentReport(env, businessId, days, nowMs = Date.now()
     query(
       env,
       `select distinct conversation_id::text as conversation_id from messages
-        where business_id = $1::uuid and sender = 'owner' and created_at < $2::timestamptz
+        where business_id = $1::uuid and sender = 'owner'${notApp} and created_at < $2::timestamptz
           and conversation_id in (${staffChats})`,
       [businessId, fromIso, toIso]
     ),

@@ -50,6 +50,7 @@ import {
 import { simulateMessage } from "./routes/simulate.js";
 import { getWhatsAppAccount, updateWhatsAppAccount, disconnectWhatsAppAccount } from "./routes/whatsappAccount.js";
 import { getNumbers, postNumber, postDefaultNumber, deleteNumber } from "./routes/whatsappNumbers.js";
+import { getEmbedded, postEmbeddedComplete, postEmbeddedSync } from "./routes/embeddedSignup.js";
 import { verifyWebhook, receiveWebhook } from "./routes/whatsappWebhook.js";
 import { getAdminWhatsapp, updateAdminWhatsapp, addSharedNumber, removeSharedNumber } from "./routes/adminWhatsapp.js";
 import { getNumberHealth, getAdminHealth, refreshAdminHealth } from "./routes/numberHealth.js";
@@ -186,6 +187,9 @@ const routes = [
   ["POST", "/api/whatsapp/numbers", postNumber],
   ["POST", "/api/whatsapp/numbers/:id/default", postDefaultNumber],
   ["DELETE", "/api/whatsapp/numbers/:id", deleteNumber],
+  ["GET", "/api/whatsapp/embedded", getEmbedded],
+  ["POST", "/api/whatsapp/embedded/complete", postEmbeddedComplete],
+  ["POST", "/api/whatsapp/embedded/sync", postEmbeddedSync],
 
   // Platform admin: shared WhatsApp numbers and token, kept in the database.
   ["GET", "/api/admin/whatsapp", getAdminWhatsapp],

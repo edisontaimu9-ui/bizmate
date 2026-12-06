@@ -742,3 +742,26 @@ create unique index if not exists conversations_one_open_per_customer_number
   where status <> 'closed';
 drop index if exists conversations_one_open_per_customer;
 -- end D2b
+
+-- D6 to D8: Embedded Signup, WhatsApp Business app coexistence, history import.
+-- Nothing here changes behaviour until META_APP_ID and META_ES_CONFIG_ID are set in
+-- worker/wrangler.toml (Meta must approve BizMate as a Tech Provider first). Run each
+-- statement as its own call.
+alter table whatsapp_numbers add column if not exists connection text not null default 'manual';
+alter table whatsapp_numbers add column if not exists coexistence boolean not null default false;
+alter table whatsapp_numbers add column if not exists register_pin_enc text;
+alter table whatsapp_numbers add column if not exists history_status text;
+alter table whatsapp_numbers add column if not exists history_progress integer;
+alter table whatsapp_numbers add column if not exists history_threads integer not null default 0;
+alter table whatsapp_numbers add column if not exists history_messages integer not null default 0;
+alter table whatsapp_numbers add column if not exists history_updated_at timestamptz;
+-- source: null = a normal message; business_app = typed in the WhatsApp Business app and
+-- mirrored (D7); history = imported from the Business app history (D8). Reports and the
+-- "last customer message" times ignore these so imports never look like new activity.
+alter table messages add column if not exists source text;
+-- imported: a closed chat made by the history import. Always closed, one per customer and number.
+alter table conversations add column if not exists imported boolean not null default false;
+create unique index if not exists conversations_one_imported_per_customer_number
+  on conversations (customer_id, coalesce(number_id, '00000000-0000-0000-0000-000000000000'::uuid))
+  where imported;
+-- end D6 to D8

@@ -129,6 +129,17 @@
         <button type="button" class="secondary-btn" id="health-refresh" style="margin-top:10px;">Check again</button>
       </div>
 
+      <div class="form-card" id="embedded-card" style="display:none;">
+        <h3>Connect with Facebook</h3>
+        <p class="item-meta" style="margin-top:6px;">The easy way: sign in with Facebook and pick your WhatsApp number. No IDs or tokens to paste.</p>
+        <p class="item-meta" style="margin-top:6px;">Already use the WhatsApp Business app? Choose "I use the WhatsApp Business app". You keep using the app, what you type there shows in BizMate, and your chat history can be imported. Keep the app open on your phone while it connects.</p>
+        <button type="button" id="embedded-new" style="margin-top:10px;">Connect with Facebook</button>
+        <button type="button" class="secondary-btn" id="embedded-app" style="margin-top:10px;margin-left:8px;">I use the WhatsApp Business app</button>
+        <p class="item-meta" id="embedded-msg" style="margin-top:8px;"></p>
+        <div id="embedded-status" style="margin-top:8px;"></div>
+        <div class="error-text" id="embedded-error"></div>
+      </div>
+
       <div class="form-card" id="numbers-card" style="display:none;">
         <h3>Your numbers</h3>
         <p class="item-meta" id="numbers-note" style="margin-top:6px;"></p>
@@ -348,6 +359,7 @@
   <script type="module" src="../js/whatsapp.js?v=4"></script>
   <script type="module" src="../js/number-health.js?v=2"></script>
   <script type="module" src="../js/whatsapp-numbers.js?v=1"></script>
+  <script type="module" src="../js/embedded-signup.js?v=1"></script>
   <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=3"></script>
 </body>

@@ -117,6 +117,14 @@ export async function updateWhatsAppAccount(request, env) {
   }
 
   const existing = await selectOne(env, "whatsapp_accounts", { business_id: businessId });
+  // D6: a number connected with Facebook has no pasted token or secret. Editing it by hand
+  // here would break it, so the owner disconnects it first.
+  if (existing && existing.phone_number_id && existing.status === "connected") {
+    const current = await numberByPhoneId(env, existing.phone_number_id);
+    if (current && current.connection === "embedded") {
+      throw new HttpError("This number is connected with Facebook. Disconnect it first to enter details by hand.", 409);
+    }
+  }
   const ownMode = Boolean(accessToken || appSecret || (existing && existing.access_token_enc) || !(await isAllowedPhoneNumberId(env, phoneNumberId)));
 
   const data = {
