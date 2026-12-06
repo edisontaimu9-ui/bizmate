@@ -174,6 +174,10 @@ export async function sendToCustomer(env, opts, id) {
       result.detail = "Contact not found";
       return result;
     }
+    if (!customer.whatsapp_number) {
+      result.detail = "No WhatsApp number (website chat contact)";
+      return result;
+    }
     result.name = customer.name || null;
     result.number = customer.whatsapp_number;
     if (customer.opt_in_status !== "opted_in") {

@@ -84,7 +84,7 @@ export async function engagementReport(request, env) {
        group by c.id order by max(s.created_at) desc limit ${MAX_CONTACTS}`,
       [businessId, days]
     ),
-    query(env, `select id::text as id, tags, custom_fields, opt_in_status from customers where business_id::text = $1 limit ${MAX_CONTACTS}`, [businessId]),
+    query(env, `select id::text as id, tags, custom_fields, opt_in_status from customers where business_id::text = $1 and whatsapp_number is not null limit ${MAX_CONTACTS}`, [businessId]),
     query(env, "select id, name, rules from segments where business_id = $1 order by created_at desc limit 50", [businessId]),
   ]);
 

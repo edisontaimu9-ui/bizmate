@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Website chat | BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/button-feedback.js?v=1"></script>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="keywords.html">Auto-replies</a>
+      <a href="flows.html">Flows</a>
+      <a href="appointments.html">Appointments</a>
+      <a href="leads.html">Leads</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html">Conversations</a>
+      <a href="contacts.html">Contacts</a>
+      <a href="templates.html">Templates</a>
+      <a href="sequences.html">Sequences</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="me.html">Me</a>
+      <a href="settings.html" class="active">Settings</a>
+    </nav>
+
+    <div class="content">
+      <div class="page-title">Website chat</div>
+      <div class="page-subtitle">A chat button for your website. Your assistant answers first, and your team can take over from the Conversations page. Replies show up in the chat while the visitor is on your site.</div>
+
+      <div class="form-card">
+        <h3>Chat button</h3>
+        <label><input id="enabled" type="checkbox" style="width:auto" /> Chat is on</label>
+
+        <label for="origins">Your website address(es), one per line</label>
+        <textarea id="origins" rows="3" placeholder="https://www.mybusiness.com&#10;https://mybusiness.com"></textarea>
+        <div class="set-hint" id="origins-hint">Only these websites can show the chat. Include both the www and non-www address if your site uses both.</div>
+
+        <label for="title">Chat title</label>
+        <input id="title" type="text" maxlength="40" />
+        <label for="greeting">First message visitors see</label>
+        <textarea id="greeting" rows="2" maxlength="200"></textarea>
+        <label for="color">Colour</label>
+        <input id="color" type="color" value="#0f7a6e" style="width:64px;padding:2px;height:40px" />
+        <label><input id="ask-contact" type="checkbox" style="width:auto" /> Ask for name, phone or email before the first message (visitors can skip)</label>
+      </div>
+
+      <div class="form-card">
+        <h3>Opening hours</h3>
+        <label><input id="use-hours" type="checkbox" style="width:auto" /> Only chat during these hours. Outside them visitors leave a message instead.</label>
+        <div id="hours-box" style="display:none">
+          <div id="days" style="display:flex;flex-wrap:wrap;gap:10px;margin:10px 0"></div>
+          <label for="h-start">From</label><input id="h-start" type="time" value="08:00" />
+          <label for="h-end">Until</label><input id="h-end" type="time" value="17:00" />
+          <label for="tz">Time zone</label>
+          <input id="tz" type="text" list="tz-list" value="Africa/Blantyre" />
+          <datalist id="tz-list"><option value="Africa/Blantyre"><option value="Africa/Johannesburg"><option value="Africa/Lusaka"><option value="Africa/Harare"><option value="Africa/Nairobi"><option value="Africa/Lagos"><option value="Europe/London"><option value="UTC"></datalist>
+        </div>
+        <label for="offline">Message shown when closed</label>
+        <textarea id="offline" rows="2" maxlength="300"></textarea>
+      </div>
+
+      <button type="button" id="save" class="tool-btn" style="width:100%">Save</button>
+      <div class="error-text" id="error-text"></div>
+      <div class="set-msg" id="ok-msg"></div>
+
+      <div class="form-card" id="embed-card" style="display:none;margin-top:16px">
+        <h3>Put it on your website</h3>
+        <p class="set-hint">Paste this just before the closing &lt;/body&gt; tag on every page where you want the chat. Wix, Squarespace, WordPress and Shopify all have a place for custom code.</p>
+        <textarea id="embed" rows="4" readonly style="font-family:monospace;font-size:12px"></textarea>
+        <button type="button" id="copy" class="tool-btn secondary-btn" style="margin-top:8px">Copy code</button>
+        <a id="preview" class="tool-btn secondary-btn" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:8px">Try it (opens the chat on its own)</a>
+        <button type="button" id="rotate" class="small-btn danger-btn" style="margin-top:14px">Make a new code</button>
+        <div class="set-hint">A new code stops the old one working. Use it if the code was copied somewhere you do not trust.</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="../js/widget-settings.js?v=1"></script>
+  <script src="../js/nav.js?v=2"></script>
+  <script type="module" src="../js/bell.js?v=3"></script>
+</body>
+</html>

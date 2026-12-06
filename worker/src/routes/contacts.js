@@ -1,6 +1,6 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
-import { selectOne, selectMany, insertOne, updateOne } from "../lib/db.js";
+import { selectOne, insertOne, updateOne, query } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 import { normalizePhone } from "../lib/phone.js";
 
@@ -61,7 +61,8 @@ function consentPatch(status, now) {
 export async function listContacts(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
-  const rows = await selectMany(env, "customers", { business_id: businessId }, { order: "first_seen_at.desc", limit: MAX_CONTACTS });
+  // WhatsApp contacts only: a website visitor has no number and cannot be messaged by template or sequence.
+  const rows = await query(env, `select * from customers where business_id = $1 and whatsapp_number is not null order by first_seen_at desc limit ${MAX_CONTACTS}`, [businessId]);
   return json(rows);
 }
 

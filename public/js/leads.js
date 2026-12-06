@@ -31,10 +31,10 @@ function render(rows) {
     card.className = "item-card";
     card.innerHTML = `
       <div class="item-body">
-        <div class="item-title">${esc(r.name || "+" + r.whatsapp_number)}
+        <div class="item-title">${esc(r.name || (r.whatsapp_number ? "+" + r.whatsapp_number : "Website visitor"))}
           <span class="badge ${r.lead_status === "hot" ? "" : "off"}">${esc(r.lead_status)} · ${esc(r.lead_score)}</span>
         </div>
-        <div class="item-meta">${esc(r.lead_flow || "")}${r.name ? " · +" + esc(r.whatsapp_number) : ""}</div>
+        <div class="item-meta">${esc(r.lead_flow || "")}${r.name && r.whatsapp_number ? " · +" + esc(r.whatsapp_number) : ""}</div>
         <div class="item-desc">${answers}</div>
         <div class="item-actions">
           ${r.conversation_id ? `<a class="small-btn secondary-btn" href="conversation.html?id=${encodeURIComponent(r.conversation_id)}">Open chat</a>` : ""}

@@ -50,7 +50,7 @@ export async function scheduleTemplate(request, env) {
 
   const ok = await query(
     env,
-    "SELECT id::text AS id FROM customers WHERE business_id::text = $1 AND opt_in_status = 'opted_in' AND id::text = ANY($2::text[])",
+    "SELECT id::text AS id FROM customers WHERE business_id::text = $1 AND opt_in_status = 'opted_in' AND whatsapp_number IS NOT NULL AND id::text = ANY($2::text[])",
     [businessId, ids]
   );
   const okIds = ok.map((r) => r.id);

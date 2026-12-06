@@ -86,7 +86,7 @@ function renderList(rows) {
         <div class="item-title">${esc(a.when)}
           <span class="badge ${a.status === "confirmed" ? "" : "off"}">${esc(a.status)}</span>
         </div>
-        <div class="item-meta">${esc(a.customer_name || "+" + a.whatsapp_number)}${a.service ? " · " + esc(a.service) : ""}</div>
+        <div class="item-meta">${esc(a.customer_name || (a.whatsapp_number ? "+" + a.whatsapp_number : "Website visitor"))}${a.service ? " · " + esc(a.service) : ""}</div>
         <div class="item-actions">
           ${a.status === "pending" ? '<button class="small-btn secondary-btn" data-s="confirmed">Confirm</button><button class="small-btn danger-btn" data-s="declined">Decline</button>' : ""}
           ${a.status === "confirmed" ? '<button class="small-btn danger-btn" data-s="cancelled">Cancel</button>' : ""}

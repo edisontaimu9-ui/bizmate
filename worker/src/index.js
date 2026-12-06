@@ -22,6 +22,8 @@ import { listRemindersRoute, addReminderRoute, finishReminderRoute, listDueRemin
 import { getTeam, postInvite, deleteInvite, joinTeam, patchMember, deleteMember, getActivity, postMoveChats, getTeamNumbers, putMemberNumbers } from "./routes/team.js";
 import { getAvailability, patchMyAvailability, patchMemberAvailability, patchRouting } from "./routes/routing.js";
 import { runScheduledHttp } from "./routes/runScheduled.js";
+import { widgetLoader, widgetPage, widgetConfig, widgetPoll, widgetSend, widgetOffline } from "./routes/widget.js";
+import { getWidgetSettings, updateWidgetSettings } from "./routes/widgetSettings.js";
 import { updateCustomerConsent } from "./routes/conversations.js";
 import { json, errorResponse, HttpError } from "./lib/http.js";
 import { createProfile, getProfile, updateProfileName } from "./routes/auth.js";
@@ -178,6 +180,19 @@ const routes = [
   ["GET", "/api/availability", getAvailability],
   ["PATCH", "/api/availability", patchMyAvailability],
   ["PATCH", "/api/routing", patchRouting],
+
+  ["GET", "/api/widget-settings", getWidgetSettings],
+  ["PATCH", "/api/widget-settings", updateWidgetSettings],
+
+  // Public: the website chat widget (E2). No bearer token; the public key picks the business and
+  // the visitor secret picks the chat. The chat page is served here so it can carry its own
+  // frame-ancestors header.
+  ["GET", "/widget.js", widgetLoader],
+  ["GET", "/widget/:key", widgetPage],
+  ["GET", "/api/widget/:key/config", widgetConfig],
+  ["POST", "/api/widget/:key/poll", widgetPoll],
+  ["POST", "/api/widget/:key/messages", widgetSend],
+  ["POST", "/api/widget/:key/offline", widgetOffline],
 
   ["POST", "/api/dev/simulate-message", simulateMessage],
 

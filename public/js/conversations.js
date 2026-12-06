@@ -317,7 +317,7 @@ function renderList(conversations) {
   emptyState.style.display = conversations.length === 0 ? "block" : "none";
 
   for (const c of conversations) {
-    const name = c.customer?.name || c.customer?.whatsapp_number || "Unknown customer";
+    const name = c.customer?.name || c.customer?.whatsapp_number || (c.channel === "web" ? "Web visitor " + String(c.external_id || "").slice(-4) : "Unknown customer");
     const time = c.last_message_at ? formatTime(c.last_message_at) : "";
     const a = document.createElement("a");
     a.href = `conversation.html?id=${c.id}`;

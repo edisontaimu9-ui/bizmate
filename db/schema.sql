@@ -786,3 +786,23 @@ alter table customer_identities enable row level security;
 insert into customer_identities (business_id, customer_id, channel, external_id) select business_id, id, 'whatsapp', whatsapp_number from customers where whatsapp_number is not null on conflict do nothing;
 -- A visitor on a non-phone channel has no phone number. The unique (business_id, whatsapp_number) stays; Postgres allows many nulls in it.
 alter table customers alter column whatsapp_number drop not null;
+
+-- E2: website live chat widget. One settings row per business. public_key goes in the
+-- embed snippet (it is public). allowed_origins = the sites that may embed the widget
+-- (becomes the frame-ancestors of the chat page). hours null = always open.
+create table if not exists widget_settings (
+  business_id uuid primary key references businesses(id) on delete cascade,
+  public_key text not null unique,
+  enabled boolean not null default false,
+  allowed_origins text[] not null default '{}',
+  color text not null default '#0f7a6e',
+  title text not null default 'Chat with us',
+  greeting text not null default 'Hi! How can we help you today?',
+  offline_message text not null default 'We are offline right now. Leave your message and how to reach you, and we will get back to you.',
+  hours jsonb,
+  tz text not null default 'Africa/Blantyre',
+  ask_contact boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table widget_settings enable row level security;

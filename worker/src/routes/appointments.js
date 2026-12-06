@@ -125,10 +125,10 @@ export async function updateAppointment(request, env, params) {
       sendingNumberFor(env, businessId, apptChat), // D1c: the number the customer wrote to
       selectOne(env, "booking_settings", { business_id: businessId }),
     ]);
-    if (customer && account?.status === "connected") {
+    if (customer && (account?.status === "connected" || channelOf(apptChat) !== "whatsapp")) {
       const when = formatSlot(new Date(appt.starts_at), settings?.tz || DEFAULTS.tz);
       const text = MESSAGES[body.status](appt, when);
-      await getChannel(channelOf(apptChat)).sendText(env, { to: recipientFor(apptChat, customer), text, from: account.phone_number_id });
+      await getChannel(channelOf(apptChat)).sendText(env, { to: recipientFor(apptChat, customer), text, from: account && account.phone_number_id });
       notified = true;
       if (appt.conversation_id) {
         await insertOne(env, "messages", { business_id: businessId, conversation_id: appt.conversation_id, sender: "owner", sent_by: uid, text });

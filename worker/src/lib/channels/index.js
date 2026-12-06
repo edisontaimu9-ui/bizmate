@@ -8,11 +8,13 @@
 //   canReplyNow(lastInboundAt, now)
 // "from" is the sending identity of the channel (WhatsApp: the phone_number_id).
 import { whatsappChannel } from "./whatsapp.js";
+import { webChannel } from "./web.js";
 
 export const DEFAULT_CHANNEL = "whatsapp";
 
 const CHANNELS = {
   [whatsappChannel.name]: whatsappChannel,
+  [webChannel.name]: webChannel,
 };
 
 export function channelNames() {
