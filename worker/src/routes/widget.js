@@ -7,6 +7,7 @@ import { autoRoute } from "../lib/routing.js";
 import { pushToBusiness } from "../lib/webpush.js";
 import { customerLabel, handleLabel } from "../lib/phoneMask.js";
 import { alertAfterInbound } from "../lib/channelAlerts.js";
+import { webSource, recordSource } from "../lib/source.js";
 import { forwardChannelToOwner } from "../lib/ownerRelay.js";
 import { LOADER_JS } from "../lib/widgetLoader.js";
 import { chatPageHtml, chatPageHeaders } from "../lib/widgetPage.js";
@@ -144,6 +145,7 @@ export async function widgetSend(request, env, params) {
     customerName: name,
     text,
     whatsappMessageId: `web:${mid}`,
+    source: webSource(body.source), // E4: page, landing page, referrer and UTM from the widget script
   });
 
   const conv = result.conversation;
@@ -188,6 +190,7 @@ export async function widgetOffline(request, env, params) {
   const customer = await findOrCreateCustomerByIdentity(env, businessId, "web", externalId, name);
   const conv = await findOrCreateActiveConversation(env, businessId, customer.id, null, { channel: "web", externalId });
   await saveContact(env, businessId, customer.id, contact);
+  await recordSource(env, businessId, { customer, conversation: conv, channel: "web", source: webSource(body.source) }); // E4
 
   const stored = `${text}\n\n(Left while you were offline. Reply to: ${contact.value})`.slice(0, MAX_TEXT + 120);
   let message;

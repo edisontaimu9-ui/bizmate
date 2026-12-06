@@ -3,6 +3,7 @@ import { botByWebhookKey, timingSafeEqual } from "../lib/telegram.js";
 import { processInboundMessage } from "../lib/inboundMessage.js";
 import { handleTelegramMedia, mediaOf } from "../lib/telegramInbound.js";
 import { getChannel } from "../lib/channels/index.js";
+import { telegramSource } from "../lib/source.js";
 import { alertAfterInbound } from "../lib/channelAlerts.js";
 
 // E3: POST /webhooks/telegram/:key. Telegram calls this for every message to the business's bot.
@@ -57,6 +58,7 @@ async function handleUpdate(env, bot, update) {
     customerName: name,
     text,
     whatsappMessageId: messageId,
+    source: telegramSource(msg.text), // E4: the /start code of a t.me link
   });
   const channel = getChannel("telegram");
 

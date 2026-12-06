@@ -9,6 +9,7 @@ import { autoRoute } from "./routing.js";
 import { customerLabel, handleLabel } from "./phoneMask.js";
 import { inboundSpec, KIND_WORDS, cleanFileName } from "./chatMedia.js";
 import { tgCall } from "./telegram.js";
+import { recordSource } from "./source.js";
 
 // E3: a photo, voice note, video or document sent to the bot. Same rules as WhatsApp media
 // (lib/inboundMedia.js): the assistant cannot understand files, so the message is saved, the chat
@@ -71,6 +72,7 @@ export async function handleTelegramMedia(env, bot, msg, { chatId, name, message
 
   const customer = await findOrCreateCustomerByIdentity(env, businessId, "telegram", chatId, name);
   const conversation = await findOrCreateActiveConversation(env, businessId, customer.id, null, { channel: "telegram", externalId: chatId });
+  await recordSource(env, businessId, { customer, conversation, channel: "telegram", source: null }); // E4
 
   try {
     await insertOne(env, "messages", {

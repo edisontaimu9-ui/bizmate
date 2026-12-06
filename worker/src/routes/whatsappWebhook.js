@@ -2,6 +2,7 @@ import { numberByPhoneId, numberByWebhookKey } from "../lib/numberLookup.js";
 import { summarize } from "../lib/flowEngine.js";
 import { processInboundMessage } from "../lib/inboundMessage.js";
 import { getChannel } from "../lib/channels/index.js";
+import { whatsappSource } from "../lib/source.js";
 import { verifyWhatsAppSignature } from "../lib/whatsappSignature.js";
 import { decryptSecret, secretContext, getSharedConfig } from "../lib/credentials.js";
 import { isOwnerNumber, handleOwnerMessage, forwardToOwner, markOwnerActive } from "../lib/ownerRelay.js";
@@ -193,6 +194,7 @@ async function handleInboundMessage(env, account, message, contacts) {
     text,
     whatsappMessageId: message.id,
     numberId: account.id || null, // D1c: the number this chat came in on
+    source: whatsappSource(message), // E4: set when the customer came from a click-to-WhatsApp ad
   });
 
   if (result.assistantMessage) {

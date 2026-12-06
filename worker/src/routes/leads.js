@@ -7,13 +7,19 @@ import { json } from "../lib/http.js";
 export async function listLeads(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
-  const rows = await query(
-    env,
+  // E4: with where each lead came from. Until the E4 SQL has run those columns do not exist,
+  // so the list falls back to the plain columns instead of failing.
+  const build = (extra) =>
     "SELECT c.id, c.name, c.whatsapp_number, c.collected, c.lead_score, c.lead_status, c.lead_flow, c.lead_at, " +
-      "(SELECT id FROM conversations v WHERE v.customer_id = c.id ORDER BY v.created_at DESC LIMIT 1) AS conversation_id " +
-      "FROM customers c WHERE c.business_id = $1 AND c.lead_status IS NOT NULL " +
-      "ORDER BY (CASE c.lead_status WHEN 'hot' THEN 0 WHEN 'warm' THEN 1 ELSE 2 END), c.lead_score DESC, c.lead_at DESC LIMIT 200",
-    [businessId]
-  );
+    extra +
+    "(SELECT id FROM conversations v WHERE v.customer_id = c.id ORDER BY v.created_at DESC LIMIT 1) AS conversation_id " +
+    "FROM customers c WHERE c.business_id = $1 AND c.lead_status IS NOT NULL " +
+    "ORDER BY (CASE c.lead_status WHEN 'hot' THEN 0 WHEN 'warm' THEN 1 ELSE 2 END), c.lead_score DESC, c.lead_at DESC LIMIT 200";
+  let rows;
+  try {
+    rows = await query(env, build("c.first_channel, c.first_source, c.first_source_details, "), [businessId]);
+  } catch {
+    rows = await query(env, build(""), [businessId]);
+  }
   return json(rows);
 }

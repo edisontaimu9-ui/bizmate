@@ -3,6 +3,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
 import { uploadFile } from "./upload.js?v=2";
+import { sourceText } from "./source.js";
 import { fillSavedReply } from "./saved-reply-fill.js";
 
 initializeApp(firebaseConfig);
@@ -47,6 +48,7 @@ function render(conv) {
   badgeEl.className = `status-badge ${conv.status}`;
   renderConsent(conv.customer);
   renderCollected(conv.customer);
+  renderSource(conv);
 
   renderControls(conv.status);
   renderAssignment(conv);
@@ -485,6 +487,20 @@ function escapeHtml(str) {
   return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+
+// E4: where this chat came from, and where the customer first came from when that is different.
+function renderSource(conv) {
+  const el = document.getElementById("source-line");
+  if (!el) return;
+  const c = conv.customer || {};
+  const here = conv.source ? sourceText(conv.source.channel || conv.channel || "whatsapp", conv.source.type, conv.source.details) : "";
+  const first = c.first_source ? sourceText(c.first_channel || conv.channel || "whatsapp", c.first_source, c.first_source_details) : "";
+  const lines = [];
+  if (here) lines.push("Came from: " + here);
+  if (first && first !== here) lines.push("First contact: " + first);
+  el.textContent = lines.join("  |  ");
+  el.style.display = lines.length ? "" : "none";
+}
 
 // Marketing consent selector (owner can mark a customer opted in / opted out).
 const consentEl = document.getElementById("consent-select");

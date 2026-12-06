@@ -822,3 +822,13 @@ create table if not exists telegram_bots (
   updated_at timestamptz not null default now()
 );
 alter table telegram_bots enable row level security;
+
+-- E4: where a customer first came from. customers.first_channel / first_source /
+-- first_source_details are written once, on the first message, and never overwritten.
+-- first_source is one of: whatsapp_ad, website, telegram_link, direct (null = not known).
+-- conversations.source is the same for each chat (details jsonb: ad headline, page, utm, start payload).
+alter table customers add column if not exists first_channel text, add column if not exists first_source text, add column if not exists first_source_details jsonb;
+alter table conversations add column if not exists source jsonb;
+-- Customers that already exist: the channel is known, the source is not.
+update customers set first_channel = 'whatsapp' where first_channel is null and whatsapp_number is not null;
+update customers u set first_channel = i.channel from (select distinct on (customer_id) customer_id, channel from customer_identities where channel <> 'whatsapp' order by customer_id, created_at) i where u.id = i.customer_id and u.first_channel is null;

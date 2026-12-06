@@ -77,6 +77,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
+import { sourceText, firstChannelOf, SOURCE_NAMES } from "./source.js";
 
 initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
@@ -90,6 +91,7 @@ const emptyEl = document.getElementById("empty-state");
 const searchEl = document.getElementById("search");
 const consentFilterEl = document.getElementById("consent-filter");
 const tagFilterEl = document.getElementById("tag-filter");
+const sourceFilterEl = document.getElementById("source-filter");
 const addForm = document.getElementById("add-form");
 const addBtn = document.getElementById("add-btn");
 const addError = document.getElementById("add-error");
@@ -121,6 +123,17 @@ function rebuildTagFilter() {
     `<option value="">All tags</option>` +
     tags.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
   tagFilterEl.value = tags.includes(current) ? current : "";
+  rebuildSourceFilter();
+}
+
+// E4: the filter lists only the sources that exist among the contacts (plus "Not known").
+function rebuildSourceFilter() {
+  const current = sourceFilterEl.value;
+  const types = [...new Set(contacts.map((c) => c.first_source).filter(Boolean))].sort();
+  const opts = [`<option value="">All sources</option>`, ...types.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(SOURCE_NAMES[t] || t)}</option>`)];
+  if (contacts.some((c) => !c.first_source)) opts.push(`<option value="__none">Not known</option>`);
+  sourceFilterEl.innerHTML = opts.join("");
+  sourceFilterEl.value = [...types, "__none"].includes(current) ? current : "";
 }
 
 function matches(c) {
@@ -128,6 +141,7 @@ function matches(c) {
   if (q && !`${c.name || ""} ${c.whatsapp_number || ""}`.toLowerCase().includes(q)) return false;
   if (consentFilterEl.value && (c.opt_in_status || "unknown") !== consentFilterEl.value) return false;
   if (tagFilterEl.value && !(c.tags || []).includes(tagFilterEl.value)) return false;
+  if (sourceFilterEl.value === "__none" ? c.first_source : sourceFilterEl.value && c.first_source !== sourceFilterEl.value) return false;
   return true;
 }
 
@@ -155,6 +169,7 @@ function renderRow(c) {
       <span class="status-badge consent-${escapeHtml(status)}">${escapeHtml(CONSENT_LABEL[status] || status)}</span>
     </div>
     <div class="conv-preview">${escapeHtml(c.name ? c.whatsapp_number : "")}</div>
+    <div class="conv-preview">${escapeHtml(sourceText(firstChannelOf(c), c.first_source, c.first_source_details))}</div>
     <div class="contact-tags">${(c.tags || []).map((t) => `<span class="tag-chip">${escapeHtml(t)}</span>`).join("")}</div>
   `;
   row.querySelector(".contact-head").addEventListener("click", () => {
@@ -245,6 +260,7 @@ addForm.addEventListener("submit", async (e) => {
 searchEl.addEventListener("input", render);
 consentFilterEl.addEventListener("change", render);
 tagFilterEl.addEventListener("change", render);
+sourceFilterEl.addEventListener("change", render);
 
 
 // ---- CSV import

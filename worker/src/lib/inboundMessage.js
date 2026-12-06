@@ -9,6 +9,7 @@ import { handleBooking } from "./bookingEngine.js";
 import { normalizeText } from "./keywordReply.js";
 import { autoRoute } from "./routing.js";
 import { DEFAULT_CHANNEL, isKnownChannel } from "./channels/index.js";
+import { recordSource } from "./source.js";
 
 const MAX_HISTORY_MESSAGES = 12;
 const MAX_LLM_MESSAGE_CHARS = 1500; // per history entry sent to the LLM (stored text is untouched)
@@ -51,7 +52,8 @@ function parseConsentKeyword(text) {
 // E1: channel + externalId say where the message came from. WhatsApp is the default and keeps
 // using whatsappNumber (externalId is ignored for it), so every existing caller is unchanged.
 // Any other channel must pass externalId (the visitor or chat id) and have a channel adapter.
-export async function processInboundMessage(env, businessId, { whatsappNumber, customerName, text, whatsappMessageId, numberId = null, channel = DEFAULT_CHANNEL, externalId = null }) {
+// E4: source = { type, details } from lib/source.js (an ad referral, a web page, a start link), or null.
+export async function processInboundMessage(env, businessId, { whatsappNumber, customerName, text, whatsappMessageId, numberId = null, channel = DEFAULT_CHANNEL, externalId = null, source = null }) {
   if (!isKnownChannel(channel)) throw new Error(`Unknown channel: ${channel}`);
   const isWhatsApp = channel === DEFAULT_CHANNEL;
   if (!isWhatsApp && !externalId) throw new Error("externalId is required for this channel");
@@ -106,6 +108,9 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
       last_message_preview: text.slice(0, 200),
       last_message_at: new Date().toISOString(),
     });
+
+    // E4: where this customer and this chat came from (see lib/source.js).
+    await recordSource(env, businessId, { customer, conversation, channel, source });
 
     const consent = parseConsentKeyword(text);
     if (consent) {

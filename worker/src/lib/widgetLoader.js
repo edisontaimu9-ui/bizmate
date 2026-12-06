@@ -28,6 +28,19 @@ export const LOADER_JS = `(function () {
   }
   var visitor = visitorId();
 
+  // Where the visit began (kept on the business site, first visit wins) and the page the visitor is
+  // on now. The Worker reads the UTM parameters from the landing address; it keeps no fragments.
+  function sourceInfo() {
+    var name = "bizmate_src_" + key, first = null;
+    try { first = JSON.parse(localStorage.getItem(name) || "null"); } catch (e) {}
+    var here = location.href.split("#")[0].slice(0, 500);
+    if (!first || typeof first.landing !== "string") {
+      first = { landing: here, referrer: String(document.referrer || "").slice(0, 500) };
+      try { localStorage.setItem(name, JSON.stringify(first)); } catch (e) {}
+    }
+    return { page: here, landing: first.landing, referrer: first.referrer || "" };
+  }
+
   function css(el, o) { for (var k in o) el.style[k] = o[k]; }
   var btn = document.createElement("button");
   btn.type = "button";
@@ -69,7 +82,7 @@ export const LOADER_JS = `(function () {
     var d = e.data;
     if (!d || d.bizmate !== true) return;
     if (d.type === "ready") {
-      try { frame.contentWindow.postMessage({ bizmate: true, type: "init", visitor: visitor }, origin); } catch (x) {}
+      try { frame.contentWindow.postMessage({ bizmate: true, type: "init", visitor: visitor, source: sourceInfo() }, origin); } catch (x) {}
     } else if (d.type === "config") {
       if (!d.enabled) { btn.remove(); frame.remove(); return; }
       if (/^#[0-9a-fA-F]{6}$/.test(d.color || "")) btn.style.background = d.color;

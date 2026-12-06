@@ -66,7 +66,7 @@ const SCRIPT = `
   var KEY = __KEY__;
   var API = "/api/widget/" + KEY;
   var embedded = window.parent !== window;
-  var visitor = "", cfg = null, started = false;
+  var visitor = "", cfg = null, started = false, source = null;
   var seen = {}, last = "", unread = 0, isOpen = !embedded, pollT = null, lastActive = Date.now();
   var status = "", contact = { name: "", contact: "" }, noted = false;
   function $(id) { return document.getElementById(id); }
@@ -202,6 +202,7 @@ const SCRIPT = `
     var body = { visitor: visitor, mid: mid, text: text };
     if (contact.name) body.name = contact.name;
     if (contact.contact) body.contact = contact.contact;
+    if (source) body.source = source;
     function go() {
       el.className = "m visitor pending";
       return api("POST", "/messages", body).then(function (d) {
@@ -242,7 +243,7 @@ const SCRIPT = `
     if (!c) { err.textContent = "Add a phone number or email so we can reach you."; return; }
     if (!text) { err.textContent = "Write your message first."; return; }
     var btn = $("o-go"); btn.disabled = true;
-    api("POST", "/offline", { visitor: visitor, mid: rid(), name: $("o-name").value.trim(), contact: c, text: text }).then(function (d) {
+    api("POST", "/offline", { visitor: visitor, mid: rid(), name: $("o-name").value.trim(), contact: c, text: text, source: source }).then(function (d) {
       showChat();
       merge(d.messages || []);
       setStatus(d.status);
@@ -260,7 +261,7 @@ const SCRIPT = `
       if (e.source !== window.parent) return;
       var d = e.data;
       if (!d || d.bizmate !== true) return;
-      if (d.type === "init" && typeof d.visitor === "string" && !visitor) { visitor = d.visitor; start(); }
+      if (d.type === "init" && typeof d.visitor === "string" && !visitor) { visitor = d.visitor; source = d.source && typeof d.source === "object" ? d.source : null; start(); }
       else if (d.type === "open") { isOpen = true; unread = 0; post("unread", { n: 0 }); wake(); setTimeout(function () { var m = $("msg"); if (m && $("s-chat").className === "on") m.focus(); }, 50); }
       else if (d.type === "closed") { isOpen = false; schedule(); }
     });

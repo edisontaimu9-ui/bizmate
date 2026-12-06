@@ -38,13 +38,14 @@
     <div class="content">
       <div class="page-title">Leads</div>
       <div class="page-subtitle">Customers scored by your Flows. Hot leads first. Turn scoring on by setting a hot lead score on a flow.</div>
+      <div class="filter-row" style="display:flex;gap:8px;margin:12px 0"><select id="source-filter" style="flex:1"><option value="">All sources</option></select><select id="channel-filter" style="flex:1"><option value="">All channels</option></select></div>
       <div class="error-text" id="error-text"></div>
       <div class="item-list" id="lead-list"></div>
       <div class="empty-state" id="empty-state" style="display:none">No leads yet. Add points to a flow and a hot lead score, then customers who finish it appear here.</div>
     </div>
   </div>
 
-  <script type="module" src="../js/leads.js?v=3"></script>
+  <script type="module" src="../js/leads.js?v=4"></script>
   <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=3"></script>
 </body>
