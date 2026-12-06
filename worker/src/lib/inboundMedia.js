@@ -1,7 +1,7 @@
 import { selectOne, insertOne, updateOne } from "./db.js";
 import { findOrCreateCustomer, findOrCreateActiveConversation } from "./conversationHelpers.js";
 import { createSignedUploadUrl, buildPublicUrl } from "./storage.js";
-import { sendWhatsAppMessage } from "./whatsapp.js";
+import { getChannel } from "./channels/index.js";
 import { getAccessTokenForBusiness } from "./credentials.js";
 import { forwardToOwner, forwardMediaToOwner } from "./ownerRelay.js";
 import { withinLimit } from "./rateLimit.js";
@@ -127,10 +127,10 @@ export async function handleInboundMedia(env, account, message, contacts) {
   if (!wasHuman) {
     const ack = `Thanks, I received your ${words.ack}. The owner will get back to you shortly.`;
     try {
-      await sendWhatsAppMessage(env, {
+      await getChannel("whatsapp").sendText(env, {
         to: whatsappNumber,
         text: ack,
-        phoneNumberId: account.phone_number_id,
+        from: account.phone_number_id,
       });
       await insertOne(env, "messages", {
         business_id: businessId,

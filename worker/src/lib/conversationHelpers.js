@@ -20,6 +20,70 @@ export async function findOrCreateCustomer(env, businessId, whatsappNumber, name
   }
 }
 
+// E1: a customer on a channel without phone numbers (web chat, Telegram, ...) is found through
+// customer_identities (business, channel, external id). customers.whatsapp_number stays null for
+// them. The identity row and the customer are created together; a racing delivery re-selects.
+export async function findOrCreateCustomerByIdentity(env, businessId, channel, externalId, name) {
+  const found = await customerByIdentity(env, businessId, channel, externalId);
+  if (found) return found;
+
+  const customer = await insertOne(env, "customers", { business_id: businessId, whatsapp_number: null, name: name || null });
+  try {
+    await insertOne(env, "customer_identities", {
+      business_id: businessId,
+      customer_id: customer.id,
+      channel,
+      external_id: externalId,
+      display_name: name || null,
+    });
+    return customer;
+  } catch (err) {
+    // Lost the race: another delivery created this identity first. Drop our empty customer, use theirs.
+    const raced = await customerByIdentity(env, businessId, channel, externalId);
+    if (raced) {
+      await query(env, "delete from customers where id = $1 and business_id = $2", [customer.id, businessId]).catch(() => {});
+      return raced;
+    }
+    throw err;
+  }
+}
+
+async function customerByIdentity(env, businessId, channel, externalId) {
+  const ident = await selectOne(env, "customer_identities", { business_id: businessId, channel, external_id: externalId });
+  if (!ident) return null;
+  return selectOne(env, "customers", { id: ident.customer_id, business_id: businessId });
+}
+
+// A chat on a non-WhatsApp channel: reuse the customer's latest open chat on that channel, else
+// start one. No number is involved (number_id stays null).
+async function channelConversation(env, businessId, customerId, channel, externalId) {
+  const rows = await selectMany(
+    env,
+    "conversations",
+    { business_id: businessId, customer_id: customerId, channel },
+    { order: "created_at.desc", limit: 1 }
+  );
+  if (rows[0] && rows[0].status !== "closed") return rows[0];
+  try {
+    return await insertOne(env, "conversations", {
+      business_id: businessId,
+      customer_id: customerId,
+      status: "assistant",
+      channel,
+      external_id: externalId,
+    });
+  } catch (err) {
+    const raced = await selectMany(
+      env,
+      "conversations",
+      { business_id: businessId, customer_id: customerId, channel },
+      { order: "created_at.desc", limit: 1 }
+    );
+    if (raced[0] && raced[0].status !== "closed") return raced[0];
+    throw err;
+  }
+}
+
 async function latestConversation(env, businessId, customerId) {
   const recent = await selectMany(
     env,
@@ -39,7 +103,11 @@ async function latestConversation(env, businessId, customerId) {
 // conversations.number_id, and an existing open chat follows the number the customer last
 // wrote to, so replies leave from the right number. Without the column (SQL not run) or
 // without a numberId nothing changes.
-export async function findOrCreateActiveConversation(env, businessId, customerId, numberId = null) {
+export async function findOrCreateActiveConversation(env, businessId, customerId, numberId = null, via = null) {
+  // E1: any channel other than WhatsApp has its own small path. WhatsApp (via null) is unchanged.
+  if (via && via.channel && via.channel !== "whatsapp") {
+    return channelConversation(env, businessId, customerId, via.channel, via.externalId);
+  }
   // D2b: with a number, the same customer gets one open chat PER number. Returns null when
   // this path does not apply (no number, column missing, no open chat yet), and the
   // original single-chat path below then runs unchanged.

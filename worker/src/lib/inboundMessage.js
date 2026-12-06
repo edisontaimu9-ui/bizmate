@@ -1,5 +1,5 @@
 import { selectOne, selectMany, insertOne, updateOne } from "./db.js";
-import { findOrCreateCustomer, findOrCreateActiveConversation } from "./conversationHelpers.js";
+import { findOrCreateCustomer, findOrCreateCustomerByIdentity, findOrCreateActiveConversation } from "./conversationHelpers.js";
 import { buildBusinessContext, buildSystemPrompt } from "./assistantContext.js";
 import { generateAssistantReply } from "./assistantReply.js";
 import { withinLimit } from "./rateLimit.js";
@@ -8,6 +8,7 @@ import { handleFlow } from "./flowEngine.js";
 import { handleBooking } from "./bookingEngine.js";
 import { normalizeText } from "./keywordReply.js";
 import { autoRoute } from "./routing.js";
+import { DEFAULT_CHANNEL, isKnownChannel } from "./channels/index.js";
 
 const MAX_HISTORY_MESSAGES = 12;
 const MAX_LLM_MESSAGE_CHARS = 1500; // per history entry sent to the LLM (stored text is untouched)
@@ -46,7 +47,16 @@ function parseConsentKeyword(text) {
 // Does NOT send anything over WhatsApp — callers decide what to do with
 // the resulting assistantMessage (the webhook sends it; simulate doesn't,
 // since there's no real WhatsApp number on the other end during testing).
-export async function processInboundMessage(env, businessId, { whatsappNumber, customerName, text, whatsappMessageId, numberId = null }) {
+//
+// E1: channel + externalId say where the message came from. WhatsApp is the default and keeps
+// using whatsappNumber (externalId is ignored for it), so every existing caller is unchanged.
+// Any other channel must pass externalId (the visitor or chat id) and have a channel adapter.
+export async function processInboundMessage(env, businessId, { whatsappNumber, customerName, text, whatsappMessageId, numberId = null, channel = DEFAULT_CHANNEL, externalId = null }) {
+  if (!isKnownChannel(channel)) throw new Error(`Unknown channel: ${channel}`);
+  const isWhatsApp = channel === DEFAULT_CHANNEL;
+  if (!isWhatsApp && !externalId) throw new Error("externalId is required for this channel");
+  // Rate-limit key: unchanged for WhatsApp, prefixed with the channel for the others.
+  const rlWho = isWhatsApp ? whatsappNumber : `${channel}:${externalId}`;
   let customerMessage = null;
   let conversation = null;
   let resumed = false;
@@ -64,8 +74,12 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
   }
 
   if (!resumed) {
-    const customer = await findOrCreateCustomer(env, businessId, whatsappNumber, customerName || null);
-    conversation = await findOrCreateActiveConversation(env, businessId, customer.id, numberId);
+    const customer = isWhatsApp
+      ? await findOrCreateCustomer(env, businessId, whatsappNumber, customerName || null)
+      : await findOrCreateCustomerByIdentity(env, businessId, channel, externalId, customerName || null);
+    conversation = await findOrCreateActiveConversation(
+      env, businessId, customer.id, isWhatsApp ? numberId : null, isWhatsApp ? null : { channel, externalId }
+    );
 
     try {
       customerMessage = await insertOne(env, "messages", {
@@ -119,7 +133,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
   }
 
   // Keyword auto-reply: a fixed answer, no LLM call. Still bounded per customer.
-  if (await withinLimit(env, "RL_CUSTOMER", `${businessId}:${whatsappNumber}`)) {
+  if (await withinLimit(env, "RL_CUSTOMER", `${businessId}:${rlWho}`)) {
     // Appointment booking (a running booking chat, or a booking keyword).
     let bookingResult = null;
     try {
@@ -195,7 +209,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
   // and one business can't exceed a per-minute LLM budget. The customer
   // message is already stored; we just stay silent instead of replying.
   const allowed =
-    (await withinLimit(env, "RL_CUSTOMER", `${businessId}:${whatsappNumber}`)) &&
+    (await withinLimit(env, "RL_CUSTOMER", `${businessId}:${rlWho}`)) &&
     (await withinLimit(env, "RL_LLM", businessId));
   if (!allowed) {
     console.error(`rate limited: business ${businessId}`);

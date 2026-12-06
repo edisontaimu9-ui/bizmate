@@ -5,7 +5,8 @@ import { sendingNumberFor, defaultNumberForBusiness } from "../lib/numberLookup.
 import { listInboxNumbers } from "../lib/inboxNumbers.js";
 import { parseConversationFilters, buildConversationQuery } from "../lib/conversationSearch.js";
 import { ownerMediaKind, ownerMediaRule, cleanFileName } from "../lib/chatMedia.js";
-import { sendWhatsAppMessage, sendWhatsAppMedia } from "../lib/whatsapp.js";
+import { getChannel, channelOf, recipientFor } from "../lib/channels/index.js";
+import { listInboxChannels } from "../lib/inboxChannels.js";
 import { isOwnedFileUrl } from "../lib/storage.js";
 import { json, HttpError } from "../lib/http.js";
 import { agentCoverage } from "../lib/numberAccess.js";
@@ -46,6 +47,12 @@ export async function inboxNumbers(request, env) {
   if (a.role !== "agent") return json(all);
   const cov = await agentCoverage(env, a.businessId, a.uid);
   return json(cov ? all.filter((n) => cov.ids.includes(String(n.id))) : all);
+}
+
+// GET /api/conversations/channels -> [{ id, label }] (channels this business has chats on; fewer than 2 hides the filter)
+export async function inboxChannels(request, env) {
+  const a = await actorFrom(request, env);
+  return json(await listInboxChannels(env, a.businessId));
 }
 
 // GET /api/conversations/counts -> { mine, unassigned, all, you } (open chats; an agent's "all" is only what they can see)
@@ -200,10 +207,10 @@ export async function sendOwnerMessage(request, env, params) {
   let sent = false;
   if (customer && account?.status === "connected") {
     try {
-      await sendWhatsAppMessage(env, {
-        to: customer.whatsapp_number,
+      await getChannel(channelOf(conversation)).sendText(env, {
+        to: recipientFor(conversation, customer),
         text,
-        phoneNumberId: account.phone_number_id,
+        from: account.phone_number_id,
       });
       sent = true;
     } catch (err) {
@@ -276,13 +283,13 @@ async function sendOwnerImage(env, { businessId, conversation, params, body, act
   let sent = false;
   if (customer && account?.status === "connected") {
     try {
-      await sendWhatsAppMedia(env, {
-        to: customer.whatsapp_number,
+      await getChannel(channelOf(conversation)).sendMedia(env, {
+        to: recipientFor(conversation, customer),
         kind,
         url,
         caption: kind === "audio" ? "" : caption,
         filename: fileName,
-        phoneNumberId: account.phone_number_id,
+        from: account.phone_number_id,
       });
       sent = true;
     } catch (err) {

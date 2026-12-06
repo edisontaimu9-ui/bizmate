@@ -765,3 +765,24 @@ create unique index if not exists conversations_one_imported_per_customer_number
   on conversations (customer_id, coalesce(number_id, '00000000-0000-0000-0000-000000000000'::uuid))
   where imported;
 -- end D6 to D8
+
+-- E1: channel foundation. WhatsApp stays the only channel; nothing visible changes.
+-- conversations.channel / external_id: which channel a chat is on and the customer's address there
+-- (null external_id on a WhatsApp chat: the customer's number is the address).
+alter table conversations add column if not exists channel text not null default 'whatsapp', add column if not exists external_id text;
+-- customer_identities: one row per customer and channel address. Backfilled from customers.whatsapp_number.
+-- Only non-WhatsApp channels read it in E1; E5 re-runs the (idempotent) backfill before it relies on it.
+create table if not exists customer_identities (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references businesses(id) on delete cascade,
+  customer_id uuid not null references customers(id) on delete cascade,
+  channel text not null,
+  external_id text not null,
+  display_name text,
+  created_at timestamptz not null default now(),
+  unique (business_id, channel, external_id)
+);
+alter table customer_identities enable row level security;
+insert into customer_identities (business_id, customer_id, channel, external_id) select business_id, id, 'whatsapp', whatsapp_number from customers where whatsapp_number is not null on conflict do nothing;
+-- A visitor on a non-phone channel has no phone number. The unique (business_id, whatsapp_number) stays; Postgres allows many nulls in it.
+alter table customers alter column whatsapp_number drop not null;

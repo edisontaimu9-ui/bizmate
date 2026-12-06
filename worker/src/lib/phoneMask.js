@@ -36,6 +36,14 @@ export function customerLabel(name, number, fallback = "A customer") {
   return fallback;
 }
 
+// E1: a customer on a channel with no phone number (web chat, Telegram, ...) is shown by a
+// handle: the channel label and the last 4 characters of their id, e.g. "Web visitor 4f2a".
+// The id is not a phone number, so it is safe for every role.
+export function handleLabel(channelLabel, externalId) {
+  const id = String(externalId ?? "").replace(/[^a-z0-9]/gi, "");
+  return id.length >= 4 ? `${channelLabel} ${id.slice(-4)}` : channelLabel;
+}
+
 // The customer as this viewer may see it. Owner and manager get it unchanged.
 export function customerForViewer(customer, role) {
   if (!customer || role !== "agent") return customer;
@@ -49,7 +57,8 @@ export function customerForViewer(customer, role) {
   return {
     ...customer,
     ...(fields === undefined ? {} : { custom_fields: fields }),
-    whatsapp_number: maskNumber(customer.whatsapp_number),
+    // No number (a customer who only has a non-phone channel) stays empty instead of "***".
+    whatsapp_number: customer.whatsapp_number ? maskNumber(customer.whatsapp_number) : customer.whatsapp_number,
     name: safeName(customer.name),
     number_masked: true,
   };

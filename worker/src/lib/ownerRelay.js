@@ -1,6 +1,6 @@
 import { selectOne, insertOne, updateOne } from "./db.js";
 import { sendingNumberFor } from "./numberLookup.js";
-import { sendWhatsAppMessage, sendWhatsAppMedia } from "./whatsapp.js";
+import { getChannel, channelOf, recipientFor } from "./channels/index.js";
 import { getAccessToken } from "./credentials.js";
 import { downloadAndStore } from "./inboundMedia.js";
 import { INBOUND_KINDS, KIND_WORDS, cleanFileName } from "./chatMedia.js";
@@ -87,10 +87,11 @@ export async function isOwnerNumber(env, businessId, from) {
 }
 
 async function sendToOwner(env, account, ownerNumber, text) {
-  const data = await sendWhatsAppMessage(env, {
+  // The owner is always reached on WhatsApp (the relay), whatever channel the customer is on.
+  const data = await getChannel("whatsapp").sendText(env, {
     to: ownerNumber,
     text,
-    phoneNumberId: account.phone_number_id,
+    from: account.phone_number_id,
   });
   return data?.messages?.[0]?.id || null;
 }
@@ -256,10 +257,10 @@ async function relayOwnerReply(env, account, message) {
   // and forwards still use the number the owner wrote to).
   const chatNumber = await sendingNumberFor(env, businessId, conversation);
   try {
-    await sendWhatsAppMessage(env, {
-      to: customer.whatsapp_number,
+    await getChannel(channelOf(conversation)).sendText(env, {
+      to: recipientFor(conversation, customer),
       text,
-      phoneNumberId: (chatNumber && chatNumber.phone_number_id) || account.phone_number_id,
+      from: (chatNumber && chatNumber.phone_number_id) || account.phone_number_id,
     });
   } catch (err) {
     console.error("Owner relay send to customer failed:", err instanceof Error ? err.message : String(err));
@@ -350,13 +351,13 @@ async function relayOwnerMedia(env, account, { message, kind, ownerNumber, busin
 
   const chatNumber = await sendingNumberFor(env, businessId, conversation); // D1c
   try {
-    await sendWhatsAppMedia(env, {
-      to: customer.whatsapp_number,
+    await getChannel(channelOf(conversation)).sendMedia(env, {
+      to: recipientFor(conversation, customer),
       kind,
       url: media.url,
       caption,
       filename: fileName,
-      phoneNumberId: (chatNumber && chatNumber.phone_number_id) || account.phone_number_id,
+      from: (chatNumber && chatNumber.phone_number_id) || account.phone_number_id,
     });
   } catch (err) {
     console.error("Owner media send to customer failed:", err instanceof Error ? err.message : String(err));

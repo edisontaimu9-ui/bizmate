@@ -16,6 +16,7 @@ async function start() {
   await loadCounts(true);
   loadConversations();
   loadNumbers();
+  loadChannels();
   if (role !== "agent") loadPeople();
   else loadAvailability();
 }
@@ -108,6 +109,8 @@ const intentFilter = document.getElementById("intent-filter");
 const tagFilter = document.getElementById("tag-filter");
 const numberFilter = document.getElementById("number-filter");
 let numbers = []; // D2: connected numbers, only used when the business has more than one
+const channelFilter = document.getElementById("channel-filter");
+let channels = []; // E1: channels this business has chats on, only used when there are two or more
 const countEl = document.getElementById("conv-count");
 const clearLink = document.getElementById("conv-clear");
 const EMPTY_TEXT = emptyState.textContent;
@@ -124,6 +127,7 @@ function filterQuery(withView = false) {
   if (intentFilter.value) p.set("intent", intentFilter.value);
   if (tagFilter.value) p.set("tag", tagFilter.value);
   if (numberFilter.value) p.set("number", numberFilter.value);
+  if (channelFilter.value) p.set("channel", channelFilter.value);
   return p.toString();
 }
 
@@ -148,7 +152,7 @@ searchInput.addEventListener("input", () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(applyFilter, 350);
 });
-for (const el of [statusFilter, intentFilter, tagFilter, personFilter, numberFilter]) el.addEventListener("change", applyFilter);
+for (const el of [statusFilter, intentFilter, tagFilter, personFilter, numberFilter, channelFilter]) el.addEventListener("change", applyFilter);
 clearLink.addEventListener("click", (e) => {
   e.preventDefault();
   searchInput.value = "";
@@ -157,6 +161,7 @@ clearLink.addEventListener("click", (e) => {
   tagFilter.value = "";
   personFilter.value = "";
   numberFilter.value = "";
+  channelFilter.value = "";
   applyFilter();
 });
 
@@ -205,6 +210,35 @@ async function loadNumbers() {
   numberFilter.value = numbers.some((n) => n.id === keep) ? keep : "";
   numberFilter.style.display = numbers.length > 1 ? "" : "none";
   if (allConversations.length) renderList(allConversations);
+}
+
+// E1: with two or more channels the inbox gets a Channel filter and each chat shows its channel.
+// With only WhatsApp nothing is shown, so the inbox looks exactly as before.
+async function loadChannels() {
+  try {
+    const list = await apiFetch("/api/conversations/channels");
+    channels = Array.isArray(list) ? list : [];
+  } catch (err) {
+    console.error(err);
+    channels = [];
+  }
+  const keep = channelFilter.value;
+  channelFilter.innerHTML = '<option value="">Channel</option>';
+  for (const ch of channels) {
+    const o = document.createElement("option");
+    o.value = ch.id;
+    o.textContent = ch.label;
+    channelFilter.appendChild(o);
+  }
+  channelFilter.value = channels.some((x) => x.id === keep) ? keep : "";
+  channelFilter.style.display = channels.length > 1 ? "" : "none";
+  if (allConversations.length) renderList(allConversations);
+}
+
+function channelBadge(c) {
+  if (channels.length < 2) return "";
+  const ch = channels.find((x) => x.id === (c.channel || "whatsapp"));
+  return ch ? `<span class="assign-badge">${escapeHtml(ch.label)}</span>` : "";
 }
 
 // The number a chat uses. No number on the chat means the business default.
@@ -296,6 +330,7 @@ function renderList(conversations) {
       <div class="conv-preview">${escapeHtml(c.last_message_preview || "")}</div>
       <span class="status-badge ${c.status}">${escapeHtml(c.status)}</span>
       ${assignBadge(c)}
+      ${channelBadge(c)}
       ${numberBadge(c)}
       ${c.intent ? `<span class="status-badge ${c.intent === "complaint" ? "human" : ""}">${escapeHtml(c.intent)}</span>` : ""}
     `;
