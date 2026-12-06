@@ -806,3 +806,19 @@ create table if not exists widget_settings (
   updated_at timestamptz not null default now()
 );
 alter table widget_settings enable row level security;
+
+-- E3: Telegram. One bot per business. The token and the webhook secret are stored encrypted
+-- (CREDENTIALS_ENCRYPTION_KEY). webhook_key is the per-business URL part. bot_id is unique so one
+-- bot cannot be connected to two businesses.
+create table if not exists telegram_bots (
+  business_id uuid primary key references businesses(id) on delete cascade,
+  bot_id bigint not null unique,
+  username text not null,
+  bot_name text,
+  token_enc text not null,
+  secret_enc text not null,
+  webhook_key text not null unique,
+  connected_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table telegram_bots enable row level security;

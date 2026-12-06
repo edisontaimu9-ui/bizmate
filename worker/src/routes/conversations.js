@@ -5,7 +5,7 @@ import { sendingNumberFor, defaultNumberForBusiness } from "../lib/numberLookup.
 import { listInboxNumbers } from "../lib/inboxNumbers.js";
 import { parseConversationFilters, buildConversationQuery } from "../lib/conversationSearch.js";
 import { ownerMediaKind, ownerMediaRule, cleanFileName } from "../lib/chatMedia.js";
-import { getChannel, channelOf, recipientFor } from "../lib/channels/index.js";
+import { getChannel, channelOf, recipientFor, sendFailMessage, needsWhatsAppNumber } from "../lib/channels/index.js";
 import { listInboxChannels } from "../lib/inboxChannels.js";
 import { isOwnedFileUrl } from "../lib/storage.js";
 import { json, HttpError } from "../lib/http.js";
@@ -205,20 +205,18 @@ export async function sendOwnerMessage(request, env, params) {
     sendingNumberFor(env, businessId, conversation), // D1c: the number this chat came in on
   ]);
   let sent = false;
-  if (customer && account?.status === "connected") {
+  if (customer && (!needsWhatsAppNumber(channelOf(conversation)) || account?.status === "connected")) {
     try {
       await getChannel(channelOf(conversation)).sendText(env, {
+        businessId,
         to: recipientFor(conversation, customer),
         text,
-        from: account.phone_number_id,
+        from: account && account.phone_number_id,
       });
       sent = true;
     } catch (err) {
       console.error("owner message send failed", err);
-      throw new HttpError(
-        "Could not send via WhatsApp. Free-form replies only work within 24 hours of the customer's last message.",
-        502
-      );
+      throw new HttpError(sendFailMessage(channelOf(conversation)), 502);
     }
   }
 
@@ -281,23 +279,21 @@ async function sendOwnerImage(env, { businessId, conversation, params, body, act
     sendingNumberFor(env, businessId, conversation), // D1c: the number this chat came in on
   ]);
   let sent = false;
-  if (customer && account?.status === "connected") {
+  if (customer && (!needsWhatsAppNumber(channelOf(conversation)) || account?.status === "connected")) {
     try {
       await getChannel(channelOf(conversation)).sendMedia(env, {
+        businessId,
         to: recipientFor(conversation, customer),
         kind,
         url,
         caption: kind === "audio" ? "" : caption,
         filename: fileName,
-        from: account.phone_number_id,
+        from: account && account.phone_number_id,
       });
       sent = true;
     } catch (err) {
       console.error("owner image send failed", err);
-      throw new HttpError(
-        "Could not send via WhatsApp. Free-form replies only work within 24 hours of the customer's last message.",
-        502
-      );
+      throw new HttpError(sendFailMessage(channelOf(conversation)), 502);
     }
   }
 

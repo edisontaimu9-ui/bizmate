@@ -2,7 +2,7 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectOne, insertOne, updateOne, query } from "../lib/db.js";
 import { sendingNumberFor } from "../lib/numberLookup.js";
-import { getChannel, channelOf, recipientFor } from "../lib/channels/index.js";
+import { getChannel, channelOf, recipientFor, needsWhatsAppNumber } from "../lib/channels/index.js";
 import { formatSlot } from "../lib/booking.js";
 import { json, HttpError } from "../lib/http.js";
 
@@ -125,10 +125,10 @@ export async function updateAppointment(request, env, params) {
       sendingNumberFor(env, businessId, apptChat), // D1c: the number the customer wrote to
       selectOne(env, "booking_settings", { business_id: businessId }),
     ]);
-    if (customer && (account?.status === "connected" || channelOf(apptChat) !== "whatsapp")) {
+    if (customer && (account?.status === "connected" || !needsWhatsAppNumber(channelOf(apptChat)))) {
       const when = formatSlot(new Date(appt.starts_at), settings?.tz || DEFAULTS.tz);
       const text = MESSAGES[body.status](appt, when);
-      await getChannel(channelOf(apptChat)).sendText(env, { to: recipientFor(apptChat, customer), text, from: account && account.phone_number_id });
+      await getChannel(channelOf(apptChat)).sendText(env, { businessId, to: recipientFor(apptChat, customer), text, from: account && account.phone_number_id });
       notified = true;
       if (appt.conversation_id) {
         await insertOne(env, "messages", { business_id: businessId, conversation_id: appt.conversation_id, sender: "owner", sent_by: uid, text });

@@ -258,6 +258,7 @@ async function relayOwnerReply(env, account, message) {
   const chatNumber = await sendingNumberFor(env, businessId, conversation);
   try {
     await getChannel(channelOf(conversation)).sendText(env, {
+      businessId,
       to: recipientFor(conversation, customer),
       text,
       from: (chatNumber && chatNumber.phone_number_id) || account.phone_number_id,
@@ -352,6 +353,7 @@ async function relayOwnerMedia(env, account, { message, kind, ownerNumber, busin
   const chatNumber = await sendingNumberFor(env, businessId, conversation); // D1c
   try {
     await getChannel(channelOf(conversation)).sendMedia(env, {
+      businessId,
       to: recipientFor(conversation, customer),
       kind,
       url: media.url,

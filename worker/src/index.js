@@ -24,6 +24,8 @@ import { getAvailability, patchMyAvailability, patchMemberAvailability, patchRou
 import { runScheduledHttp } from "./routes/runScheduled.js";
 import { widgetLoader, widgetPage, widgetConfig, widgetPoll, widgetSend, widgetOffline } from "./routes/widget.js";
 import { getWidgetSettings, updateWidgetSettings } from "./routes/widgetSettings.js";
+import { receiveTelegram } from "./routes/telegramWebhook.js";
+import { getChannels, connectTelegram, disconnectTelegram } from "./routes/channels.js";
 import { updateCustomerConsent } from "./routes/conversations.js";
 import { json, errorResponse, HttpError } from "./lib/http.js";
 import { createProfile, getProfile, updateProfileName } from "./routes/auth.js";
@@ -181,6 +183,10 @@ const routes = [
   ["PATCH", "/api/availability", patchMyAvailability],
   ["PATCH", "/api/routing", patchRouting],
 
+  ["GET", "/api/channels", getChannels],
+  ["POST", "/api/channels/telegram", connectTelegram],
+  ["DELETE", "/api/channels/telegram", disconnectTelegram],
+
   ["GET", "/api/widget-settings", getWidgetSettings],
   ["PATCH", "/api/widget-settings", updateWidgetSettings],
 
@@ -224,6 +230,8 @@ const routes = [
   ["POST", "/webhooks/whatsapp", receiveWebhook],
   ["GET", "/webhooks/whatsapp/:key", verifyWebhook],
   ["POST", "/webhooks/whatsapp/:key", receiveWebhook],
+  // Telegram (E3): one URL per business bot, checked with the secret token header.
+  ["POST", "/webhooks/telegram/:key", receiveTelegram],
 ];
 
 function matchRoute(method, pathname) {

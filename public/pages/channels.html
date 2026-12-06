@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Channels | BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/button-feedback.js?v=1"></script>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="keywords.html">Auto-replies</a>
+      <a href="flows.html">Flows</a>
+      <a href="appointments.html">Appointments</a>
+      <a href="leads.html">Leads</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html">Conversations</a>
+      <a href="contacts.html">Contacts</a>
+      <a href="templates.html">Templates</a>
+      <a href="sequences.html">Sequences</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="me.html">Me</a>
+      <a href="settings.html" class="active">Settings</a>
+    </nav>
+
+    <div class="content">
+      <div class="page-title">Channels</div>
+      <div class="page-subtitle">Where your customers can message you. Every channel lands in the same Conversations inbox, with the same assistant, auto-replies and team.</div>
+
+      <div class="form-card" id="c-whatsapp">
+        <h3>WhatsApp</h3>
+        <p class="set-hint" id="wa-state">Checking...</p>
+        <a class="tool-btn secondary-btn" id="wa-link" href="whatsapp.html" style="display:none;text-align:center;text-decoration:none">Manage WhatsApp</a>
+      </div>
+
+      <div class="form-card" id="c-web">
+        <h3>Website chat</h3>
+        <p class="set-hint" id="web-state">Checking...</p>
+        <a class="tool-btn secondary-btn" href="widget.html" style="display:block;text-align:center;text-decoration:none">Set up website chat</a>
+      </div>
+
+      <div class="form-card" id="c-telegram">
+        <h3>Telegram</h3>
+        <p class="set-hint" id="tg-state">Checking...</p>
+
+        <div id="tg-connected" style="display:none">
+          <a class="tool-btn secondary-btn" id="tg-open" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Open your bot in Telegram</a>
+          <p class="set-hint" style="margin-top:10px">Share that link with customers. Anyone who messages the bot reaches your assistant, and you reply from Conversations.</p>
+          <button type="button" id="tg-disconnect" class="small-btn danger-btn" data-owner-only style="margin-top:8px">Disconnect Telegram</button>
+        </div>
+
+        <div id="tg-form" style="display:none" data-owner-only>
+          <ol class="set-hint" style="padding-left:18px;line-height:1.6">
+            <li>In Telegram, open <b>@BotFather</b> and send <b>/newbot</b>.</li>
+            <li>Choose a name and a username for your bot (the username must end in <b>bot</b>).</li>
+            <li>BotFather sends you a token that looks like <b>123456789:ABC...</b>. Copy it.</li>
+            <li>Paste it below and press Connect.</li>
+          </ol>
+          <label for="tg-token">Bot token</label>
+          <input id="tg-token" type="password" autocomplete="off" spellcheck="false" placeholder="123456789:ABC..." />
+          <button type="button" id="tg-connect" class="tool-btn" style="width:100%;margin-top:10px">Connect</button>
+        </div>
+        <p class="set-hint" id="tg-owner-note" style="display:none">Only the owner can connect or disconnect Telegram.</p>
+        <div class="error-text" id="tg-error"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="../js/channels.js?v=1"></script>
+  <script src="../js/nav.js?v=2"></script>
+  <script type="module" src="../js/bell.js?v=3"></script>
+</body>
+</html>

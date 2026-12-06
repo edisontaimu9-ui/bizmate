@@ -41,7 +41,7 @@ let teamMembers = null; // owner and manager only, loaded once
 
 function render(conv) {
   you = conv.you || you;
-  const name = conv.customer?.name || conv.customer?.whatsapp_number || (conv.channel === "web" ? "Web visitor " + String(conv.external_id || "").slice(-4) : "Unknown customer");
+  const name = conv.customer?.name || conv.customer?.whatsapp_number || ({ web: "Web visitor", telegram: "Telegram contact" }[conv.channel] ? { web: "Web visitor", telegram: "Telegram contact" }[conv.channel] + " " + String(conv.external_id || "").slice(-4) : "Unknown customer");
   nameEl.textContent = name;
   badgeEl.textContent = conv.status;
   badgeEl.className = `status-badge ${conv.status}`;

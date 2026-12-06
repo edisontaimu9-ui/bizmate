@@ -10,6 +10,7 @@ export const whatsappChannel = {
   label: "WhatsApp",
   maxLength: 4096,
   phoneBased: true,
+  failMessage: "Could not send via WhatsApp. Free-form replies only work within 24 hours of the customer's last message.",
   // from = the sending number's phone_number_id.
   sendText(env, { to, text, from }) {
     return sendWhatsAppMessage(env, { to, text, phoneNumberId: from });
