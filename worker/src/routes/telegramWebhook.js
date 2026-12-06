@@ -3,8 +3,7 @@ import { botByWebhookKey, timingSafeEqual } from "../lib/telegram.js";
 import { processInboundMessage } from "../lib/inboundMessage.js";
 import { handleTelegramMedia, mediaOf } from "../lib/telegramInbound.js";
 import { getChannel } from "../lib/channels/index.js";
-import { pushToBusiness } from "../lib/webpush.js";
-import { customerLabel, handleLabel } from "../lib/phoneMask.js";
+import { alertAfterInbound } from "../lib/channelAlerts.js";
 
 // E3: POST /webhooks/telegram/:key. Telegram calls this for every message to the business's bot.
 // Auth: the key in the URL picks the business; X-Telegram-Bot-Api-Secret-Token (set with
@@ -76,15 +75,5 @@ async function handleUpdate(env, bot, update) {
     }
   }
 
-  // Staff alerts, the same moments as on WhatsApp (push only; no owner WhatsApp relay for Telegram).
-  const label = customerLabel(name, null, handleLabel("Telegram contact", chatId));
-  const conv = result.conversation;
-  const conversationId = conv && conv.id;
-  if (result.bookingRequested) await pushToBusiness(env, businessId, { body: `${label} wants to book ${result.bookingRequested.when}.`, conversationId });
-  if (result.flowCompleted) {
-    const hot = result.flowCompleted.lead && result.flowCompleted.lead.status === "hot";
-    await pushToBusiness(env, businessId, { body: `${hot ? "HOT LEAD: " : ""}${label} completed "${result.flowCompleted.flowName}".`, conversationId });
-  }
-  if (result.complaintNew && !result.duplicate) await pushToBusiness(env, businessId, { body: `Complaint from ${label}.`, conversationId });
-  if (conv && conv.status === "human" && !result.duplicate) await pushToBusiness(env, businessId, { body: `${label} is waiting for you.`, conversationId });
+  await alertAfterInbound(env, businessId, { channelLabel: "Telegram", handleName: "Telegram contact", name, externalId: chatId, text, result });
 }

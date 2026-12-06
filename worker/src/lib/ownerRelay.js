@@ -1,5 +1,5 @@
 import { selectOne, insertOne, updateOne } from "./db.js";
-import { sendingNumberFor } from "./numberLookup.js";
+import { sendingNumberFor, defaultNumberForBusiness } from "./numberLookup.js";
 import { getChannel, channelOf, recipientFor } from "./channels/index.js";
 import { getAccessToken } from "./credentials.js";
 import { downloadAndStore } from "./inboundMedia.js";
@@ -147,14 +147,18 @@ async function hintOwner(env, account, ownerNumber, text) {
 // Forward a customer message to the owner and remember the id of the
 // forwarded message, so the owner's swipe-reply can be mapped back to the
 // conversation. Never throws: a failed forward must not break the webhook.
-export async function forwardToOwner(env, account, { conversation, whatsappNumber, customerName, text }) {
+// who (optional) is the whole label for a customer who has no phone number, e.g.
+// "Tadala (Telegram)"; without it the label is built from the name and number as before.
+export async function forwardToOwner(env, account, { conversation, whatsappNumber, customerName, text, who: whoLabel }) {
   try {
     const { number: ownerNumber, lastAt } = await getOwnerInfo(env, account.business_id);
     if (!ownerNumber) return;
     const name = customerName
       ? String(customerName).replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, MAX_NAME_CHARS)
       : "";
-    const who = name ? `${name} (+${whatsappNumber})` : `+${whatsappNumber}`;
+    const who = whoLabel
+      ? String(whoLabel).replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 100)
+      : name ? `${name} (+${whatsappNumber})` : `+${whatsappNumber}`;
     const body = `${who}:\n${text.slice(0, MAX_FORWARD_TEXT_CHARS)}\n\nSwipe-reply to this message to answer.`;
     let wamid;
     if (ownerWindowOpen(lastAt)) {
@@ -179,6 +183,23 @@ export async function forwardToOwner(env, account, { conversation, whatsappNumbe
     }
   } catch (err) {
     console.error("Owner relay forward failed:", err instanceof Error ? err.message : String(err));
+  }
+}
+
+// A customer on a channel with no phone number (Telegram, web chat) written to the owner's
+// WhatsApp the same way. Needs a connected WhatsApp number to send from; without one it does
+// nothing (the push alert still goes out). The owner's swipe-reply then works as for WhatsApp
+// chats: relayOwnerReply sends the answer through the chat's own channel. Never throws.
+export async function forwardChannelToOwner(env, businessId, { conversation, channelLabel, name, handle, text, media }) {
+  try {
+    const account = await defaultNumberForBusiness(env, businessId);
+    if (!account || account.status !== "connected") return;
+    const shown = String(name || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, MAX_NAME_CHARS) || handle;
+    const who = `${shown} (${channelLabel})`;
+    await forwardToOwner(env, account, { conversation, who, text });
+    if (media) await forwardMediaToOwner(env, account, { conversation, ...media });
+  } catch (err) {
+    console.error("Owner relay channel forward failed:", err instanceof Error ? err.message : String(err));
   }
 }
 

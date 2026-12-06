@@ -6,6 +6,8 @@ import { findOrCreateCustomerByIdentity, findOrCreateActiveConversation } from "
 import { autoRoute } from "../lib/routing.js";
 import { pushToBusiness } from "../lib/webpush.js";
 import { customerLabel, handleLabel } from "../lib/phoneMask.js";
+import { alertAfterInbound } from "../lib/channelAlerts.js";
+import { forwardChannelToOwner } from "../lib/ownerRelay.js";
 import { LOADER_JS } from "../lib/widgetLoader.js";
 import { chatPageHtml, chatPageHeaders } from "../lib/widgetPage.js";
 import {
@@ -148,25 +150,7 @@ export async function widgetSend(request, env, params) {
   const convId = (conv && conv.id) || (result.customerMessage && result.customerMessage.conversation_id);
   if (conv && conv.customer_id) await saveContact(env, businessId, conv.customer_id, contact);
 
-  // Staff alerts, the same moments as on WhatsApp (push only: there is no owner relay for web chats).
-  const label = customerLabel(name, null, handleLabel("Web visitor", externalId));
-  const convoId = conv && conv.id;
-  if (result.bookingRequested) {
-    await pushToBusiness(env, businessId, { body: `${label} wants to book ${result.bookingRequested.when}.`, conversationId: convoId });
-  }
-  if (result.flowCompleted) {
-    const hot = result.flowCompleted.lead && result.flowCompleted.lead.status === "hot";
-    await pushToBusiness(env, businessId, {
-      body: `${hot ? "HOT LEAD: " : ""}${label} completed "${result.flowCompleted.flowName}".`,
-      conversationId: convoId,
-    });
-  }
-  if (result.complaintNew && !result.duplicate) {
-    await pushToBusiness(env, businessId, { body: `Complaint from ${label}.`, conversationId: convoId });
-  }
-  if (conv && conv.status === "human" && !result.duplicate) {
-    await pushToBusiness(env, businessId, { body: `${label} is waiting for you.`, conversationId: convoId });
-  }
+  await alertAfterInbound(env, businessId, { channelLabel: "Web chat", handleName: "Web visitor", name, externalId, text, result });
 
   // Everything from the visitor's message on: their message, the reply, product photos.
   let messages = [];
@@ -234,6 +218,13 @@ export async function widgetOffline(request, env, params) {
     await pushToBusiness(env, businessId, {
       body: `${customerLabel(name, null, handleLabel("Web visitor", externalId))} left a message while you were offline.`,
       conversationId: conv.id,
+    });
+    await forwardChannelToOwner(env, businessId, {
+      conversation: { ...conv, status: "human" },
+      channelLabel: "Web chat",
+      name,
+      handle: handleLabel("Web visitor", externalId),
+      text: `Left while you were offline: ${text}\nReply to: ${contact.value}`,
     });
   }
   return json({ ok: true, messages: [widgetMessage(message)], status: "human" });

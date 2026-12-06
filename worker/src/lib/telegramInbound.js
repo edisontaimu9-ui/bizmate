@@ -4,6 +4,7 @@ import { createSignedUploadUrl, buildPublicUrl } from "./storage.js";
 import { getChannel } from "./channels/index.js";
 import { withinLimit } from "./rateLimit.js";
 import { pushToBusiness } from "./webpush.js";
+import { forwardChannelToOwner } from "./ownerRelay.js";
 import { autoRoute } from "./routing.js";
 import { customerLabel, handleLabel } from "./phoneMask.js";
 import { inboundSpec, KIND_WORDS, cleanFileName } from "./chatMedia.js";
@@ -108,5 +109,19 @@ export async function handleTelegramMedia(env, bot, msg, { chatId, name, message
   await pushToBusiness(env, businessId, {
     body: `${customerLabel(name, null, handleLabel("Telegram contact", chatId))} sent ${words.push}.`,
     conversationId: conversation.id,
+  }); // never throws
+
+  // Also to the owner's WhatsApp, like a WhatsApp customer's file (note first, then the file).
+  const what = m.kind === "image" ? "an image" : words.push;
+  const note = media
+    ? `Sent ${what}${m.filename ? ` (${m.filename})` : ""}${m.caption ? `: ${m.caption}` : ""}. Open the dashboard to view it.`
+    : `Sent ${what} that could not be saved (too large or unsupported).`;
+  await forwardChannelToOwner(env, businessId, {
+    conversation: { ...conversation, ...updates },
+    channelLabel: "Telegram",
+    name,
+    handle: handleLabel("Telegram contact", chatId),
+    text: note,
+    media: media ? { kind: m.kind, url: media.url, caption: m.caption, filename: m.filename } : null,
   }); // never throws
 }
