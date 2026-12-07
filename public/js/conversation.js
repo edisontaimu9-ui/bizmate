@@ -63,6 +63,7 @@ function render(conv) {
   document.getElementById("assist-row").style.display = conv.status === "human" ? "flex" : "none";
   document.getElementById("saved-row").style.display = conv.status === "human" ? "flex" : "none";
   currentCustomer = conv.customer || null;
+  currentChannel = conv.channel || "whatsapp";
   loadNotes();
   loadReminders();
   if (conv.status === "human") loadSavedReplies();
@@ -707,12 +708,15 @@ async function removeNote(n) {
 
 // Saved replies: pick one, it fills the reply box (not sent). Edit, then Send.
 let currentCustomer = null;
-let savedReplies = null;
+let currentChannel = "whatsapp";
+let savedReplies = null; // only the replies for this chat's channel (E9)
+const CHAT_CHANNEL_LABEL = { whatsapp: "WhatsApp", web: "website chat", telegram: "Telegram" };
 const savedSelect = document.getElementById("saved-select");
 async function loadSavedReplies() {
   if (savedReplies) return;
   try {
-    savedReplies = await apiFetch("/api/saved-replies");
+    const all = await apiFetch("/api/saved-replies");
+    savedReplies = all.filter((r) => !r.channel || r.channel === currentChannel);
   } catch (err) {
     savedReplies = null; // try again on the next render; the picker just stays empty
     return;
@@ -720,7 +724,7 @@ async function loadSavedReplies() {
   savedSelect.innerHTML = "";
   const first = document.createElement("option");
   first.value = "";
-  first.textContent = savedReplies.length ? "Saved replies…" : "No saved replies yet";
+  first.textContent = savedReplies.length ? "Saved replies…" : `No saved replies for ${CHAT_CHANNEL_LABEL[currentChannel] || "this channel"} yet`;
   savedSelect.appendChild(first);
   for (const r of savedReplies) {
     const o = document.createElement("option");

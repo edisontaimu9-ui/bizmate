@@ -488,6 +488,8 @@ create table if not exists saved_replies (
 );
 create index if not exists saved_replies_business_idx on saved_replies (business_id, title);
 alter table saved_replies enable row level security;
+-- E9: limit a reply to one channel. null means every channel.
+alter table saved_replies add column if not exists channel text check (channel is null or channel in ('whatsapp','web','telegram'));
 
 -- Internal notes on a conversation (C3). Staff only, never sent to the customer.
 create table if not exists conversation_notes (

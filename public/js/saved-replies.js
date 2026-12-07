@@ -19,6 +19,8 @@ const emptyState = document.getElementById("empty-state");
 const editIdField = document.getElementById("edit-id");
 const titleField = document.getElementById("title");
 const bodyField = document.getElementById("body");
+const channelField = document.getElementById("channel");
+const CHANNEL_LABELS = { whatsapp: "WhatsApp only", web: "Website chat only", telegram: "Telegram only" };
 
 async function loadReplies() {
   try {
@@ -38,6 +40,7 @@ function renderList(replies) {
       <div class="item-body">
         <div class="item-title">${escapeHtml(r.title)}</div>
         <div class="item-desc">${escapeHtml(r.body)}</div>
+        <div class="item-desc" style="font-size:12px;opacity:.75">Used in: ${escapeHtml(CHANNEL_LABELS[r.channel] || "All channels")}</div>
         <div class="item-actions">
           <button class="small-btn secondary-btn" data-action="edit">Edit</button>
           <button class="small-btn danger-btn" data-action="delete">Delete</button>
@@ -54,6 +57,7 @@ function startEdit(r) {
   editIdField.value = r.id;
   titleField.value = r.title;
   bodyField.value = r.body;
+  channelField.value = r.channel || "";
   formTitle.textContent = "Editing saved reply";
   submitBtn.textContent = "Save changes";
   cancelBtn.style.display = "block";
@@ -86,7 +90,7 @@ form.addEventListener("submit", async (e) => {
   hideError();
   submitBtn.disabled = true;
   try {
-    const payload = { title: titleField.value, body: bodyField.value };
+    const payload = { title: titleField.value, body: bodyField.value, channel: channelField.value || null };
     const editId = editIdField.value;
     if (editId) await apiFetch(`/api/saved-replies/${editId}`, { method: "PATCH", body: payload });
     else await apiFetch("/api/saved-replies", { method: "POST", body: payload });

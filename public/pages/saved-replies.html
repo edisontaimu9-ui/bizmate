@@ -47,6 +47,13 @@
           <input id="title" type="text" maxlength="60" placeholder="e.g. Opening hours" />
           <label for="body">Reply</label>
           <textarea id="body" rows="3" maxlength="1000" placeholder="e.g. Hi {{name}}, we are open 8am to 5pm, Monday to Saturday."></textarea>
+          <label for="channel">Use in</label>
+          <select id="channel">
+            <option value="">All channels</option>
+            <option value="whatsapp">WhatsApp only</option>
+            <option value="web">Website chat only</option>
+            <option value="telegram">Telegram only</option>
+          </select>
           <button type="submit" id="submit-btn">Add</button>
           <button type="button" id="cancel-edit" class="small-btn secondary-btn" style="display:none; margin-top:8px; width:100%;">Cancel edit</button>
           <div class="error-text" id="error-text"></div>
@@ -58,7 +65,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/saved-replies.js?v=2"></script>
+  <script type="module" src="../js/saved-replies.js?v=3"></script>
   <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=3"></script>
 </body>
