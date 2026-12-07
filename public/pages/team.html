@@ -164,6 +164,29 @@
         <div class="tm-note" id="ar-note"></div>
       </div>
 
+      <div class="form-card" id="channel-report-card">
+        <h3>Performance by channel</h3>
+        <div class="tm-note">Chats started in the range, per channel and per source. "With a person" means staff replied or the chat is waiting for staff. Closed is the share of chats now closed. Response times follow the same rules as above. Leads are customers with a lead score. Times are Malawi time.</div>
+        <div class="ar-bar">
+          <select id="cr-range">
+            <option value="7">Last 7 days</option>
+            <option value="30" selected>Last 30 days</option>
+            <option value="90">Last 90 days</option>
+          </select>
+          <button type="button" class="small-btn secondary-btn" id="cr-refresh">Refresh</button>
+        </div>
+        <div class="error-text" id="cr-error"></div>
+        <div class="ar-tiles" id="cr-tiles"></div>
+        <h3>By channel</h3>
+        <div id="cr-channels"><div class="tm-sub">Loading…</div></div>
+        <h3>By source</h3>
+        <div class="ar-days" id="cr-sources"></div>
+        <div class="ar-bar">
+          <button type="button" class="small-btn" id="cr-csv" disabled>Download CSV</button>
+        </div>
+        <div class="tm-note" id="cr-note"></div>
+      </div>
+
       <div class="form-card">
         <h3>Recent changes</h3>
         <div id="activity"><div class="tm-sub">Loading…</div></div>
@@ -179,6 +202,7 @@
 
   <script type="module" src="../js/team.js?v=7"></script>
   <script type="module" src="../js/agent-report.js?v=1"></script>
+  <script type="module" src="../js/channel-report.js?v=1"></script>
   <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=3"></script>
 </body>
