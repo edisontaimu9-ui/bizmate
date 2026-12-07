@@ -6,6 +6,7 @@ import { withinLimit } from "./rateLimit.js";
 import { findKeywordRule, countKeywordHit } from "./keywordReply.js";
 import { handleFlow } from "./flowEngine.js";
 import { handleBooking } from "./bookingEngine.js";
+import { handleBrowse } from "./browse.js";
 import { normalizeText } from "./keywordReply.js";
 import { autoRoute } from "./routing.js";
 import { DEFAULT_CHANNEL, isKnownChannel } from "./channels/index.js";
@@ -217,6 +218,42 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
       let after = { ...conversation, ...updates };
       if (rule.handoff) after = await autoRoute(env, businessId, after); // never throws
       return { conversation: after, customerMessage, assistantMessage, keywordRuleId: rule.id };
+    }
+
+    // F2: product browsing (menu, categories, product details). Off until the owner turns it on, and
+    // only a trigger word or a running menu is handled: everything else goes on to the assistant.
+    let browse = null;
+    try {
+      browse = await handleBrowse(env, businessId, conversation, text);
+    } catch (err) {
+      console.error("browse failed", err instanceof Error ? err.message : String(err));
+    }
+    if (browse) {
+      // The photo goes first, then the text with the numbers, so the numbers are the last thing on screen.
+      const recommendedMedia = [];
+      for (const m of browse.media || []) {
+        await insertOne(env, "messages", {
+          business_id: businessId,
+          conversation_id: conversation.id,
+          sender: "assistant",
+          text: m.caption,
+          media_type: "image",
+          media_url: m.url,
+        });
+        recommendedMedia.push({ url: m.url, caption: m.caption });
+      }
+      const assistantMessage = await insertOne(env, "messages", {
+        business_id: businessId,
+        conversation_id: conversation.id,
+        sender: "assistant",
+        text: browse.reply,
+      });
+      const updates = {
+        last_message_preview: browse.reply.slice(0, 200),
+        last_message_at: new Date().toISOString(),
+      };
+      await updateOne(env, "conversations", { id: conversation.id }, updates);
+      return { conversation: { ...conversation, ...updates }, customerMessage, assistantMessage, recommendedMedia, interactive: browse.interactive || null, browsed: true };
     }
   }
 

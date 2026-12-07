@@ -197,26 +197,44 @@ async function handleInboundMessage(env, account, message, contacts) {
     source: whatsappSource(message), // E4: set when the customer came from a click-to-WhatsApp ad
   });
 
+  // Photos of recommended products, right after the text reply. A product page from the menu (F2)
+  // sends its photo first, so the buttons under it are the last thing on screen.
+  const sendPhotos = async () => {
+    for (const m of result.recommendedMedia || []) {
+      try {
+        await getChannel("whatsapp").sendMedia(env, { to: whatsappNumber, kind: "image", url: m.url, caption: m.caption, from: account.phone_number_id });
+      } catch (err) {
+        console.error("Failed to send product photo:", err instanceof Error ? err.message : String(err));
+      }
+    }
+  };
+  if (result.browsed) await sendPhotos();
+
   if (result.assistantMessage) {
-    try {
-      await getChannel("whatsapp").sendText(env, {
-        to: whatsappNumber,
-        text: result.assistantMessage.text,
-        from: account.phone_number_id,
-      });
-    } catch (err) {
-      console.error("Failed to send WhatsApp reply:", err instanceof Error ? err.message : String(err));
+    let sent = false;
+    // F2: the menu goes out as a WhatsApp list or buttons. If Meta refuses it, the numbered text still works.
+    if (result.interactive) {
+      try {
+        await getChannel("whatsapp").sendInteractive(env, { to: whatsappNumber, interactive: result.interactive, from: account.phone_number_id });
+        sent = true;
+      } catch (err) {
+        console.error("Failed to send WhatsApp menu, sending text:", err instanceof Error ? err.message : String(err));
+      }
+    }
+    if (!sent) {
+      try {
+        await getChannel("whatsapp").sendText(env, {
+          to: whatsappNumber,
+          text: result.assistantMessage.text,
+          from: account.phone_number_id,
+        });
+      } catch (err) {
+        console.error("Failed to send WhatsApp reply:", err instanceof Error ? err.message : String(err));
+      }
     }
   }
 
-  // Photos of recommended products, right after the text reply.
-  for (const m of result.recommendedMedia || []) {
-    try {
-      await getChannel("whatsapp").sendMedia(env, { to: whatsappNumber, kind: "image", url: m.url, caption: m.caption, from: account.phone_number_id });
-    } catch (err) {
-      console.error("Failed to send product photo:", err instanceof Error ? err.message : String(err));
-    }
-  }
+  if (!result.browsed) await sendPhotos();
 
   // New appointment request: tell the owner so they can confirm or decline.
   if (result.bookingRequested) {

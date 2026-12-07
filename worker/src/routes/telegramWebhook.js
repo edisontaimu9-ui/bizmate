@@ -129,6 +129,17 @@ async function answerCustomer(env, bot, { chatId, name, text, messageId, source,
     source,
   });
   const channel = getChannel("telegram");
+  // A product page from the menu (F2) sends its photo first, so the numbers are the last thing on screen.
+  const sendPhotos = async () => {
+    for (const m of result.recommendedMedia || []) {
+      try {
+        await channel.sendMedia(env, { businessId, to: chatId, kind: "image", url: m.url, caption: m.caption });
+      } catch (err) {
+        console.error("Failed to send Telegram product photo:", errMsg(err));
+      }
+    }
+  };
+  if (result.browsed) await sendPhotos();
 
   if (result.assistantMessage) {
     try {
@@ -144,13 +155,7 @@ async function answerCustomer(env, bot, { chatId, name, text, messageId, source,
       console.error("Failed to send Telegram reply:", errMsg(err));
     }
   }
-  for (const m of result.recommendedMedia || []) {
-    try {
-      await channel.sendMedia(env, { businessId, to: chatId, kind: "image", url: m.url, caption: m.caption });
-    } catch (err) {
-      console.error("Failed to send Telegram product photo:", errMsg(err));
-    }
-  }
+  if (!result.browsed) await sendPhotos();
 
   await alertAfterInbound(env, businessId, { channelLabel: "Telegram", handleName: "Telegram contact", name, externalId: chatId, text, result });
 }

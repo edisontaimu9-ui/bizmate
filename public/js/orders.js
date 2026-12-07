@@ -55,11 +55,28 @@ async function start() {
   }
 }
 
+function renderBrowse(s) {
+  $("b-on").checked = !!s.browse_enabled;
+  $("b-words").value = (s.browse_keywords || []).join(", ");
+}
+$("b-save").addEventListener("click", async () => {
+  hideError();
+  try {
+    const s = await apiFetch("/api/commerce-settings", { method: "PATCH", body: { browse_enabled: $("b-on").checked, browse_keywords: $("b-words").value } });
+    renderBrowse(s);
+    $("b-saved").style.display = "block";
+    setTimeout(() => { $("b-saved").style.display = "none"; }, 2500);
+  } catch (err) {
+    showError(err.message);
+  }
+});
+
 function renderSettings(s) {
   $("off-card").style.display = s.enabled ? "none" : "block";
   $("on-area").style.display = s.enabled ? "block" : "none";
   $("s-address").checked = !!s.require_address;
   $("s-min").value = s.min_order || 0;
+  renderBrowse(s);
   if (s.enabled) {
     loadProducts();
     loadPayMethods();

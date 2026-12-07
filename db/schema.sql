@@ -919,3 +919,9 @@ alter table order_items enable row level security;
 create table if not exists order_events (id uuid primary key default gen_random_uuid(), seq bigint generated always as identity, order_id uuid not null references orders(id) on delete cascade, business_id uuid not null references businesses(id) on delete cascade, kind text not null, from_value text, to_value text, detail text not null default '', actor_uid text, created_at timestamptz not null default now());
 create index if not exists order_events_order_idx on order_events (order_id, created_at);
 alter table order_events enable row level security;
+
+-- F2: product browsing in chat (switch and trigger words on commerce_settings, one session row per chat).
+-- Same statements as db/f2.sql. Run each as its own call.
+alter table commerce_settings add column if not exists browse_enabled boolean not null default false, add column if not exists browse_keywords text[] not null default '{menu,catalogue,catalog,products,shop,"price list"}';
+create table if not exists browse_sessions (conversation_id uuid primary key references conversations(id) on delete cascade, business_id uuid not null references businesses(id) on delete cascade, state jsonb not null default '{}'::jsonb, updated_at timestamptz not null default now());
+alter table browse_sessions enable row level security;

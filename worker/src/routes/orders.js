@@ -7,7 +7,7 @@ import {
   ORDER_STATUSES, STAFF_PAYMENT_STATUSES, isUuid, cleanLines, priceLines, cleanDetails, checkMinimum, cleanSettingsPatch, nextStatuses,
 } from "../lib/orders.js";
 import {
-  loadCommerce, takeOrderNo, productsForOrder, insertOrder, moveOrder, logOrderEvent, loadOrder, orderDetail, listOrders, latestConversation,
+  COMMERCE_DEFAULTS, loadCommerce, takeOrderNo, productsForOrder, insertOrder, moveOrder, logOrderEvent, loadOrder, orderDetail, listOrders, latestConversation,
 } from "../lib/orderStore.js";
 
 // F1: orders. Owner and manager only (the default of requireMember). Agents get access in F4.
@@ -18,11 +18,16 @@ async function actor(request, env) {
   return { uid, businessId, role };
 }
 
+function settingsView(s) {
+  const kw = Array.isArray(s.browse_keywords) && s.browse_keywords.length ? s.browse_keywords : COMMERCE_DEFAULTS.browse_keywords;
+  return { enabled: !!s.enabled, require_address: !!s.require_address, min_order: Number(s.min_order) || 0, browse_enabled: !!s.browse_enabled, browse_keywords: kw };
+}
+
 // GET /api/commerce-settings
 export async function getCommerceSettings(request, env) {
   const a = await actor(request, env);
   const s = await loadCommerce(env, a.businessId);
-  return json({ enabled: s.enabled, require_address: s.require_address, min_order: Number(s.min_order) || 0 });
+  return json(settingsView(s));
 }
 
 // PATCH /api/commerce-settings { enabled?, require_address?, min_order? }
@@ -33,7 +38,7 @@ export async function patchCommerceSettings(request, env) {
   const row = existing
     ? await updateOne(env, "commerce_settings", { business_id: a.businessId }, { ...data, updated_at: new Date().toISOString() })
     : await insertOne(env, "commerce_settings", { business_id: a.businessId, ...data });
-  return json({ enabled: row.enabled, require_address: row.require_address, min_order: Number(row.min_order) || 0 });
+  return json(settingsView(row));
 }
 
 async function requireOn(env, businessId) {

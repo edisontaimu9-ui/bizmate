@@ -58,3 +58,16 @@ export async function sendWhatsAppMedia(env, { to, kind, url, caption, filename,
   if (!res.ok) throw new Error(`WhatsApp media send failed: ${res.status} ${await res.text()}`);
   return res.json();
 }
+
+// F2: an interactive message (a list or reply buttons) in the Meta format, built by lib/browse.js.
+export async function sendWhatsAppInteractive(env, { to, interactive, phoneNumberId }) {
+  const from = fromId(phoneNumberId);
+  const token = await getAccessToken(env, from);
+  const res = await fetch(`https://graph.facebook.com/v21.0/${from}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to, type: "interactive", interactive }),
+  });
+  if (!res.ok) throw new Error(`WhatsApp interactive send failed: ${res.status} ${await res.text()}`);
+  return res.json();
+}

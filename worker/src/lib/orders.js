@@ -127,11 +127,20 @@ export function checkMinimum(subtotal, settings) {
 
 export function cleanSettingsPatch(b) {
   const d = {};
-  for (const k of ["enabled", "require_address"]) {
+  for (const k of ["enabled", "require_address", "browse_enabled"]) {
     if (k in b) {
       if (typeof b[k] !== "boolean") throw new HttpError(`${k} must be true or false`, 422);
       d[k] = b[k];
     }
+  }
+  // F2: the words that open the product menu. Matched exactly (the whole message), so a question
+  // like "is your shop open?" still goes to the assistant.
+  if ("browse_keywords" in b) {
+    const list = (Array.isArray(b.browse_keywords) ? b.browse_keywords : String(b.browse_keywords ?? "").split(","))
+      .map((k) => String(k).replace(/\s+/g, " ").trim().toLowerCase())
+      .filter(Boolean);
+    if (!list.length || list.length > 20 || list.some((k) => k.length > 60)) throw new HttpError("Give 1 to 20 words, each up to 60 characters", 422);
+    d.browse_keywords = [...new Set(list)];
   }
   if ("min_order" in b) {
     const n = Number(b.min_order);
