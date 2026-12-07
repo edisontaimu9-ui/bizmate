@@ -10,6 +10,9 @@ export const TOKEN_RE = /^\d{5,}:[A-Za-z0-9_-]{30,}$/;
 export const WEBHOOK_KEY_RE = /^tk_[a-f0-9]{32}$/;
 const TEXT_MAX = 4096;
 const CAPTION_MAX = 1024;
+// E6b: callback_query carries taps on the inline keyboard. Bots connected before E6b only have
+// "message" until the connection is refreshed (POST /api/channels/telegram/refresh).
+export const ALLOWED_UPDATES = ["message", "callback_query"];
 
 export const tokenCtx = (businessId) => `${businessId}:telegram_token`;
 export const secretCtx = (businessId) => `${businessId}:telegram_secret`;
@@ -100,11 +103,30 @@ async function needBot(env, businessId) {
   return bot;
 }
 
-export async function sendTelegramText(env, businessId, chatId, text) {
+// choices (E6b, optional): [{ label, value }] shown as an inline keyboard under the LAST part of
+// the text, one button per row. The numbered text stays in the message, so if Telegram refuses
+// the keyboard the same text is sent without it and the customer can still type the number.
+export function inlineKeyboard(choices) {
+  return {
+    inline_keyboard: choices.map((c) => [{ text: String(c.label).slice(0, 60), callback_data: `q:${c.value}` }]),
+  };
+}
+
+export async function sendTelegramText(env, businessId, chatId, text, choices = null) {
   const bot = await needBot(env, businessId);
+  const parts = splitText(text);
   let last = null;
-  for (const part of splitText(text)) {
-    last = await tgCall(bot.token, "sendMessage", { chat_id: chatId, text: part, disable_web_page_preview: true });
+  for (let i = 0; i < parts.length; i++) {
+    const body = { chat_id: chatId, text: parts[i], disable_web_page_preview: true };
+    if (choices && choices.length && i === parts.length - 1) {
+      try {
+        last = await tgCall(bot.token, "sendMessage", { ...body, reply_markup: inlineKeyboard(choices) });
+        continue;
+      } catch (err) {
+        console.error("Telegram keyboard refused, sending plain text:", err instanceof Error ? err.message : String(err));
+      }
+    }
+    last = await tgCall(bot.token, "sendMessage", body);
   }
   return last;
 }

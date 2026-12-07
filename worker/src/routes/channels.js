@@ -2,7 +2,7 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { requireMember, OWNER, MANAGER_UP } from "../middleware/requireBusiness.js";
 import { query } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
-import { TOKEN_RE, tgCall, botByBusiness, sealBot, randomHex, newWebhookSecret } from "../lib/telegram.js";
+import { TOKEN_RE, tgCall, botByBusiness, botByWebhookKey, sealBot, randomHex, newWebhookSecret, ALLOWED_UPDATES } from "../lib/telegram.js";
 import { isKnownChannel } from "../lib/channels/index.js";
 import { assistantMap, setAssistantEnabled } from "../lib/channelSettings.js";
 import { recordActivity } from "../lib/activity.js";
@@ -93,7 +93,7 @@ export async function connectTelegram(request, env) {
   const secret = newWebhookSecret();
   const url = `${new URL(request.url).origin}/webhooks/telegram/${key}`;
   try {
-    await tgCall(token, "setWebhook", { url, secret_token: secret, allowed_updates: ["message"], max_connections: 20 });
+    await tgCall(token, "setWebhook", { url, secret_token: secret, allowed_updates: ALLOWED_UPDATES, max_connections: 20 });
   } catch (err) {
     console.error("setWebhook failed:", err instanceof Error ? err.message : String(err));
     throw new HttpError("Telegram could not set up the connection. Try again in a minute.", 502);
@@ -112,6 +112,28 @@ export async function connectTelegram(request, env) {
     [businessId, me.id, me.username, me.first_name || null, sealed.token_enc, sealed.secret_enc, key]
   );
   return json({ connected: true, username: me.username, bot_name: me.first_name || null });
+}
+
+// POST /api/channels/telegram/refresh   (owner)
+// E6b: bots connected before the tap buttons only receive "message" updates, so a tap would never
+// reach us. This runs setWebhook again with the same url and secret (no token needed) and
+// allowed_updates now including callback_query. Safe to press any number of times; queued
+// updates are kept.
+export async function refreshTelegram(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const { businessId } = await requireMember(env, uid, OWNER);
+  const found = await botByBusiness(env, businessId).catch(() => null);
+  if (!found) throw new HttpError("Telegram is not connected", 409);
+  const bot = await botByWebhookKey(env, found.webhook_key);
+  if (!bot) throw new HttpError("Telegram is not connected", 409);
+  const url = `${new URL(request.url).origin}/webhooks/telegram/${bot.webhook_key}`;
+  try {
+    await tgCall(bot.token, "setWebhook", { url, secret_token: bot.secret, allowed_updates: ALLOWED_UPDATES, max_connections: 20 });
+  } catch (err) {
+    console.error("refresh setWebhook failed:", err instanceof Error ? err.message : String(err));
+    throw new HttpError("Telegram could not update the connection. Try again in a minute, or disconnect and connect again.", 502);
+  }
+  return json({ refreshed: true });
 }
 
 // DELETE /api/channels/telegram   (owner)

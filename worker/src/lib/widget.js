@@ -1,5 +1,6 @@
 import { query } from "./db.js";
 import { HttpError } from "./http.js";
+import { extractChoices } from "./quickChoices.js";
 
 // E2: pure helpers and settings access for the website chat widget.
 
@@ -93,6 +94,12 @@ export function widgetMessage(m) {
   };
   if (m.media_url && /^https:\/\//i.test(m.media_url)) {
     out.media = { type: m.media_type || "document", url: m.media_url };
+  }
+  // E6b: a numbered question from the assistant also comes with tap buttons ([{ label, value }]).
+  // The numbered text stays in the message, so a page that ignores "choices" still works.
+  if (out.from === "bot") {
+    const choices = extractChoices(m.text);
+    if (choices) out.choices = choices;
   }
   return out;
 }

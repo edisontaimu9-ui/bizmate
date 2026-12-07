@@ -23,6 +23,9 @@ section.on{display:flex}
 .m.failed{outline:2px solid #d93025;cursor:pointer}
 .m img{max-width:100%;border-radius:8px;display:block;margin-top:4px}
 .m a{color:inherit}
+#chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+#chips button{background:#fff;color:var(--c);border:1px solid var(--c);border-radius:16px;padding:6px 12px;font:inherit;cursor:pointer;max-width:100%;overflow-wrap:anywhere;text-align:left}
+#chips button:disabled{opacity:.5;cursor:default}
 .note{font-size:12px;color:#5b6767;text-align:center;margin:6px 0 10px}
 #send{display:flex;gap:8px;padding:10px;border-top:1px solid #e1e6e6;background:#fff}
 textarea,input{font:inherit;border:1px solid #cfd8d8;border-radius:10px;padding:9px 10px;width:100%}
@@ -68,7 +71,7 @@ const SCRIPT = `
   var embedded = window.parent !== window;
   var visitor = "", cfg = null, started = false, source = null;
   var seen = {}, last = "", unread = 0, isOpen = !embedded, pollT = null, lastActive = Date.now();
-  var status = "", contact = { name: "", contact: "" }, noted = false;
+  var status = "", contact = { name: "", contact: "" }, noted = false, newest = null, tapLabel = null;
   function $(id) { return document.getElementById(id); }
   function post(type, data) {
     if (!embedded) return;
@@ -102,7 +105,11 @@ const SCRIPT = `
     if (seen[m.id]) return false;
     seen[m.id] = true;
     if (!last || m.at > last) last = m.at;
-    var d = bubble(m.from, m.text);
+    newest = m;
+    clearChips();
+    var txt = m.text;
+    if (m.from === "visitor" && tapLabel && tapLabel.value === m.text) { txt = tapLabel.label; tapLabel = null; }
+    var d = bubble(m.from, txt);
     if (m.media) {
       if (m.media.type === "image") {
         var img = document.createElement("img");
@@ -118,10 +125,11 @@ const SCRIPT = `
     return true;
   }
   function merge(list) {
-    var fresh = 0;
+    var fresh = 0, added = false;
     for (var i = 0; i < list.length; i++) {
-      if (addMessage(list[i])) { if (list[i].from !== "visitor") fresh++; }
+      if (addMessage(list[i])) { added = true; if (list[i].from !== "visitor") fresh++; }
     }
+    if (added) showChips();
     if (list.length) scroll();
     return fresh;
   }
@@ -133,6 +141,30 @@ const SCRIPT = `
       n.textContent = "A team member will reply here as soon as they can.";
       $("list").appendChild(n); scroll();
     } else if (status !== "human" && n) n.remove();
+  }
+  function clearChips() { var c = $("chips"); if (c) c.remove(); }
+  // E6b: tap buttons under the newest message when it is a numbered question from the assistant.
+  // A tap sends the number (or CANCEL) exactly as if it had been typed, and shows the label.
+  function showChips() {
+    clearChips();
+    var m = newest;
+    if (!m || m.from !== "bot" || !m.choices || !m.choices.length || status === "human") return;
+    if (Date.now() - Date.parse(m.at) > 86400000) return;
+    var box = document.createElement("div");
+    box.id = "chips";
+    m.choices.forEach(function (c) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = c.label;
+      b.addEventListener("click", function () {
+        var all = box.querySelectorAll("button");
+        for (var i = 0; i < all.length; i++) all[i].disabled = true;
+        clearChips();
+        send(c.value, c.label);
+      });
+      box.appendChild(b);
+    });
+    $("list").appendChild(box);
   }
   function note(t) {
     var n = document.createElement("div"); n.className = "note"; n.textContent = t;
@@ -195,8 +227,12 @@ const SCRIPT = `
     });
   }
 
-  function send(text) {
-    var mid = rid(), el = bubble("visitor pending", text);
+  function send(text, shown) {
+    var label = shown || text;
+    newest = null;
+    tapLabel = shown ? { value: text, label: shown } : null;
+    clearChips();
+    var mid = rid(), el = bubble("visitor pending", label);
     scroll();
     var greet = $("greet"); if (greet && Object.keys(seen).length === 0) { /* keep greeting visible */ }
     var body = { visitor: visitor, mid: mid, text: text };
@@ -213,8 +249,8 @@ const SCRIPT = `
         lastActive = Date.now(); schedule();
       }).catch(function (e) {
         el.className = "m visitor failed";
-        el.textContent = text + " (not sent, tap to retry)";
-        el.onclick = function () { el.onclick = null; el.textContent = text; go(); };
+        el.textContent = label + " (not sent, tap to retry)";
+        el.onclick = function () { el.onclick = null; el.textContent = label; go(); };
       });
     }
     go();

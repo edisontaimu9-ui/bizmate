@@ -25,7 +25,7 @@ import { runScheduledHttp } from "./routes/runScheduled.js";
 import { widgetLoader, widgetPage, widgetConfig, widgetPoll, widgetSend, widgetOffline } from "./routes/widget.js";
 import { getWidgetSettings, updateWidgetSettings } from "./routes/widgetSettings.js";
 import { receiveTelegram } from "./routes/telegramWebhook.js";
-import { getChannels, connectTelegram, disconnectTelegram, setChannelAssistant } from "./routes/channels.js";
+import { getChannels, connectTelegram, disconnectTelegram, refreshTelegram, setChannelAssistant } from "./routes/channels.js";
 import { getCustomerProfile, getTimeline, searchForMerge, mergeProfiles, undoProfileMerge } from "./routes/customerProfile.js";
 import { updateCustomerConsent } from "./routes/conversations.js";
 import { json, errorResponse, HttpError } from "./lib/http.js";
@@ -192,6 +192,7 @@ const routes = [
 
   ["GET", "/api/channels", getChannels],
   ["POST", "/api/channels/telegram", connectTelegram],
+  ["POST", "/api/channels/telegram/refresh", refreshTelegram],
   ["DELETE", "/api/channels/telegram", disconnectTelegram],
   ["PATCH", "/api/channels/assistant", setChannelAssistant],
 

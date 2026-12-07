@@ -8,8 +8,9 @@ export const telegramChannel = {
   maxLength: 4096,
   phoneBased: false,
   failMessage: "Could not send via Telegram. The customer may have blocked your bot, or Telegram needs to be connected again on the Channels page.",
-  sendText(env, { businessId, to, text }) {
-    return sendTelegramText(env, businessId, to, text);
+  // choices (E6b): optional tap buttons for a numbered question, see lib/quickChoices.js.
+  sendText(env, { businessId, to, text, choices }) {
+    return sendTelegramText(env, businessId, to, text, choices || null);
   },
   sendMedia(env, { businessId, to, kind, url, caption }) {
     return sendTelegramMedia(env, businessId, to, { kind, url, caption });

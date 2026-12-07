@@ -27,6 +27,7 @@ function render(s) {
   show("tg-form", !tg.connected && owner);
   show("tg-owner-note", !owner);
   show("tg-disconnect", tg.connected && owner);
+  show("tg-refresh", tg.connected && owner);
   if (tg.connected) $("tg-open").href = `https://t.me/${encodeURIComponent(tg.username)}`;
   renderAssistant(s.assistant || {});
 }
@@ -97,6 +98,21 @@ $("tg-connect").addEventListener("click", async () => {
     await apiFetch("/api/channels/telegram", { method: "POST", body: { token } });
     $("tg-token").value = "";
     await load();
+  } catch (err) {
+    $("tg-error").textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("tg-refresh").addEventListener("click", async () => {
+  const btn = $("tg-refresh");
+  $("tg-error").textContent = "";
+  btn.disabled = true;
+  try {
+    await apiFetch("/api/channels/telegram/refresh", { method: "POST" });
+    btn.textContent = "Connection updated";
+    setTimeout(() => { btn.textContent = "Update connection"; }, 3000);
   } catch (err) {
     $("tg-error").textContent = err.message;
   } finally {
