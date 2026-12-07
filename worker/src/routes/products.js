@@ -3,6 +3,7 @@ import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectMany, selectOne, insertOne, updateOne, deleteOne } from "../lib/db.js";
 import { deleteObject, pathFromPublicUrl, isOwnedFileUrl } from "../lib/storage.js";
 import { json, HttpError } from "../lib/http.js";
+import { cleanStockFields } from "../lib/orders.js";
 
 const WRITABLE_FIELDS = [
   "type", "name", "description", "price", "currency",
@@ -38,6 +39,7 @@ export async function createProduct(request, env) {
   for (const key of WRITABLE_FIELDS) {
     if (key !== "name" && key in body) data[key] = body[key];
   }
+  Object.assign(data, cleanStockFields(body)); // F1: stock_qty and sku
 
   if ("image_url" in data) assertOwnImageUrl(env, businessId, data.image_url);
 
@@ -60,6 +62,7 @@ export async function updateProduct(request, env, params) {
   for (const key of WRITABLE_FIELDS) {
     if (key in body) updates[key] = body[key];
   }
+  Object.assign(updates, cleanStockFields(body)); // F1: stock_qty and sku
 
   if ("image_url" in updates) assertOwnImageUrl(env, businessId, updates.image_url);
 

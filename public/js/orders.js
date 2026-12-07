@@ -1,0 +1,338 @@
+import { firebaseConfig } from "./firebase-config.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { apiFetch } from "./api.js";
+
+// F1: the Orders page. Staff create orders for a customer, move them along and keep notes.
+// The server decides everything that matters (prices, stock, who may move what); this page only asks.
+
+initializeApp(firebaseConfig);
+onAuthStateChanged(getAuth(), (user) => {
+  if (!user) window.location.href = "../login.html";
+  else start();
+});
+
+const $ = (id) => document.getElementById(id);
+const LABEL = { draft: "Cart", placed: "New", confirmed: "Confirmed", packed: "Packed", out_for_delivery: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled" };
+const PAY = { unpaid: "Unpaid", paid: "Paid", cod: "Cash on delivery", refunded: "Refunded" };
+const STEP_BTN = { confirmed: "Confirm", packed: "Mark packed", out_for_delivery: "Out for delivery", delivered: "Mark delivered", cancelled: "Cancel order" };
+
+let products = [];
+let lines = []; // { product_id, qty }
+let customer = null; // { id, label }
+let openId = null;
+let searchTimer = null;
+let customerTimer = null;
+
+function esc(str) {
+  return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function money(n, cur) {
+  return `${esc(cur || "MWK")} ${Number(n || 0).toLocaleString("en-GB", { maximumFractionDigits: 2 })}`;
+}
+function when(iso) {
+  try {
+    return new Date(iso).toLocaleString("en-GB", { timeZone: "Africa/Blantyre", dateStyle: "medium", timeStyle: "short" });
+  } catch {
+    return "";
+  }
+}
+function showError(msg, id = "error-text") {
+  const el = $(id);
+  el.textContent = msg;
+  el.classList.add("visible");
+}
+function hideError(id = "error-text") {
+  $(id).classList.remove("visible");
+}
+
+async function start() {
+  try {
+    const s = await apiFetch("/api/commerce-settings");
+    renderSettings(s);
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+function renderSettings(s) {
+  $("off-card").style.display = s.enabled ? "none" : "block";
+  $("on-area").style.display = s.enabled ? "block" : "none";
+  $("s-address").checked = !!s.require_address;
+  $("s-min").value = s.min_order || 0;
+  if (s.enabled) {
+    loadProducts();
+    loadPayMethods();
+    loadOrders();
+  }
+}
+
+async function saveSettings(patch, savedMsg) {
+  hideError();
+  try {
+    const s = await apiFetch("/api/commerce-settings", { method: "PATCH", body: patch });
+    renderSettings(s);
+    if (savedMsg) {
+      $("s-saved").style.display = "block";
+      setTimeout(() => { $("s-saved").style.display = "none"; }, 2500);
+    }
+  } catch (err) {
+    showError(err.message);
+  }
+}
+$("turn-on").addEventListener("click", () => saveSettings({ enabled: true }));
+$("s-save").addEventListener("click", () => saveSettings({ require_address: $("s-address").checked, min_order: Number($("s-min").value) || 0 }, true));
+$("s-off").addEventListener("click", () => {
+  if (confirm("Turn orders off? Your existing orders are kept, you just cannot add new ones until you turn it on again.")) saveSettings({ enabled: false });
+});
+
+async function loadProducts() {
+  try {
+    const all = await apiFetch("/api/products");
+    products = all.filter((p) => p.enabled && p.availability === "available" && Number(p.price) > 0);
+    const sel = $("p-sel");
+    sel.innerHTML = "";
+    if (!products.length) {
+      sel.innerHTML = '<option value="">No sellable products (add a price on the Products page)</option>';
+      return;
+    }
+    for (const p of products) {
+      const o = document.createElement("option");
+      o.value = p.id;
+      const stock = p.stock_qty == null ? "" : ` · ${p.stock_qty} in stock`;
+      o.textContent = `${p.name} · ${p.currency || "MWK"} ${Number(p.price).toLocaleString("en-GB")}${stock}`;
+      sel.appendChild(o);
+    }
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+async function loadPayMethods() {
+  try {
+    const b = await apiFetch("/api/business");
+    const list = (b && b.settings && b.settings.payment_methods) || [];
+    const dl = $("pay-list");
+    dl.innerHTML = "";
+    for (const m of list) {
+      const o = document.createElement("option");
+      o.value = m;
+      dl.appendChild(o);
+    }
+  } catch {
+    /* the field still works as free text */
+  }
+}
+
+// ---- new order form ----
+$("c-q").addEventListener("input", () => {
+  clearTimeout(customerTimer);
+  const q = $("c-q").value.trim();
+  if (q.length < 2) { $("c-results").innerHTML = ""; return; }
+  customerTimer = setTimeout(async () => {
+    try {
+      const rows = await apiFetch(`/api/order-customers?q=${encodeURIComponent(q)}`);
+      const box = $("c-results");
+      box.innerHTML = "";
+      if (!rows.length) { box.innerHTML = '<div class="item-meta">No customer found.</div>'; return; }
+      for (const r of rows) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "small-btn secondary-btn";
+        b.textContent = r.label;
+        b.addEventListener("click", () => { customer = { id: r.id, label: r.label }; $("c-q").value = ""; box.innerHTML = ""; renderCustomer(); });
+        box.appendChild(b);
+      }
+    } catch (err) {
+      showError(err.message, "new-error");
+    }
+  }, 300);
+});
+
+function renderCustomer() {
+  const el = $("c-chosen");
+  el.style.display = customer ? "block" : "none";
+  el.textContent = customer ? `For: ${customer.label}` : "";
+}
+
+$("p-add").addEventListener("click", () => {
+  const id = $("p-sel").value;
+  const qty = Math.floor(Number($("p-qty").value));
+  if (!id || !(qty >= 1)) return;
+  const have = lines.find((l) => l.product_id === id);
+  if (have) have.qty += qty;
+  else lines.push({ product_id: id, qty });
+  $("p-qty").value = 1;
+  renderLines();
+});
+
+function renderLines() {
+  const box = $("lines");
+  box.innerHTML = "";
+  let sum = 0;
+  let cur = "MWK";
+  for (const l of lines) {
+    const p = products.find((x) => x.id === l.product_id);
+    if (!p) continue;
+    cur = p.currency || "MWK";
+    sum += Math.round(Number(p.price) * 100) * l.qty;
+    const row = document.createElement("div");
+    row.className = "ord-line-row";
+    row.innerHTML = `<span class="t">${esc(p.name)}</span>`;
+    const qty = document.createElement("input");
+    qty.type = "number"; qty.min = "1"; qty.step = "1"; qty.value = l.qty;
+    qty.addEventListener("change", () => { l.qty = Math.max(1, Math.floor(Number(qty.value)) || 1); renderLines(); });
+    const rm = document.createElement("button");
+    rm.type = "button"; rm.className = "small-btn danger-btn"; rm.textContent = "Remove";
+    rm.addEventListener("click", () => { lines = lines.filter((x) => x !== l); renderLines(); });
+    row.append(qty, rm);
+    box.appendChild(row);
+  }
+  const t = $("total");
+  t.style.display = lines.length ? "block" : "none";
+  t.textContent = lines.length ? `Total: ${cur} ${(sum / 100).toLocaleString("en-GB", { maximumFractionDigits: 2 })} (the final price is set when you create the order)` : "";
+}
+
+$("o-create").addEventListener("click", async () => {
+  hideError("new-error");
+  if (!customer) return showError("Pick the customer first.", "new-error");
+  if (!lines.length) return showError("Add at least one item.", "new-error");
+  $("o-create").disabled = true;
+  try {
+    const o = await apiFetch("/api/orders", {
+      method: "POST",
+      body: { customer_id: customer.id, items: lines, payment_method: $("o-pay").value, delivery_address: $("o-addr").value, note: $("o-note").value },
+    });
+    lines = []; customer = null;
+    $("o-pay").value = ""; $("o-addr").value = ""; $("o-note").value = "";
+    renderCustomer(); renderLines();
+    $("new-card").open = false;
+    openId = o.id;
+    await Promise.all([loadOrders(), loadProducts()]);
+  } catch (err) {
+    showError(err.message, "new-error");
+  } finally {
+    $("o-create").disabled = false;
+  }
+});
+
+// ---- list ----
+$("filter").addEventListener("change", loadOrders);
+$("search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadOrders, 350); });
+
+async function loadOrders() {
+  hideError();
+  try {
+    const qs = new URLSearchParams();
+    const f = $("filter").value;
+    if (f) qs.set("status", f);
+    const q = $("search").value.trim();
+    if (q) qs.set("q", q);
+    const rows = await apiFetch(`/api/orders?${qs.toString()}`);
+    renderList(rows);
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+function renderList(rows) {
+  const list = $("order-list");
+  list.innerHTML = "";
+  $("empty-state").style.display = rows.length ? "none" : "block";
+  for (const o of rows) {
+    const card = document.createElement("div");
+    card.className = "item-card ord-card";
+    card.innerHTML = `
+      <div class="item-body">
+        <div class="item-title">#${esc(o.order_no)} <span class="ord-status ${esc(o.status)}">${esc(LABEL[o.status] || o.status)}</span>
+          <span class="ord-pay ${esc(o.payment_status)}">${esc(PAY[o.payment_status] || o.payment_status)}</span></div>
+        <div class="item-meta">${esc(o.customer_name || "Customer")} · ${esc(o.item_count)} item${o.item_count === 1 ? "" : "s"} · ${money(o.total, o.currency)}</div>
+        <div class="item-meta">${esc(when(o.created_at))}</div>
+        <div class="ord-detail" style="display:none"></div>
+      </div>`;
+    const detail = card.querySelector(".ord-detail");
+    card.addEventListener("click", (e) => {
+      if (detail.contains(e.target)) return;
+      toggle(o.id, detail);
+    });
+    list.appendChild(card);
+    if (openId === o.id) toggle(o.id, detail, true);
+  }
+}
+
+async function toggle(id, el, forceOpen = false) {
+  if (!forceOpen && el.style.display === "block") { el.style.display = "none"; openId = null; return; }
+  openId = id;
+  el.style.display = "block";
+  el.innerHTML = '<div class="item-meta">Loading...</div>';
+  try {
+    renderDetail(el, await apiFetch(`/api/orders/${id}`));
+  } catch (err) {
+    el.innerHTML = `<div class="error-text visible">${esc(err.message)}</div>`;
+  }
+}
+
+function renderDetail(el, o) {
+  const rows = o.items.map((i) => `<tr><td>${esc(i.name)}${i.sku ? ` <span class="item-meta">(${esc(i.sku)})</span>` : ""}<br><span class="item-meta">${esc(i.qty)} × ${money(i.unit_price, o.currency)}</span></td><td class="n">${money(i.line_total, o.currency)}</td></tr>`).join("");
+  const events = o.events.map((e) => {
+    let what = "";
+    if (e.kind === "created") what = "Order created";
+    else if (e.kind === "status") what = `${LABEL[e.from_value] || e.from_value} → ${LABEL[e.to_value] || e.to_value}`;
+    else if (e.kind === "payment") what = `Payment: ${PAY[e.from_value] || e.from_value} → ${PAY[e.to_value] || e.to_value}`;
+    else if (e.kind === "tracking") what = `Tracking: ${e.detail}`;
+    else what = e.detail || e.kind;
+    return `<li>${esc(what)} · ${esc(e.actor || "")} · ${esc(when(e.created_at))}</li>`;
+  }).join("");
+  el.innerHTML = `
+    <table class="ord-lines">${rows}<tr class="total"><td>Total</td><td class="n">${money(o.total, o.currency)}</td></tr></table>
+    <div class="item-meta" style="margin-top:8px">${esc(o.customer_name)}${o.customer_phone ? " · +" + esc(o.customer_phone) : ""}</div>
+    ${o.delivery_address ? `<div class="item-meta">Deliver to: ${esc(o.delivery_address).replace(/\n/g, "<br>")}</div>` : ""}
+    ${o.payment_method ? `<div class="item-meta">Payment method: ${esc(o.payment_method)}</div>` : ""}
+    ${o.note ? `<div class="item-meta">Note: ${esc(o.note).replace(/\n/g, "<br>")}</div>` : ""}
+    <div class="ord-actions" data-role="steps"></div>
+    <div class="ord-actions" data-role="pay"></div>
+    <label style="margin-top:10px">Tracking note (courier, rider, number)</label>
+    <input type="text" maxlength="300" data-role="track" value="${esc(o.tracking_note)}" />
+    <div class="ord-actions"><button type="button" class="small-btn secondary-btn" data-role="save-track">Save tracking note</button>
+      ${o.conversation_id ? `<a class="small-btn secondary-btn" href="conversation.html?id=${encodeURIComponent(o.conversation_id)}">Open chat</a>` : ""}</div>
+    <ul class="ord-events">${events}</ul>
+    <div class="error-text" data-role="err"></div>`;
+
+  const err = el.querySelector('[data-role="err"]');
+  const send = async (body) => {
+    err.classList.remove("visible");
+    try {
+      renderDetail(el, await apiFetch(`/api/orders/${o.id}`, { method: "PATCH", body }));
+      loadOrders();
+      if (body.status === "cancelled") loadProducts();
+    } catch (e) {
+      err.textContent = e.message;
+      err.classList.add("visible");
+    }
+  };
+  const steps = el.querySelector('[data-role="steps"]');
+  for (const s of o.next_statuses) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = s === "cancelled" ? "small-btn danger-btn" : "small-btn secondary-btn";
+    b.textContent = STEP_BTN[s] || s;
+    b.addEventListener("click", () => {
+      if (s === "cancelled" && !confirm(`Cancel order #${o.order_no}? Stock goes back on the shelf.`)) return;
+      send({ status: s });
+    });
+    steps.appendChild(b);
+  }
+  if (o.status !== "cancelled") {
+    const pay = el.querySelector('[data-role="pay"]');
+    for (const p of ["paid", "unpaid", "cod"]) {
+      if (p === o.payment_status) continue;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "small-btn secondary-btn";
+      b.textContent = p === "paid" ? "Mark paid" : p === "unpaid" ? "Mark unpaid" : "Cash on delivery";
+      b.addEventListener("click", () => send({ payment_status: p }));
+      pay.appendChild(b);
+    }
+  }
+  el.querySelector('[data-role="save-track"]').addEventListener("click", () => send({ tracking_note: el.querySelector('[data-role="track"]').value }));
+}

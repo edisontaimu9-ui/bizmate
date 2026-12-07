@@ -906,3 +906,16 @@ create table if not exists start_chips (
   updated_at timestamptz not null default now()
 );
 alter table start_chips enable row level security;
+
+-- F1: commerce foundation (orders, order items, order events, commerce settings, product stock and sku).
+-- Same statements as db/f1.sql. Run each as its own call.
+alter table products add column if not exists stock_qty integer check (stock_qty is null or stock_qty >= 0), add column if not exists sku text not null default '';
+create table if not exists commerce_settings (business_id uuid primary key references businesses(id) on delete cascade, enabled boolean not null default false, require_address boolean not null default false, min_order numeric(12,2) not null default 0, next_order_no integer not null default 1001, updated_at timestamptz not null default now());
+alter table commerce_settings enable row level security;
+create table if not exists orders (id uuid primary key default gen_random_uuid(), business_id uuid not null references businesses(id) on delete cascade, order_no integer not null, customer_id uuid references customers(id) on delete set null, conversation_id uuid references conversations(id) on delete set null, channel text not null default 'manual', source text not null default 'staff' check (source in ('staff', 'chat', 'catalogue')), status text not null default 'placed' check (status in ('draft', 'placed', 'confirmed', 'packed', 'out_for_delivery', 'delivered', 'cancelled')), payment_method text not null default '', payment_status text not null default 'unpaid' check (payment_status in ('unpaid', 'paid', 'cod', 'refunded')), subtotal numeric(12,2) not null default 0, total numeric(12,2) not null default 0, currency text not null default 'MWK', customer_name text not null default '', customer_phone text not null default '', delivery_address text not null default '', note text not null default '', tracking_note text not null default '', created_by text, created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique (business_id, order_no));
+alter table orders enable row level security;
+create table if not exists order_items (order_id uuid not null references orders(id) on delete cascade, line_no smallint not null, business_id uuid not null references businesses(id) on delete cascade, product_id uuid references products(id) on delete set null, name text not null, sku text not null default '', unit_price numeric(12,2) not null, qty integer not null check (qty > 0), line_total numeric(12,2) not null, stock_applied boolean not null default false, primary key (order_id, line_no));
+alter table order_items enable row level security;
+create table if not exists order_events (id uuid primary key default gen_random_uuid(), seq bigint generated always as identity, order_id uuid not null references orders(id) on delete cascade, business_id uuid not null references businesses(id) on delete cascade, kind text not null, from_value text, to_value text, detail text not null default '', actor_uid text, created_at timestamptz not null default now());
+create index if not exists order_events_order_idx on order_events (order_id, created_at);
+alter table order_events enable row level security;

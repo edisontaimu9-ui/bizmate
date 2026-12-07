@@ -92,6 +92,19 @@
           <label for="category">Category</label>
           <input id="category" type="text" placeholder="e.g. Poultry" />
 
+          <div id="stock-fields" style="display:none">
+            <div class="form-row">
+              <div>
+                <label for="stock_qty">Stock (leave empty if you do not count it)</label>
+                <input id="stock_qty" type="number" step="1" min="0" placeholder="e.g. 20" />
+              </div>
+              <div>
+                <label for="sku">Code / SKU (optional)</label>
+                <input id="sku" type="text" maxlength="60" />
+              </div>
+            </div>
+          </div>
+
           <label for="photo">Photo (optional)</label>
           <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" class="file-input" />
 
@@ -106,8 +119,8 @@
     </div>
   </div>
 
-  <script type="module" src="../js/products.js?v=3"></script>
-  <script src="../js/nav.js?v=2"></script>
+  <script type="module" src="../js/products.js?v=4"></script>
+  <script src="../js/nav.js?v=3"></script>
   <script type="module" src="../js/bell.js?v=3"></script>
 </body>
 </html>

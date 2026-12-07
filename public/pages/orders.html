@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orders — BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/button-feedback.js?v=1"></script>
+  <style>
+    .ord-top { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0 12px; }
+    .ord-top select, .ord-top input { flex:1; min-width:120px; margin:0; }
+    .ord-status { font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; background:#eef6f4; color:var(--teal-dark); white-space:nowrap; }
+    .ord-status.placed { background:#fff3d6; color:#a06c00; }
+    .ord-status.cancelled { background:#f3f3f3; color:var(--muted); }
+    .ord-status.delivered { background:#e3f4ef; color:var(--teal-dark); }
+    .ord-pay { font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; background:#f3f3f3; color:var(--muted); }
+    .ord-pay.paid { background:#e3f4ef; color:var(--teal-dark); }
+    .ord-pay.cod { background:#eef1f9; color:#34447a; }
+    .ord-card { cursor:pointer; }
+    .ord-detail { margin-top:10px; padding-top:10px; border-top:1px solid var(--border); cursor:default; }
+    .ord-lines { width:100%; border-collapse:collapse; font-size:14px; }
+    .ord-lines td { padding:4px 0; vertical-align:top; }
+    .ord-lines td.n { text-align:right; white-space:nowrap; padding-left:10px; }
+    .ord-lines tr.total td { font-weight:700; border-top:1px solid var(--border); padding-top:6px; }
+    .ord-events { font-size:12px; color:var(--muted); margin:8px 0 0; padding-left:16px; }
+    .ord-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    .ord-pick button { display:block; width:100%; text-align:left; margin:4px 0 0; }
+    .ord-line-row { display:flex; gap:8px; align-items:center; margin:6px 0; font-size:14px; }
+    .ord-line-row span.t { flex:1; }
+    .ord-line-row input { width:70px; margin:0; }
+    .ord-sub { font-weight:700; margin:8px 0; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="keywords.html">Auto-replies</a>
+      <a href="flows.html">Flows</a>
+      <a href="appointments.html">Appointments</a>
+      <a href="orders.html" class="active">Orders</a>
+      <a href="leads.html">Leads</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html">Conversations</a>
+      <a href="contacts.html">Contacts</a>
+      <a href="templates.html">Templates</a>
+      <a href="sequences.html">Sequences</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="me.html">Me</a>
+      <a href="settings.html">Settings</a>
+    </nav>
+
+    <div class="content">
+      <div class="page-title">Orders</div>
+      <div class="page-subtitle">Orders for your customers. You create them here for now. Customers ordering in chat comes next.</div>
+      <div class="error-text" id="error-text"></div>
+
+      <div class="form-card" id="off-card" style="display:none">
+        <h3>Orders are off</h3>
+        <div class="item-meta">Turn them on to create orders, count stock and keep a history of every order. Customers and your chats are not affected until you use it.</div>
+        <button type="button" id="turn-on">Turn on orders</button>
+      </div>
+
+      <div id="on-area" style="display:none">
+        <details class="form-card" id="settings-card">
+          <summary><strong>Order settings</strong></summary>
+          <label><input id="s-address" type="checkbox" style="width:auto" /> Ask for a delivery address on every order</label>
+          <label for="s-min">Smallest order total (0 for no minimum)</label>
+          <input id="s-min" type="number" min="0" step="0.01" />
+          <button type="button" id="s-save">Save settings</button>
+          <button type="button" id="s-off" class="small-btn danger-btn" style="margin-top:8px;width:100%">Turn orders off</button>
+          <div class="item-meta" id="s-saved" style="display:none">Saved.</div>
+        </details>
+
+        <details class="form-card" id="new-card">
+          <summary><strong>New order</strong></summary>
+          <label for="c-q">Customer (type a name, number or email)</label>
+          <input id="c-q" type="text" autocomplete="off" placeholder="Search customers" />
+          <div class="ord-pick" id="c-results"></div>
+          <div class="ord-sub" id="c-chosen" style="display:none"></div>
+
+          <label for="p-sel">Item</label>
+          <div class="ord-top">
+            <select id="p-sel"></select>
+            <input id="p-qty" type="number" min="1" step="1" value="1" style="max-width:90px" />
+            <button type="button" id="p-add" class="small-btn secondary-btn">Add</button>
+          </div>
+          <div id="lines"></div>
+          <div class="ord-sub" id="total" style="display:none"></div>
+
+          <label for="o-pay">Payment method (optional)</label>
+          <input id="o-pay" type="text" list="pay-list" maxlength="60" placeholder="e.g. Cash, Airtel Money" />
+          <datalist id="pay-list"></datalist>
+          <label for="o-addr">Delivery address</label>
+          <textarea id="o-addr" rows="2" maxlength="500"></textarea>
+          <label for="o-note">Note (optional)</label>
+          <textarea id="o-note" rows="2" maxlength="500"></textarea>
+          <button type="button" id="o-create">Create order</button>
+          <div class="error-text" id="new-error"></div>
+        </details>
+
+        <div class="ord-top">
+          <select id="filter">
+            <option value="open">Open orders</option>
+            <option value="">All orders</option>
+            <option value="placed">New</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="packed">Packed</option>
+            <option value="out_for_delivery">Out for delivery</option>
+            <option value="delivered">Delivered</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+          <input id="search" type="search" placeholder="Search name, number or order #" />
+        </div>
+        <div class="item-list" id="order-list"></div>
+        <div class="empty-state" id="empty-state" style="display:none">No orders here yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="../js/orders.js?v=1"></script>
+  <script src="../js/nav.js?v=3"></script>
+  <script type="module" src="../js/bell.js?v=3"></script>
+</body>
+</html>

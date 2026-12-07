@@ -38,6 +38,7 @@ export const PERMISSIONS = [
   { id: "business.saved_replies", group: "Business", label: "Use saved replies (agents cannot edit them)", owner: true, manager: true, agent: true },
   { id: "business.contacts", group: "Business", label: "Contacts, campaigns, templates and exports", owner: true, manager: true, agent: false },
   { id: "business.setup", group: "Business", label: "Products, knowledge, flows, keywords, leads, appointments", owner: true, manager: true, agent: false },
+  { id: "business.orders", group: "Business", label: "Orders, stock and order settings", owner: true, manager: true, agent: false },
   { id: "business.profile", group: "Business", label: "Business profile", owner: true, manager: false, agent: false },
   { id: "business.whatsapp", group: "Business", label: "WhatsApp connection and number health", owner: true, manager: false, agent: false },
 ];

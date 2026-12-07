@@ -47,6 +47,17 @@
   function read(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
   function write(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
+  // F1: the Orders menu link is added here so the 20 page menus do not each need an edit.
+  // It sits after Appointments. Pages that already list it (the Orders page) are left alone.
+  if (!nav.querySelector('a[href="orders.html"]')) {
+    var ordersLink = document.createElement("a");
+    ordersLink.href = "orders.html";
+    ordersLink.textContent = "Orders";
+    var after = nav.querySelector('a[href="appointments.html"]');
+    if (after && after.nextSibling) nav.insertBefore(ordersLink, after.nextSibling);
+    else nav.appendChild(ordersLink);
+  }
+
   var teamLink = null;
   function apply(role, fresh) {
     // Hide with display:none and put back with "" so a later, different role

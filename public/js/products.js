@@ -8,8 +8,21 @@ import { readFileText } from "./fileText.js";
 initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
   if (!user) window.location.href = "../login.html";
-  else loadProducts();
+  else initPage();
 });
+
+// F1: stock and code fields only show once the owner has turned orders on (Orders page).
+let commerceOn = false;
+async function initPage() {
+  try {
+    const s = await apiFetch("/api/commerce-settings");
+    commerceOn = !!s.enabled;
+  } catch {
+    commerceOn = false;
+  }
+  document.getElementById("stock-fields").style.display = commerceOn ? "" : "none";
+  loadProducts();
+}
 
 const form = document.getElementById("product-form");
 const submitBtn = document.getElementById("submit-btn");
@@ -44,7 +57,7 @@ function renderList(products) {
         <div class="item-title">${escapeHtml(p.name)}
           <span class="badge ${p.enabled ? "" : "off"}">${p.enabled ? "Enabled" : "Disabled"}</span>
         </div>
-        <div class="item-meta">${escapeHtml(p.type)} · ${escapeHtml(p.availability)} · ${p.price ? `${escapeHtml(p.currency || "")} ${p.price}` : "No price set"}${p.category ? " · " + escapeHtml(p.category) : ""}</div>
+        <div class="item-meta">${escapeHtml(p.type)} · ${escapeHtml(p.availability)} · ${p.price ? `${escapeHtml(p.currency || "")} ${p.price}` : "No price set"}${p.category ? " · " + escapeHtml(p.category) : ""}${commerceOn && p.stock_qty != null ? " · " + escapeHtml(p.stock_qty) + " in stock" : ""}</div>
         ${p.description ? `<div class="item-desc">${escapeHtml(p.description)}</div>` : ""}
         <div class="item-actions">
           <button class="small-btn secondary-btn" data-action="edit">Edit</button>
@@ -69,6 +82,8 @@ function startEdit(p) {
   document.getElementById("price").value = p.price ?? "";
   document.getElementById("currency").value = p.currency || "MWK";
   document.getElementById("category").value = p.category || "";
+  document.getElementById("stock_qty").value = p.stock_qty ?? "";
+  document.getElementById("sku").value = p.sku || "";
   formTitle.textContent = `Editing: ${p.name}`;
   submitBtn.textContent = "Save changes";
   cancelBtn.style.display = "block";
@@ -114,6 +129,12 @@ form.addEventListener("submit", async (e) => {
     for (const key of fields) {
       const el = document.getElementById(key);
       payload[key] = key === "price" ? (el.value ? Number(el.value) : null) : el.value;
+    }
+
+    if (commerceOn) {
+      const sq = document.getElementById("stock_qty").value;
+      payload.stock_qty = sq === "" ? null : Number(sq);
+      payload.sku = document.getElementById("sku").value;
     }
 
     const photoInput = document.getElementById("photo");
