@@ -3,6 +3,9 @@ import { requireMember, OWNER, MANAGER_UP } from "../middleware/requireBusiness.
 import { query } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 import { TOKEN_RE, tgCall, botByBusiness, sealBot, randomHex, newWebhookSecret } from "../lib/telegram.js";
+import { isKnownChannel } from "../lib/channels/index.js";
+import { assistantMap, setAssistantEnabled } from "../lib/channelSettings.js";
+import { recordActivity } from "../lib/activity.js";
 
 // E3: the Channels page. GET lists every channel's state (owner and manager). Connecting or
 // disconnecting Telegram is owner only, because it handles the bot token.
@@ -28,17 +31,43 @@ function telegramShape(row) {
 export async function getChannels(request, env) {
   const { uid } = await requireAuth(request, env);
   const { businessId, role } = await requireMember(env, uid, MANAGER_UP);
-  const [wa, web, tg] = await Promise.all([
+  const [wa, web, tg, assistant] = await Promise.all([
     whatsappConnected(env, businessId),
     query(env, "select enabled, public_key from widget_settings where business_id = $1", [businessId]).catch(() => []),
     query(env, "select username, bot_name, connected_at from telegram_bots where business_id = $1", [businessId]).catch(() => []),
+    assistantMap(env, businessId), // E6: { whatsapp, web, telegram } true = automatic replies on
   ]);
   return json({
     role,
     whatsapp: { connected: wa },
     web: { enabled: Boolean(web[0] && web[0].enabled) },
     telegram: telegramShape(tg[0]),
+    assistant,
   });
+}
+
+// PATCH /api/channels/assistant   { channel: "whatsapp" | "web" | "telegram", enabled: boolean }   (owner, manager)
+// E6: turns the automatic replies (assistant, keyword rules, flows, booking) on or off for one channel.
+// Off means new customer messages on that channel go straight to a person.
+export async function setChannelAssistant(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const { businessId } = await requireMember(env, uid, MANAGER_UP);
+  const body = await request.json().catch(() => ({}));
+  const channel = body && typeof body.channel === "string" ? body.channel : "";
+  if (!isKnownChannel(channel)) throw new HttpError("Unknown channel.", 422);
+  if (typeof body.enabled !== "boolean") throw new HttpError("enabled must be true or false.", 422);
+
+  const before = await assistantMap(env, businessId);
+  try {
+    await setAssistantEnabled(env, businessId, channel, body.enabled, uid);
+  } catch (err) {
+    console.error("channel assistant save failed:", err instanceof Error ? err.message : String(err));
+    throw new HttpError("Could not save this. If it keeps failing, the channel_settings table may not exist yet (run the E6 SQL).", 500);
+  }
+  if (before[channel] !== body.enabled) {
+    await recordActivity(env, businessId, uid, "assistant_set", { detail: { channel, enabled: body.enabled } }); // never throws
+  }
+  return json({ assistant: { ...before, [channel]: body.enabled } });
 }
 
 // POST /api/channels/telegram   { token }   (owner)

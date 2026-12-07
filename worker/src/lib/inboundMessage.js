@@ -10,6 +10,7 @@ import { normalizeText } from "./keywordReply.js";
 import { autoRoute } from "./routing.js";
 import { DEFAULT_CHANNEL, isKnownChannel } from "./channels/index.js";
 import { recordSource } from "./source.js";
+import { assistantEnabled } from "./channelSettings.js";
 
 const MAX_HISTORY_MESSAGES = 12;
 const MAX_LLM_MESSAGE_CHARS = 1500; // per history entry sent to the LLM (stored text is untouched)
@@ -135,6 +136,15 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
 
   if (conversation.status === "human") {
     return { conversation, customerMessage, assistantMessage: null };
+  }
+
+  // E6: the assistant is switched off for this channel (Settings > Channels). Nothing automatic
+  // answers: the chat goes to a person like a handoff, so the callers alert and forward it as
+  // they already do for a chat in human mode. A read problem counts as "on" (see channelSettings.js).
+  if (!(await assistantEnabled(env, businessId, channel))) {
+    await updateOne(env, "conversations", { id: conversation.id }, { status: "human" });
+    const afterOff = await autoRoute(env, businessId, { ...conversation, status: "human" }); // never throws
+    return { conversation: afterOff, customerMessage, assistantMessage: null, assistantOff: true };
   }
 
   // Keyword auto-reply: a fixed answer, no LLM call. Still bounded per customer.

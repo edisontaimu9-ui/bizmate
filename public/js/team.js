@@ -396,6 +396,7 @@ function sentence(a) {
     case "customers_merged": return `${who} merged two contact profiles (${d.a || "one"} and ${d.b || "another"}) into one.`;
     case "customers_unmerged": return `${who} undid a profile merge.`;
     case "customers_auto_linked": return `A Telegram contact${d.name ? " was linked to " + d.name : " was linked to a WhatsApp profile"} automatically, using a phone number Telegram verified.`;
+    case "assistant_set": return `${who} turned the automatic replies ${d.enabled ? "on" : "off"} for ${d.channel === "web" ? "website chat" : d.channel === "telegram" ? "Telegram" : "WhatsApp"}.`;
     case "availability_set": return `${who} set ${to} ${d.available ? "Available" : "Away"}.`;
     default: return `${who}: ${a.action}.`;
   }

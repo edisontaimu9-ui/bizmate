@@ -853,3 +853,15 @@ alter table customers add column if not exists merged_into uuid;
 -- One open chat per customer, number AND channel address (a merged person has a WhatsApp chat and a Telegram chat open at once).
 create unique index if not exists conversations_one_open_per_customer_identity on conversations (customer_id, coalesce(number_id, '00000000-0000-0000-0000-000000000000'::uuid), channel, coalesce(external_id, '')) where status <> 'closed';
 drop index if exists conversations_one_open_per_customer_number;
+
+-- E6: per channel switch for the automatic replies (assistant, keyword rules, flows, booking).
+-- One row per business and channel; no row means on. Run each statement as its own call.
+create table if not exists channel_settings (
+  business_id uuid not null references businesses(id) on delete cascade,
+  channel text not null check (channel in ('whatsapp', 'web', 'telegram')),
+  assistant_enabled boolean not null default true,
+  updated_by text,
+  updated_at timestamptz not null default now(),
+  primary key (business_id, channel)
+);
+alter table channel_settings enable row level security;

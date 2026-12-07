@@ -28,6 +28,52 @@ function render(s) {
   show("tg-owner-note", !owner);
   show("tg-disconnect", tg.connected && owner);
   if (tg.connected) $("tg-open").href = `https://t.me/${encodeURIComponent(tg.username)}`;
+  renderAssistant(s.assistant || {});
+}
+
+const AS_CHANNELS = [
+  ["whatsapp", "WhatsApp"],
+  ["web", "Website chat"],
+  ["telegram", "Telegram"],
+];
+
+// E6: one row per channel with the state and a button. Built with textContent only.
+function renderAssistant(map) {
+  const box = $("as-rows");
+  box.textContent = "";
+  for (const [id, label] of AS_CHANNELS) {
+    const on = map[id] !== false;
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #e3ebe9";
+    const text = document.createElement("div");
+    const name = document.createElement("b");
+    name.textContent = label;
+    const state = document.createElement("div");
+    state.className = "set-hint";
+    state.style.margin = "2px 0 0";
+    state.textContent = on ? "Automatic replies are on." : "Off. New messages go straight to your team.";
+    text.append(name, state);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = on ? "small-btn danger-btn" : "small-btn";
+    btn.textContent = on ? "Turn off" : "Turn on";
+    btn.addEventListener("click", () => setAssistant(id, label, !on, btn));
+    row.append(text, btn);
+    box.append(row);
+  }
+}
+
+async function setAssistant(channel, label, enabled, btn) {
+  $("as-error").textContent = "";
+  if (!enabled && !confirm(`Turn off automatic replies on ${label}? New messages there go to your team and customers get no automatic reply.`)) return;
+  btn.disabled = true;
+  try {
+    const r = await apiFetch("/api/channels/assistant", { method: "PATCH", body: { channel, enabled } });
+    renderAssistant(r.assistant);
+  } catch (err) {
+    $("as-error").textContent = err.message;
+    btn.disabled = false;
+  }
 }
 
 async function load() {
