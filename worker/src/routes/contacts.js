@@ -62,7 +62,16 @@ export async function listContacts(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
   // WhatsApp contacts only: a website visitor has no number and cannot be messaged by template or sequence.
-  const rows = await query(env, `select * from customers where business_id = $1 and whatsapp_number is not null order by first_seen_at desc limit ${MAX_CONTACTS}`, [businessId]);
+  // E5: other_channels = the other channels a merged profile is on (telegram, web).
+  const rows = await query(
+    env,
+    `select c.*, (select coalesce(array_agg(distinct i.channel), '{}') from customer_identities i where i.customer_id = c.id and i.channel <> 'whatsapp') as other_channels ` +
+      `from customers c where c.business_id = $1 and c.whatsapp_number is not null and c.merged_into is null order by c.first_seen_at desc limit ${MAX_CONTACTS}`,
+    [businessId]
+  ).catch(async () => {
+    // Before the E5 SQL (no merged_into column): the plain list.
+    return query(env, `select * from customers where business_id = $1 and whatsapp_number is not null order by first_seen_at desc limit ${MAX_CONTACTS}`, [businessId]);
+  });
   return json(rows);
 }
 

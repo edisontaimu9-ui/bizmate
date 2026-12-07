@@ -4,6 +4,7 @@ import { processInboundMessage } from "../lib/inboundMessage.js";
 import { handleTelegramMedia, mediaOf } from "../lib/telegramInbound.js";
 import { getChannel } from "../lib/channels/index.js";
 import { telegramSource } from "../lib/source.js";
+import { handleSharedContact } from "../lib/telegramLink.js";
 import { alertAfterInbound } from "../lib/channelAlerts.js";
 
 // E3: POST /webhooks/telegram/:key. Telegram calls this for every message to the business's bot.
@@ -42,7 +43,13 @@ async function handleUpdate(env, bot, update) {
   const name = [msg.from.first_name, msg.from.last_name].filter(Boolean).join(" ").trim().slice(0, 60) || (msg.from.username ? `@${msg.from.username}` : null);
   const messageId = `tg:${chatId}:${msg.message_id}`;
 
-  if (typeof msg.text !== "string" && !mediaOf(msg)) return; // stickers, locations, contacts: ignored
+  // E5: a person sharing their own phone number (verified by Telegram).
+  if (msg.contact) {
+    await handleSharedContact(env, bot, msg, { chatId, name });
+    return;
+  }
+
+  if (typeof msg.text !== "string" && !mediaOf(msg)) return; // stickers, locations: ignored
 
   if (typeof msg.text !== "string") {
     await handleTelegramMedia(env, bot, msg, { chatId, name, messageId });

@@ -80,7 +80,7 @@ async function visitorChat(env, businessId, externalId) {
     env,
     "select c.id, c.status from customer_identities i " +
       "join conversations c on c.customer_id = i.customer_id and c.business_id = i.business_id and c.channel = 'web' " +
-      "where i.business_id = $1 and i.channel = 'web' and i.external_id = $2 order by c.created_at desc limit 1",
+      "where i.business_id = $1 and i.channel = 'web' and i.external_id = $2 and c.external_id = i.external_id order by c.created_at desc limit 1",
     [businessId, externalId]
   );
   return rows[0] || null;

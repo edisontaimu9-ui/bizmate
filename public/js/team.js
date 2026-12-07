@@ -393,6 +393,9 @@ function sentence(a) {
     case "invite_revoked": return `${who} cancelled an invite.`;
     case "routing_changed": return `${who} set automatic assignment to ${String(d.mode || "").replace("_", " ")}${d.mode !== "off" ? `, up to ${d.max_open} open chats each` : ""}.`;
     case "numbers_set": return d.all ? `${who} set ${to} to cover all numbers.` : `${who} limited ${to} to ${d.count} number${d.count === 1 ? "" : "s"}.`;
+    case "customers_merged": return `${who} merged two contact profiles (${d.a || "one"} and ${d.b || "another"}) into one.`;
+    case "customers_unmerged": return `${who} undid a profile merge.`;
+    case "customers_auto_linked": return `A Telegram contact${d.name ? " was linked to " + d.name : " was linked to a WhatsApp profile"} automatically, using a phone number Telegram verified.`;
     case "availability_set": return `${who} set ${to} ${d.available ? "Available" : "Away"}.`;
     default: return `${who}: ${a.action}.`;
   }

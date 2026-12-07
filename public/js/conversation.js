@@ -4,6 +4,7 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { apiFetch } from "./api.js";
 import { uploadFile } from "./upload.js?v=2";
 import { sourceText } from "./source.js";
+import { initProfilePanel } from "./profile-panel.js";
 import { fillSavedReply } from "./saved-reply-fill.js";
 
 initializeApp(firebaseConfig);
@@ -49,6 +50,7 @@ function render(conv) {
   renderConsent(conv.customer);
   renderCollected(conv.customer);
   renderSource(conv);
+  initProfilePanel({ customerId: conv.customer_id, conversationId, role: you.role, anchor: document.getElementById("assign-row") }); // E5
 
   renderControls(conv.status);
   renderAssignment(conv);

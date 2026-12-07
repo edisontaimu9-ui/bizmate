@@ -57,10 +57,11 @@ async function customerByIdentity(env, businessId, channel, externalId) {
 // A chat on a non-WhatsApp channel: reuse the customer's latest open chat on that channel, else
 // start one. No number is involved (number_id stays null).
 async function channelConversation(env, businessId, customerId, channel, externalId) {
+  // E5: one chat per channel address (a merged person can have several Telegram or web identities).
   const rows = await selectMany(
     env,
     "conversations",
-    { business_id: businessId, customer_id: customerId, channel },
+    { business_id: businessId, customer_id: customerId, channel, external_id: externalId },
     { order: "created_at.desc", limit: 1 }
   );
   if (rows[0] && rows[0].status !== "closed") return rows[0];
@@ -76,7 +77,7 @@ async function channelConversation(env, businessId, customerId, channel, externa
     const raced = await selectMany(
       env,
       "conversations",
-      { business_id: businessId, customer_id: customerId, channel },
+      { business_id: businessId, customer_id: customerId, channel, external_id: externalId },
       { order: "created_at.desc", limit: 1 }
     );
     if (raced[0] && raced[0].status !== "closed") return raced[0];
@@ -84,14 +85,21 @@ async function channelConversation(env, businessId, customerId, channel, externa
   }
 }
 
+// E5: a merged customer can have chats on several channels. WhatsApp only ever continues a
+// WhatsApp chat. (A row without a channel is a WhatsApp chat from before E1.)
 async function latestConversation(env, businessId, customerId) {
-  const recent = await selectMany(
-    env,
-    "conversations",
-    { business_id: businessId, customer_id: customerId },
-    { order: "created_at.desc", limit: 1 }
-  );
-  return recent[0] || null;
+  try {
+    const rows = await query(
+      env,
+      "select * from conversations where business_id = $1 and customer_id = $2 and coalesce(channel, 'whatsapp') = 'whatsapp' order by created_at desc limit 1",
+      [businessId, customerId]
+    );
+    return rows[0] || null;
+  } catch (err) {
+    // No channel column (E1 SQL not run): every chat is a WhatsApp chat.
+    const recent = await selectMany(env, "conversations", { business_id: businessId, customer_id: customerId }, { order: "created_at.desc", limit: 1 });
+    return recent[0] || null;
+  }
 }
 
 // Reuses the customer's most recent conversation unless it's closed, in
@@ -143,7 +151,7 @@ async function openChats(env, businessId, customerId) {
       env,
       "select * from conversations where business_id = $1 and customer_id = $2 and status <> 'closed' order by created_at desc",
       [businessId, customerId]
-    );
+    ).then((rows) => rows.filter((r) => (r.channel || "whatsapp") === "whatsapp")); // E5: WhatsApp chats only
   } catch (err) {
     console.error("open chats read failed (D2b):", msgOf(err));
     return [];

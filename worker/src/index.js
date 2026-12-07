@@ -26,6 +26,7 @@ import { widgetLoader, widgetPage, widgetConfig, widgetPoll, widgetSend, widgetO
 import { getWidgetSettings, updateWidgetSettings } from "./routes/widgetSettings.js";
 import { receiveTelegram } from "./routes/telegramWebhook.js";
 import { getChannels, connectTelegram, disconnectTelegram } from "./routes/channels.js";
+import { getCustomerProfile, getTimeline, searchForMerge, mergeProfiles, undoProfileMerge } from "./routes/customerProfile.js";
 import { updateCustomerConsent } from "./routes/conversations.js";
 import { json, errorResponse, HttpError } from "./lib/http.js";
 import { createProfile, getProfile, updateProfileName } from "./routes/auth.js";
@@ -182,6 +183,12 @@ const routes = [
   ["GET", "/api/availability", getAvailability],
   ["PATCH", "/api/availability", patchMyAvailability],
   ["PATCH", "/api/routing", patchRouting],
+
+  ["GET", "/api/customers/:id/profile", getCustomerProfile],
+  ["GET", "/api/customers/:id/timeline", getTimeline],
+  ["GET", "/api/customers/:id/search", searchForMerge],
+  ["POST", "/api/customers/:id/merge", mergeProfiles],
+  ["POST", "/api/customer-merges/:id/undo", undoProfileMerge],
 
   ["GET", "/api/channels", getChannels],
   ["POST", "/api/channels/telegram", connectTelegram],

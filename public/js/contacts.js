@@ -77,7 +77,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
-import { sourceText, firstChannelOf, SOURCE_NAMES } from "./source.js";
+import { sourceText, firstChannelOf, SOURCE_NAMES, CHANNEL_NAMES } from "./source.js";
 
 initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
@@ -170,6 +170,7 @@ function renderRow(c) {
     </div>
     <div class="conv-preview">${escapeHtml(c.name ? c.whatsapp_number : "")}</div>
     <div class="conv-preview">${escapeHtml(sourceText(firstChannelOf(c), c.first_source, c.first_source_details))}</div>
+    ${(c.other_channels || []).length ? `<div class="conv-preview">Also on: ${escapeHtml(c.other_channels.map((x) => CHANNEL_NAMES[x] || x).join(", "))}</div>` : ""}
     <div class="contact-tags">${(c.tags || []).map((t) => `<span class="tag-chip">${escapeHtml(t)}</span>`).join("")}</div>
   `;
   row.querySelector(".contact-head").addEventListener("click", () => {

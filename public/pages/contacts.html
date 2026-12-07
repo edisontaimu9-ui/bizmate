@@ -135,7 +135,7 @@
     // bump ?v= whenever contacts.js changes. Errors are shown on the page.
     const status = document.getElementById("import-status");
     status.textContent = "Loading page script...";
-    import("../js/contacts.js?v=5").catch((err) => {
+    import("../js/contacts.js?v=6").catch((err) => {
       status.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
     });
   </script>

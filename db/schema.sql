@@ -832,3 +832,24 @@ alter table conversations add column if not exists source jsonb;
 -- Customers that already exist: the channel is known, the source is not.
 update customers set first_channel = 'whatsapp' where first_channel is null and whatsapp_number is not null;
 update customers u set first_channel = i.channel from (select distinct on (customer_id) customer_id, channel from customer_identities where channel <> 'whatsapp' order by customer_id, created_at) i where u.id = i.customer_id and u.first_channel is null;
+
+-- E5: one customer, several channels. Run each statement as its own call, in this order.
+-- customer_merges is the undo log: what moved when two profiles were merged. The merged-away
+-- profile stays as an empty shell (merged_into points to the one that survived).
+create table if not exists customer_merges (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references businesses(id) on delete cascade,
+  kept_id uuid not null references customers(id) on delete cascade,
+  merged_id uuid not null references customers(id) on delete cascade,
+  actor text not null,
+  method text not null,
+  snapshot jsonb not null,
+  created_at timestamptz not null default now(),
+  undone_at timestamptz,
+  undone_by text
+);
+alter table customer_merges enable row level security;
+alter table customers add column if not exists merged_into uuid;
+-- One open chat per customer, number AND channel address (a merged person has a WhatsApp chat and a Telegram chat open at once).
+create unique index if not exists conversations_one_open_per_customer_identity on conversations (customer_id, coalesce(number_id, '00000000-0000-0000-0000-000000000000'::uuid), channel, coalesce(external_id, '')) where status <> 'closed';
+drop index if exists conversations_one_open_per_customer_number;
