@@ -72,6 +72,7 @@
           <select id="saved-select" style="flex:1;min-width:0"><option value="">Saved replies…</option></select>
           <a href="saved-replies.html" class="small-btn secondary-btn" data-manager-only style="text-decoration:none;white-space:nowrap">Manage</a>
         </div>
+        <div id="presence-banner" role="status" aria-live="polite" style="display:none;padding:8px 12px;margin:0 12px 8px;border-radius:8px;background:rgba(245,158,11,.15);font-size:.9rem"></div>
         <form class="chat-input-row" id="reply-form" style="display:none">
           <button type="button" id="attach-btn" aria-label="Attach file" title="Attach an image, MP4 video or PDF">📎</button>
           <input id="attach-input" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,application/pdf" style="display:none" />
@@ -97,7 +98,9 @@
       <div class="form-card" id="notes-card" style="margin-top:12px">
         <h3>Internal notes</h3>
         <p class="simulate-note">Only you see these. They are never sent to the customer.</p>
-        <textarea id="note-input" rows="2" maxlength="2000" placeholder="e.g. Promised delivery on Friday"></textarea>
+        <textarea id="note-input" rows="2" maxlength="2000" placeholder="e.g. Promised delivery on Friday. Type @ to mention a teammate."></textarea>
+        <div id="mention-picker" style="display:none;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+        <button type="button" id="note-mention" class="small-btn secondary-btn" style="margin-top:8px">@ Mention</button>
         <button type="button" id="note-add" class="small-btn" style="margin-top:8px">Add note</button>
         <div id="notes-list" style="margin-top:8px"></div>
       </div>
@@ -105,7 +108,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/conversation.js?v=22"></script>
+  <script type="module" src="../js/conversation.js?v=23"></script>
   <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=3"></script>
 </body>

@@ -141,3 +141,12 @@ web or Telegram chat is never hidden by a number limit. Both limits must pass
 (`worker/src/lib/channelAccess.js`, merged into the same coverage object by `numberAccess.js`).
 `GET /api/team/channels` and `PATCH /api/team/members/:uid/channels { channels }` (owner and
 manager; `null` = every channel) manage it; activity action `channels_set`.
+
+E12: `conversation_notes.mentions` (text[], default empty) holds the user ids a note mentions; each
+mentioned member gets a push (own tag `mention-<chat id>`, no customer data, no note text) that
+opens the chat. New table `conversation_presence` (`business_id`, `conversation_id` references
+`conversations(id)` on delete cascade, `uid`, `seen_at`, `typing_at`, primary key
+`(conversation_id, uid)`, RLS on, no policies): one row per person and open chat, refreshed by a
+heartbeat every 10 s from the chat page. In the chat for 30 s after `seen_at`, replying for 12 s
+after `typing_at`; rows older than a day are deleted on about one beat in twenty. Nothing reads
+it except `POST /api/conversations/:id/presence` (`worker/src/lib/collab.js`).

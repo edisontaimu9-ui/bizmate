@@ -33,6 +33,7 @@ async function loadConversation() {
   try {
     const conv = await apiFetch(`/api/conversations/${conversationId}`);
     render(conv);
+    startPresence();
   } catch (err) {
     showError(err.message);
   }
@@ -666,10 +667,11 @@ function renderNotes(notes) {
     const card = document.createElement("div");
     card.className = "item-card";
     const when = new Date(n.created_at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const who = n.author_name ? `${escapeHtmlC(n.author_name)} · ` : "";
     card.innerHTML = `
       <div class="item-body">
-        <div class="item-meta">${escapeHtmlC(when)}</div>
-        <div class="item-desc" style="white-space:pre-wrap">${escapeHtmlC(n.body)}</div>
+        <div class="item-meta">${who}${escapeHtmlC(when)}</div>
+        <div class="item-desc" style="white-space:pre-wrap">${highlightMentions(n.body, n.mentioned)}</div>
         <div class="item-actions"><button class="small-btn danger-btn" data-action="delete">Delete</button></div>
       </div>`;
     card.querySelector('[data-action="delete"]').addEventListener("click", () => removeNote(n));
@@ -683,8 +685,14 @@ noteAddBtn.addEventListener("click", async () => {
   hideError();
   noteAddBtn.disabled = true;
   try {
-    await apiFetch(`/api/conversations/${conversationId}/notes`, { method: "POST", body: { body } });
+    const sent = await apiFetch(`/api/conversations/${conversationId}/notes`, { method: "POST", body: { body, mentions: mentionsIn(body) } });
     noteInput.value = "";
+    pickedMentions.clear();
+    hideMentionPicker();
+    if (sent && sent.mentioned && sent.mentioned.length) {
+      const names = sent.mentioned.map((m) => m.name).join(", ");
+      showMentionResult(sent.notified > 0 ? `Notified ${names}.` : `Saved. ${names} will see it next time they open this chat (no notification device).`);
+    }
     notesLoaded = false;
     await loadNotes();
   } catch (err) {
@@ -704,6 +712,142 @@ async function removeNote(n) {
   } catch (err) {
     showError(err.message);
   }
+}
+
+// E12: @mentions in notes. The picker lists the people who can open this chat. Tapping one writes
+// "@Name " into the note and remembers the person; on save only the people whose "@Name" is still in
+// the text are sent as mentions. The worker re-checks every one (and pushes to them).
+const mentionBtn = document.getElementById("note-mention");
+const mentionPicker = document.getElementById("mention-picker");
+const pickedMentions = new Map(); // name -> uid
+let mentionable = null;
+
+async function loadMentionable() {
+  if (mentionable) return mentionable;
+  try {
+    mentionable = await apiFetch(`/api/conversations/${conversationId}/mentionable`);
+  } catch (err) {
+    mentionable = [];
+  }
+  return mentionable;
+}
+
+function hideMentionPicker() {
+  mentionPicker.style.display = "none";
+  mentionPicker.innerHTML = "";
+}
+
+async function showMentionPicker() {
+  const people = await loadMentionable();
+  mentionPicker.innerHTML = "";
+  if (!people.length) {
+    mentionPicker.innerHTML = '<div class="item-meta">Nobody else can open this chat.</div>';
+  }
+  for (const p of people) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "small-btn secondary-btn";
+    b.textContent = `@${p.name}`;
+    b.addEventListener("click", () => insertMention(p));
+    mentionPicker.appendChild(b);
+  }
+  mentionPicker.style.display = "flex";
+}
+
+function insertMention(p) {
+  const text = noteInput.value;
+  const pos = noteInput.selectionStart == null ? text.length : noteInput.selectionStart;
+  // A "@" the person just typed is replaced, so it does not end up doubled.
+  const start = pos > 0 && text[pos - 1] === "@" ? pos - 1 : pos;
+  const before = text.slice(0, start);
+  const lead = before && !/\s$/.test(before) ? " " : "";
+  const insert = `${lead}@${p.name} `;
+  noteInput.value = before + insert + text.slice(pos);
+  const caret = before.length + insert.length;
+  noteInput.focus();
+  noteInput.setSelectionRange(caret, caret);
+  pickedMentions.set(p.name, p.uid);
+  hideMentionPicker();
+}
+
+function mentionsIn(body) {
+  const out = [];
+  for (const [name, uid] of pickedMentions) if (body.includes(`@${name}`)) out.push(uid);
+  return out;
+}
+
+function highlightMentions(body, mentioned) {
+  let html = escapeHtmlC(body);
+  for (const m of mentioned || []) {
+    const tag = escapeHtmlC(`@${m.name}`);
+    html = html.split(tag).join(`<strong style="color:#2563eb">${tag}</strong>`);
+  }
+  return html;
+}
+
+function showMentionResult(text) {
+  const el = document.createElement("div");
+  el.className = "item-meta";
+  el.textContent = text;
+  notesListEl.parentNode.insertBefore(el, notesListEl);
+  setTimeout(() => el.remove(), 6000);
+}
+
+mentionBtn.addEventListener("click", () => {
+  if (mentionPicker.style.display === "flex") hideMentionPicker();
+  else showMentionPicker();
+});
+noteInput.addEventListener("input", () => {
+  const pos = noteInput.selectionStart;
+  if (pos && noteInput.value[pos - 1] === "@") showMentionPicker();
+});
+
+// E12: "Ali is replying". While this chat is open and visible, a heartbeat every 10 s tells the
+// server we are here (and whether we typed in the last 10 s) and returns who else is. Failures are
+// ignored on purpose: the warning is a courtesy and must never get in the way of replying.
+const presenceBanner = document.getElementById("presence-banner");
+let presenceStarted = false;
+let lastKeyAt = 0;
+let lastBeatAt = 0;
+
+function renderPresence(others) {
+  if (!others.length) {
+    presenceBanner.style.display = "none";
+    return;
+  }
+  const typing = others.filter((o) => o.typing).map((o) => o.name);
+  const idle = others.filter((o) => !o.typing).map((o) => o.name);
+  const parts = [];
+  if (typing.length) parts.push(`${typing.join(" and ")} ${typing.length > 1 ? "are" : "is"} replying to this customer`);
+  if (idle.length) parts.push(`${idle.join(" and ")} ${idle.length > 1 ? "have" : "has"} this chat open`);
+  presenceBanner.textContent = parts.join(". ") + ".";
+  presenceBanner.style.display = "block";
+}
+
+async function presenceBeat() {
+  if (document.hidden || !conversationId) return;
+  lastBeatAt = Date.now();
+  try {
+    const typing = Date.now() - lastKeyAt < 10000 && replyInput.value.trim() !== "";
+    const r = await apiFetch(`/api/conversations/${conversationId}/presence`, { method: "POST", body: { typing } });
+    renderPresence((r && r.others) || []);
+  } catch (err) {
+    // ignore
+  }
+}
+
+function startPresence() {
+  if (presenceStarted || !conversationId) return;
+  presenceStarted = true;
+  presenceBeat();
+  setInterval(presenceBeat, 10000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) presenceBeat();
+  });
+  replyInput.addEventListener("input", () => {
+    lastKeyAt = Date.now();
+    if (Date.now() - lastBeatAt > 4000) presenceBeat(); // so the other person sees "replying" within seconds
+  });
 }
 
 // Saved replies: pick one, it fills the reply box (not sent). Edit, then Send.

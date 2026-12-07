@@ -117,20 +117,23 @@ function clip(s, n) {
   return String(s ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 }
 
-// opts: { body, conversationId, tag, url }. Returns null for a plain empty push.
+// opts: { body, conversationId, tag, url, mention }. Returns null for a plain empty push.
 // tag and url are for pushes that are not about one chat (problems).
 export function buildMessage(opts) {
   if (!opts) return null;
   const id = String(opts.conversationId || "").replace(/[^A-Za-z0-9-]/g, "");
   const tag = String(opts.tag || "").replace(/[^A-Za-z0-9-]/g, "").slice(0, 32);
   const page = /^\/pages\/[a-z-]+\.html$/.test(String(opts.url || "")) ? String(opts.url) : "";
+  // E12: a mention is its own notification (own tag and topic), so it does not replace or get
+  // replaced by the "customer is waiting" push of the same chat.
+  const mention = !!opts.mention && !!id;
   return {
-    topic: id.replace(/-/g, "").slice(0, 32) || tag.replace(/-/g, "") || "waiting",
+    topic: mention ? `m${id.replace(/-/g, "")}`.slice(0, 32) : id.replace(/-/g, "").slice(0, 32) || tag.replace(/-/g, "") || "waiting",
     data: {
       title: "BizMate",
-      body: clip(opts.body, 140) || "A customer is waiting for you.",
+      body: clip(opts.body, 140) || (mention ? "You were mentioned in a note." : "A customer is waiting for you."),
       url: id ? `/pages/conversation.html?id=${id}` : page || "/pages/conversations.html",
-      tag: id ? `chat-${id}` : tag || "waiting",
+      tag: mention ? `mention-${id}` : id ? `chat-${id}` : tag || "waiting",
     },
   };
 }

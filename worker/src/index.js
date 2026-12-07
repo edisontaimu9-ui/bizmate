@@ -19,7 +19,7 @@ import { runDueWork } from "./lib/drip.js";
 import { createSequence, listSequences, enrollContacts, stopSequence, updateSequence, deleteSequence } from "./routes/sequences.js";
 import { listSegments, createSegment, deleteSegment } from "./routes/segments.js";
 import { listSavedRepliesRoute, createSavedReplyRoute, updateSavedReplyRoute, deleteSavedReplyRoute } from "./routes/savedReplies.js";
-import { listNotesRoute, addNoteRoute, deleteNoteRoute } from "./routes/conversationNotes.js";
+import { listNotesRoute, addNoteRoute, deleteNoteRoute, listMentionableRoute, presenceRoute } from "./routes/conversationNotes.js";
 import { listRemindersRoute, addReminderRoute, finishReminderRoute, listDueRemindersRoute } from "./routes/reminders.js";
 import { getTeam, postInvite, deleteInvite, joinTeam, patchMember, deleteMember, getActivity, postMoveChats, getTeamNumbers, putMemberNumbers, getTeamChannels, putMemberChannels } from "./routes/team.js";
 import { getAvailability, patchMyAvailability, patchMemberAvailability, patchRouting } from "./routes/routing.js";
@@ -167,6 +167,8 @@ const routes = [
   ["GET", "/api/conversations/:id/notes", listNotesRoute],
   ["POST", "/api/conversations/:id/notes", addNoteRoute],
   ["DELETE", "/api/conversations/:id/notes/:noteId", deleteNoteRoute],
+  ["GET", "/api/conversations/:id/mentionable", listMentionableRoute],
+  ["POST", "/api/conversations/:id/presence", presenceRoute],
   ["GET", "/api/conversations/:id/reminders", listRemindersRoute],
   ["POST", "/api/conversations/:id/reminders", addReminderRoute],
   ["POST", "/api/conversations/:id/reminders/:rid/done", finishReminderRoute],

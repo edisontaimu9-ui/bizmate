@@ -502,6 +502,20 @@ create table if not exists conversation_notes (
 );
 create index if not exists conversation_notes_conv_idx on conversation_notes (conversation_id, created_at);
 alter table conversation_notes enable row level security;
+-- E12: who a note mentions (user ids). Each mentioned member gets a push.
+alter table conversation_notes add column if not exists mentions text[] not null default '{}';
+
+-- E12: who has a chat open right now ("Ali is replying"). One row per person and chat, refreshed by a
+-- heartbeat every ~10 s while the chat page is open. Short lived: rows older than a day are deleted.
+create table if not exists conversation_presence (
+  business_id uuid not null references businesses(id) on delete cascade,
+  conversation_id uuid not null references conversations(id) on delete cascade,
+  uid text not null,
+  seen_at timestamptz not null default now(),
+  typing_at timestamptz,
+  primary key (conversation_id, uid)
+);
+alter table conversation_presence enable row level security;
 
 -- Follow-up reminders on a conversation (C4). The scheduler tick pushes them once
 -- when due (pending -> fired); the owner marks them done.
