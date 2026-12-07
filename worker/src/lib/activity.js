@@ -7,7 +7,7 @@ import { personName } from "./assignment.js";
 const KEEP = 500;
 export const ACTIONS = [
   "invite_created", "invite_revoked", "member_joined", "role_changed", "member_removed",
-  "chats_moved", "routing_changed", "availability_set", "numbers_set",
+  "chats_moved", "routing_changed", "availability_set", "numbers_set", "channels_set",
   "customers_merged", "customers_unmerged", "customers_auto_linked", "assistant_set",
 ];
 

@@ -46,13 +46,17 @@ export async function inboxNumbers(request, env) {
   // D3: a limited agent only gets the numbers they cover (fewer than 2 hides the filter).
   if (a.role !== "agent") return json(all);
   const cov = await agentCoverage(env, a.businessId, a.uid);
-  return json(cov ? all.filter((n) => cov.ids.includes(String(n.id))) : all);
+  return json(cov && cov.ids ? all.filter((n) => cov.ids.includes(String(n.id))) : all);
 }
 
 // GET /api/conversations/channels -> [{ id, label }] (channels this business has chats on; fewer than 2 hides the filter)
 export async function inboxChannels(request, env) {
   const a = await actorFrom(request, env);
-  return json(await listInboxChannels(env, a.businessId));
+  const all = await listInboxChannels(env, a.businessId);
+  // E10: a limited agent only gets the channels they cover.
+  if (a.role !== "agent") return json(all);
+  const cov = await agentCoverage(env, a.businessId, a.uid);
+  return json(cov && cov.channels ? all.filter((c) => cov.channels.includes(c.id)) : all);
 }
 
 // GET /api/conversations/counts -> { mine, unassigned, all, you } (open chats; an agent's "all" is only what they can see)

@@ -162,14 +162,17 @@ async function sendOne(env, sub, message) {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// The audience query for one chat. withNumbers adds the D3 number coverage for free chats.
-function chatTargetsSql(withNumbers) {
-  const free = withNumbers
-    ? `(m.available and (not m.numbers_limited or exists (select 1 from number_members nm
+// The audience query for one chat. level 0 = the C7 rule, 1 adds the D3 number coverage for free chats
+// (WhatsApp chats only), 2 adds the E10 channel coverage.
+function chatTargetsSql(level) {
+  const numbers = `(not m.numbers_limited or (select coalesce(channel, 'whatsapp') from ch) <> 'whatsapp' or exists (select 1 from number_members nm
           where nm.business_id = $1 and nm.uid = m.uid
-            and nm.number_id = coalesce((select number_id from ch), (select d.id from whatsapp_numbers d where d.business_id = $1 and d.is_default limit 1)))))`
-    : "m.available";
-  return `with ch as (select assigned_to, number_id from conversations where id = $2 and business_id = $1)
+            and nm.number_id = coalesce((select number_id from ch), (select d.id from whatsapp_numbers d where d.business_id = $1 and d.is_default limit 1))))`;
+  const channels = `(not m.channels_limited or exists (select 1 from channel_members cm
+          where cm.business_id = $1 and cm.uid = m.uid
+            and cm.channel = (select coalesce(channel, 'whatsapp') from ch)))`;
+  const free = level === 0 ? "m.available" : level === 1 ? `(m.available and ${numbers})` : `(m.available and ${numbers} and ${channels})`;
+  return `with ch as (select assigned_to, number_id, channel from conversations where id = $2 and business_id = $1)
        select s.* from push_subscriptions s
          join business_members m on m.uid = s.user_uid and m.business_id = s.business_id
         where s.business_id = $1
@@ -196,13 +199,18 @@ export async function selectPushTargets(env, businessId, opts) {
   }
   const chatId = String(o.conversationId || "");
   if (UUID_RE.test(chatId)) {
-    // D3: for a chat nobody holds, an agent limited to some WhatsApp numbers only hears about the numbers they cover.
-    // Without the D3 table the first query fails and the second (the C7 rule) runs, so nothing breaks before the SQL.
+    // D3 and E10: for a chat nobody holds, an agent limited to some WhatsApp numbers or channels only hears about the ones they cover.
+    // Without the E10 columns the first query fails and the D3 one runs, without the D3 columns the C7 rule runs, so nothing breaks before the SQL.
     try {
-      return await query(env, chatTargetsSql(true), [businessId, chatId]);
+      return await query(env, chatTargetsSql(2), [businessId, chatId]);
     } catch (err) {
-      console.error("push: number coverage audience failed, using the plain one", err instanceof Error ? err.message : String(err));
-      return query(env, chatTargetsSql(false), [businessId, chatId]);
+      console.error("push: channel coverage audience failed, using the number one", err instanceof Error ? err.message : String(err));
+      try {
+        return await query(env, chatTargetsSql(1), [businessId, chatId]);
+      } catch (err2) {
+        console.error("push: number coverage audience failed, using the plain one", err2 instanceof Error ? err2.message : String(err2));
+        return query(env, chatTargetsSql(0), [businessId, chatId]);
+      }
     }
   }
   return query(

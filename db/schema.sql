@@ -735,6 +735,20 @@ create index if not exists number_members_business_uid_idx on number_members (bu
 alter table number_members enable row level security;
 alter table business_members add column if not exists numbers_limited boolean not null default false;
 
+-- E10: which channels (whatsapp, web, telegram) an agent covers. business_members.channels_limited
+-- = false (the default) means every channel, so nothing changes until a manager limits an agent.
+-- When it is true the agent covers only the channels in channel_members (a limited agent with no
+-- rows covers none). The number limit above only judges WhatsApp chats. Run each statement as its own call.
+create table if not exists channel_members (
+  business_id uuid not null references businesses(id) on delete cascade,
+  uid text not null references business_members(uid) on delete cascade,
+  channel text not null,
+  created_at timestamptz not null default now(),
+  primary key (business_id, uid, channel)
+);
+alter table channel_members enable row level security;
+alter table business_members add column if not exists channels_limited boolean not null default false;
+
 -- D2b: one open chat per customer AND number (a null number counts as one "no number" slot).
 -- Run in this order, each as its own call. The new index is created first so a customer is
 -- never unprotected; the old per-customer index is dropped last. Until the drop is run, the

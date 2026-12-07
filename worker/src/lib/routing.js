@@ -2,7 +2,7 @@ import { query } from "./db.js";
 import { HttpError } from "./http.js";
 import { pushToBusiness } from "./webpush.js";
 import { customerLabel } from "./phoneMask.js";
-import { coverageMap, agentCovers } from "./numberAccess.js";
+import { coverageMap, agentCoversChat } from "./numberAccess.js";
 
 // Availability, workload and automatic routing (C7).
 //
@@ -21,9 +21,10 @@ import { coverageMap, agentCovers } from "./numberAccess.js";
 //  - Nobody can take it: the chat stays unassigned and is marked awaiting_route.
 //    The scheduler tick (and an agent turning Available) assigns it later.
 //  - Manual assignment (C6) ignores availability and the cap on purpose.
-//  - D3: an agent limited to some WhatsApp numbers is only a candidate for chats of those
-//    numbers (a chat with no number counts for the default number). A chat nobody covers
-//    stays waiting and does not hold up the chats behind it.
+//  - D3: an agent limited to some WhatsApp numbers is only a candidate for WhatsApp chats of
+//    those numbers (a chat with no number counts for the default number).
+//  - E10: an agent limited to some channels is only a candidate for chats of those channels.
+//    A chat nobody covers stays waiting and does not hold up the chats behind it.
 
 export const ROUTING_MODES = ["off", "round_robin", "least_busy"];
 export const DEFAULT_ROUTING = { mode: "off", max_open: 10, sticky: true };
@@ -169,7 +170,7 @@ async function loadPool(env, businessId) {
   );
   if (!rows.length) return null;
   const first = rows[0];
-  const cover = await coverageMap(env, businessId); // never throws; empty = every agent covers every number
+  const cover = await coverageMap(env, businessId); // never throws; empty = every agent covers everything
   return {
     cover,
     settings: { mode: first.mode, max_open: Number(first.max_open), sticky: first.sticky === true || first.sticky === "t" || first.sticky === "true" },
@@ -232,8 +233,8 @@ async function markWaiting(env, businessId, conversationId) {
 
 // Tries the best candidates in order. Returns the updated row, or null.
 async function routeWith(env, businessId, conversation, pool) {
-  // Only agents who cover this chat's number (checked before any query, so a chat nobody covers costs nothing).
-  const agents = pool.agents.filter((a) => agentCovers(pool.cover, a.uid, conversation.number_id));
+  // Only agents who cover this chat's channel and number (checked before any query, so a chat nobody covers costs nothing).
+  const agents = pool.agents.filter((a) => agentCoversChat(pool.cover, a.uid, conversation));
   if (!agents.length) return null;
   const prev = pool.settings.sticky ? await previousHolder(env, businessId, conversation) : null;
   const ranked = rankCandidates(pool.settings, agents, prev);
@@ -272,10 +273,10 @@ export async function routeWaiting(env, businessId, limit = TOGGLE_CHATS, opts =
   const pool = await loadPool(env, businessId);
   if (!pool || !pool.agents.length) return 0;
   const n = Math.max(1, Math.min(10, Math.floor(Number(limit)) || 1));
-  // Look at more chats than we will route: with D3 the oldest ones may be on a number nobody available covers.
+  // Look at more chats than we will route: with D3 and E10 the oldest ones may be on a number or channel nobody available covers.
   const waiting = await query(
     env,
-    `select c.id, c.customer_id, c.status, c.assigned_to, c.number_id, cu.name as customer_name
+    `select c.id, c.customer_id, c.status, c.assigned_to, c.number_id, c.channel, cu.name as customer_name
        from conversations c left join customers cu on cu.id = c.customer_id and cu.business_id = c.business_id
       where c.business_id = $1 and c.status = 'human' and c.assigned_to is null and c.awaiting_route
       order by coalesce(c.last_message_at, c.created_at) asc
@@ -315,8 +316,9 @@ const SWEEP_SQL_PLAIN = `select r.business_id from routing_settings r
                    where c.business_id = r.business_id and c.status = 'human' and c.assigned_to is null and c.awaiting_route) asc
         limit 1`;
 
-// D3: only businesses with a waiting chat that an available agent under the cap can really take.
-const SWEEP_SQL_NUMBERS = `with cand as (
+// D3 (and E10 when withChannels): only businesses with a waiting chat that an available agent under the cap can really take.
+// The number limit only judges WhatsApp chats. Each level needs its own columns, so a failed level falls back to the next.
+const sweepSql = (withChannels) => `with cand as (
         select c.business_id, coalesce(c.last_message_at, c.created_at) as t
           from routing_settings r
           join conversations c on c.business_id = r.business_id and c.status = 'human' and c.assigned_to is null and c.awaiting_route
@@ -324,9 +326,14 @@ const SWEEP_SQL_NUMBERS = `with cand as (
          where r.mode <> 'off'
            and (select count(*) from conversations x where x.business_id = m.business_id and x.assigned_to = m.uid and x.status <> 'closed') < r.max_open
            and (not m.numbers_limited
+                or coalesce(c.channel, 'whatsapp') <> 'whatsapp'
                 or exists (select 1 from number_members nm
                             where nm.business_id = m.business_id and nm.uid = m.uid
-                              and nm.number_id = coalesce(c.number_id, (select d.id from whatsapp_numbers d where d.business_id = c.business_id and d.is_default limit 1))))
+                              and nm.number_id = coalesce(c.number_id, (select d.id from whatsapp_numbers d where d.business_id = c.business_id and d.is_default limit 1))))${withChannels ? `
+           and (not m.channels_limited
+                or exists (select 1 from channel_members cm
+                            where cm.business_id = m.business_id and cm.uid = m.uid
+                              and cm.channel = coalesce(c.channel, 'whatsapp')))` : ""}
       )
       select business_id from cand group by business_id order by min(t) asc limit 1`;
 
@@ -337,10 +344,15 @@ export async function runRoutingSweep(env) {
   try {
     let rows;
     try {
-      rows = await query(env, SWEEP_SQL_NUMBERS);
+      rows = await query(env, sweepSql(true));
     } catch (err) {
-      console.error("routing sweep: number coverage query failed, using the plain one", msg(err));
-      rows = await query(env, SWEEP_SQL_PLAIN);
+      console.error("routing sweep: channel coverage query failed, using the number one", msg(err));
+      try {
+        rows = await query(env, sweepSql(false));
+      } catch (err2) {
+        console.error("routing sweep: number coverage query failed, using the plain one", msg(err2));
+        rows = await query(env, SWEEP_SQL_PLAIN);
+      }
     }
     if (!rows.length) return 0;
     return await routeWaiting(env, rows[0].business_id, SWEEP_CHATS, { notify: true });

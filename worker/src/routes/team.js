@@ -7,6 +7,7 @@ import { permissionTable } from "../lib/permissions.js";
 import { recordActivity, listActivity } from "../lib/activity.js";
 import { pushToBusiness } from "../lib/webpush.js";
 import { listCoverage, setCoverage } from "../lib/numberAccess.js";
+import { listChannelCoverage, setChannelCoverage } from "../lib/channelAccess.js";
 
 async function actor(request, env, roles = MANAGER_UP) {
   const { uid } = await requireAuth(request, env);
@@ -109,5 +110,25 @@ export async function putMemberNumbers(request, env, params) {
   if (body.numberIds !== null && !Array.isArray(body.numberIds)) throw new HttpError("numberIds must be a list or null", 422);
   const out = await setCoverage(env, a.businessId, params.uid, body.numberIds);
   await recordActivity(env, a.businessId, a.uid, "numbers_set", { target: params.uid, detail: { all: !out.limited, count: out.numberIds.length } });
+  return json(out);
+}
+
+// GET /api/team/channels -> { channels: [{id, label}], members: [{uid, limited, channels}] }  (owner and manager)
+// E10: which channels each agent covers. limited false = every channel. channels lists only the
+// channels the business uses (chats or a connection), so fewer than 2 means no controls.
+export async function getTeamChannels(request, env) {
+  const a = await actor(request, env);
+  return json(await listChannelCoverage(env, a.businessId));
+}
+
+// PATCH /api/team/members/:uid/channels { channels: ["whatsapp", "web", "telegram"] | null }  (owner and manager, agents only)
+// null = every channel. A list = only those channels (at least one).
+export async function putMemberChannels(request, env, params) {
+  const a = await actor(request, env);
+  const body = await request.json().catch(() => ({}));
+  if (!Object.prototype.hasOwnProperty.call(body, "channels")) throw new HttpError("channels is required (a list of channel names, or null for every channel)", 422);
+  if (body.channels !== null && !Array.isArray(body.channels)) throw new HttpError("channels must be a list or null", 422);
+  const out = await setChannelCoverage(env, a.businessId, params.uid, body.channels);
+  await recordActivity(env, a.businessId, a.uid, "channels_set", { target: params.uid, detail: { all: !out.limited, count: out.channels.length } });
   return json(out);
 }

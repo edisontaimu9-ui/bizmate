@@ -1,5 +1,6 @@
 import { query } from "./db.js";
 import { HttpError } from "./http.js";
+import { readChannelCoverage, readChannelMap } from "./channelAccess.js";
 
 // D3: which WhatsApp numbers an agent covers.
 //
@@ -10,6 +11,9 @@ import { HttpError } from "./http.js";
 //  - numbers_limited = true: the agent covers only the numbers in number_members. A
 //    limited agent with no rows covers nothing (removing a number never widens access).
 //  - A chat with no number_id belongs to the business default number.
+//  - E10: the number limit only judges WhatsApp chats (a web or Telegram chat has no WhatsApp
+//    number). The agent's channel limit (channelAccess.js) is merged into the same cov object,
+//    so one read answers both and both must pass.
 //  - A limited agent sees a chat only if it is assigned to them (always, so a chat a
 //    manager gave them never disappears) or if nobody holds it and its number is one
 //    they cover. Routing and the unassigned push only pick agents who cover the number.
@@ -26,8 +30,8 @@ function msg(err) {
 
 const truthy = (v) => v === true || v === "t" || v === "true";
 
-// null = covers every number. Otherwise { ids: [whatsapp_numbers.id], defaultId }.
-export async function agentCoverage(env, businessId, uid) {
+// D3 part: null = covers every number. Otherwise { ids: [whatsapp_numbers.id], defaultId }.
+async function numberCoverage(env, businessId, uid) {
   try {
     const rows = await query(
       env,
@@ -47,8 +51,20 @@ export async function agentCoverage(env, businessId, uid) {
   }
 }
 
-// Every limited agent of the business at once, for routing. Map uid -> ids[] (only limited agents are in it).
-export async function coverageMap(env, businessId) {
+// What one person covers. null = every number and every channel (nothing limited).
+// Otherwise { ids: [number ids] | null, defaultId, channels: [names] | null } (null = no limit of that kind).
+// Both reads fail open on their own, so a missing E10 table never undoes the D3 limit.
+export async function agentCoverage(env, businessId, uid) {
+  const [n, c] = await Promise.all([numberCoverage(env, businessId, uid), readChannelCoverage(env, businessId, uid)]);
+  if (!n && !c) return null;
+  return { ids: n ? n.ids : null, defaultId: n ? n.defaultId : null, channels: c };
+}
+
+// Every limited agent of the business at once, for routing.
+// map: uid -> { ids: [number ids] | null, channels: [names] | null } (only limited agents are in it).
+async function numberMap(env, businessId) {
+  const map = new Map();
+  let defaultId = null;
   try {
     const rows = await query(
       env,
@@ -59,35 +75,58 @@ export async function coverageMap(env, businessId) {
       [businessId]
     );
     const defRows = await query(env, "select id::text as id from whatsapp_numbers where business_id = $1 and is_default limit 1", [businessId]);
-    const map = new Map();
     for (const r of rows) map.set(r.uid, String(r.ids || "").split(",").filter(Boolean));
-    return { map, defaultId: defRows.length ? defRows[0].id : null };
+    defaultId = defRows.length ? defRows[0].id : null;
   } catch (err) {
     console.error("number coverage map read failed:", msg(err));
-    return { map: new Map(), defaultId: null };
+    map.clear();
   }
+  return { map, defaultId };
 }
 
-// Does this coverage include the chat's number? cov null = every number.
-export function coversNumber(cov, numberId) {
+export async function coverageMap(env, businessId) {
+  const [n, c] = await Promise.all([numberMap(env, businessId), readChannelMap(env, businessId)]);
+  const map = new Map();
+  for (const uid of new Set([...n.map.keys(), ...c.keys()])) {
+    map.set(uid, { ids: n.map.has(uid) ? n.map.get(uid) : null, channels: c.has(uid) ? c.get(uid) : null });
+  }
+  return { map, defaultId: n.defaultId };
+}
+
+const channelOfChat = (chat) => (chat && typeof chat.channel === "string" && chat.channel ? chat.channel : "whatsapp");
+
+// Does this coverage include this chat (its channel and, for WhatsApp, its number)? cov null = everything.
+// chat = { channel, number_id }. A missing channel counts as WhatsApp, like every older row.
+export function coversChat(cov, chat) {
   if (!cov) return true;
-  const effective = numberId || cov.defaultId;
-  return !!effective && cov.ids.includes(String(effective));
+  const channel = channelOfChat(chat);
+  if (cov.channels && !cov.channels.includes(channel)) return false;
+  if (cov.ids && channel === "whatsapp") {
+    const effective = (chat && chat.number_id) || cov.defaultId;
+    return !!effective && cov.ids.includes(String(effective));
+  }
+  return true;
 }
 
-// For the routing pool: uid -> does this agent cover this number?
-export function agentCovers(pool, uid, numberId) {
+// For the routing pool: uid -> does this agent cover this chat?
+export function agentCoversChat(pool, uid, chat) {
   if (!pool || !pool.map || !pool.map.has(uid)) return true;
-  const effective = numberId || pool.defaultId;
-  return !!effective && pool.map.get(uid).includes(String(effective));
+  const e = pool.map.get(uid);
+  return coversChat({ ids: e.ids, defaultId: pool.defaultId, channels: e.channels }, chat);
 }
 
-// SQL for "this chat's number is covered". alias = the conversations alias,
+// SQL for "this chat is covered". alias = the conversations alias,
 // add pushes a value and returns its $n. Pass a non-null cov.
 export function coverageClause(cov, alias, add) {
-  const ids = add(cov.ids.join(","));
-  const def = add(cov.defaultId);
-  return `coalesce(${alias}.number_id, ${def}::uuid) = any(string_to_array(${ids}, ',')::uuid[])`;
+  const parts = [];
+  const ch = `coalesce(${alias}.channel, 'whatsapp')`;
+  if (cov.channels) parts.push(`${ch} = any(string_to_array(${add(cov.channels.join(","))}, ','))`);
+  if (cov.ids) {
+    const ids = add(cov.ids.join(","));
+    const def = add(cov.defaultId);
+    parts.push(`(${ch} <> 'whatsapp' or coalesce(${alias}.number_id, ${def}::uuid) = any(string_to_array(${ids}, ',')::uuid[]))`);
+  }
+  return parts.length ? `(${parts.join(" and ")})` : "true";
 }
 
 // Checks a list of numbers for "set which numbers this agent covers" and returns clean ids.

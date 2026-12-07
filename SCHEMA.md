@@ -131,3 +131,13 @@ them, or if it is unassigned and its number is covered (`worker/src/lib/numberAc
 used by `assignment.js`, the inbox query, counts, reminders, routing and the push audience).
 `GET /api/team/numbers` and `PATCH /api/team/members/:uid/numbers { numberIds }` (owner and
 manager; `null` = every number) manage it; activity action `numbers_set`.
+
+E10: `business_members.channels_limited` (boolean, default false) and the table `channel_members`
+(`business_id`, `uid` references `business_members(uid)` on delete cascade, `channel` text,
+primary key `(business_id, uid, channel)`) say which channels (whatsapp, web, telegram) an
+agent covers. `channels_limited = false` means every channel; when true the agent covers only
+the listed channels (no rows = none). The D3 number limit now only judges WhatsApp chats, so a
+web or Telegram chat is never hidden by a number limit. Both limits must pass
+(`worker/src/lib/channelAccess.js`, merged into the same coverage object by `numberAccess.js`).
+`GET /api/team/channels` and `PATCH /api/team/members/:uid/channels { channels }` (owner and
+manager; `null` = every channel) manage it; activity action `channels_set`.

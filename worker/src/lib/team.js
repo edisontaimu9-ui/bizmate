@@ -172,7 +172,7 @@ export async function moveChats(env, businessId, actor, fromUid, to) {
     if (!d) throw new HttpError("That person is not on this team", 422);
     if (d.uid === from.uid) throw new HttpError("Pick a different person", 422);
   }
-  // D3: a limited agent only gets the chats of numbers they cover. The others stay where they are.
+  // D3 and E10: a limited agent only gets the chats of numbers and channels they cover. The others stay where they are.
   const destCov = dest === null ? null : await agentCoverage(env, businessId, dest);
   const values = [businessId, from.uid, dest, actor.uid];
   const add = (v) => { values.push(v); return `$${values.length}`; };
