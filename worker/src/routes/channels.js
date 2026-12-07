@@ -6,6 +6,7 @@ import { TOKEN_RE, tgCall, botByBusiness, botByWebhookKey, sealBot, randomHex, n
 import { isKnownChannel } from "../lib/channels/index.js";
 import { assistantMap, setAssistantEnabled } from "../lib/channelSettings.js";
 import { recordActivity } from "../lib/activity.js";
+import { loadStartChips, cleanChips, saveStartChips, MAX_CHIPS, LABEL_MAX, TEXT_MAX } from "../lib/startChips.js";
 
 // E3: the Channels page. GET lists every channel's state (owner and manager). Connecting or
 // disconnecting Telegram is owner only, because it handles the bot token.
@@ -31,11 +32,12 @@ function telegramShape(row) {
 export async function getChannels(request, env) {
   const { uid } = await requireAuth(request, env);
   const { businessId, role } = await requireMember(env, uid, MANAGER_UP);
-  const [wa, web, tg, assistant] = await Promise.all([
+  const [wa, web, tg, assistant, chips] = await Promise.all([
     whatsappConnected(env, businessId),
     query(env, "select enabled, public_key from widget_settings where business_id = $1", [businessId]).catch(() => []),
     query(env, "select username, bot_name, connected_at from telegram_bots where business_id = $1", [businessId]).catch(() => []),
     assistantMap(env, businessId), // E6: { whatsapp, web, telegram } true = automatic replies on
+    loadStartChips(env, businessId), // E9b: never throws
   ]);
   return json({
     role,
@@ -43,7 +45,25 @@ export async function getChannels(request, env) {
     web: { enabled: Boolean(web[0] && web[0].enabled) },
     telegram: telegramShape(tg[0]),
     assistant,
+    start_chips: { chips, max: MAX_CHIPS, label_max: LABEL_MAX, text_max: TEXT_MAX },
   });
+}
+
+// PATCH /api/channels/start-chips   { chips: [{ id?, label, text }] }   (owner, manager)
+// E9b: replaces the whole list of start chips (an empty list clears it). At most 4.
+export async function setStartChips(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const { businessId } = await requireMember(env, uid, MANAGER_UP);
+  const body = await request.json().catch(() => ({}));
+  const existing = await loadStartChips(env, businessId);
+  const chips = cleanChips(body && body.chips, existing);
+  try {
+    await saveStartChips(env, businessId, chips, uid);
+  } catch (err) {
+    console.error("start chips save failed:", err instanceof Error ? err.message : String(err));
+    throw new HttpError("Could not save this. If it keeps failing, the start_chips table may not exist yet (run the E9b SQL).", 500);
+  }
+  return json({ chips });
 }
 
 // PATCH /api/channels/assistant   { channel: "whatsapp" | "web" | "telegram", enabled: boolean }   (owner, manager)

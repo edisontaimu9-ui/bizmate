@@ -30,6 +30,7 @@ function render(s) {
   show("tg-refresh", tg.connected && owner);
   if (tg.connected) $("tg-open").href = `https://t.me/${encodeURIComponent(tg.username)}`;
   renderAssistant(s.assistant || {});
+  renderChips(s.start_chips);
 }
 
 const AS_CHANNELS = [
@@ -76,6 +77,85 @@ async function setAssistant(channel, label, enabled, btn) {
     btn.disabled = false;
   }
 }
+
+// E9b: quick start buttons. Rows are label + text; an existing button keeps its id so old Telegram
+// keyboards keep working after an edit. Built with textContent and values only.
+let chipLimits = { max: 4, label_max: 30, text_max: 200 };
+
+function chipRow(chip) {
+  const row = document.createElement("div");
+  row.className = "ch-row";
+  row.style.cssText = "padding:8px 0;border-top:1px solid #e3ebe9";
+  if (chip.id) row.dataset.id = chip.id;
+  const label = document.createElement("input");
+  label.type = "text";
+  label.className = "ch-label";
+  label.maxLength = chipLimits.label_max;
+  label.placeholder = "Button label, for example Prices";
+  label.setAttribute("aria-label", "Button label");
+  label.value = chip.label || "";
+  const text = document.createElement("input");
+  text.type = "text";
+  text.className = "ch-text";
+  text.maxLength = chipLimits.text_max;
+  text.placeholder = "What it sends, for example What are your prices?";
+  text.setAttribute("aria-label", "Text the button sends");
+  text.style.marginTop = "6px";
+  text.value = chip.text || "";
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "small-btn danger-btn";
+  remove.style.marginTop = "6px";
+  remove.textContent = "Remove";
+  remove.addEventListener("click", () => {
+    row.remove();
+    syncChipAdd();
+  });
+  row.append(label, text, remove);
+  return row;
+}
+
+function syncChipAdd() {
+  $("ch-add").style.display = $("ch-rows").children.length >= chipLimits.max ? "none" : "";
+}
+
+function renderChips(sc) {
+  if (!sc) return;
+  chipLimits = { max: sc.max || 4, label_max: sc.label_max || 30, text_max: sc.text_max || 200 };
+  const box = $("ch-rows");
+  box.textContent = "";
+  for (const chip of sc.chips || []) box.append(chipRow(chip));
+  syncChipAdd();
+}
+
+$("ch-add").addEventListener("click", () => {
+  if ($("ch-rows").children.length >= chipLimits.max) return;
+  $("ch-rows").append(chipRow({}));
+  syncChipAdd();
+});
+
+$("ch-save").addEventListener("click", async () => {
+  const btn = $("ch-save");
+  $("ch-error").textContent = "";
+  const chips = [];
+  for (const row of $("ch-rows").children) {
+    const item = { label: row.querySelector(".ch-label").value.trim(), text: row.querySelector(".ch-text").value.trim() };
+    if (row.dataset.id) item.id = row.dataset.id;
+    if (!item.label && !item.text) continue; // an unfilled row is dropped
+    chips.push(item);
+  }
+  btn.disabled = true;
+  try {
+    const r = await apiFetch("/api/channels/start-chips", { method: "PATCH", body: { chips } });
+    renderChips({ ...chipLimits, chips: r.chips });
+    btn.textContent = "Saved";
+    setTimeout(() => { btn.textContent = "Save buttons"; }, 2500);
+  } catch (err) {
+    $("ch-error").textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 async function load() {
   try {

@@ -10,6 +10,7 @@ import { alertAfterInbound } from "../lib/channelAlerts.js";
 import { webSource, recordSource } from "../lib/source.js";
 import { forwardChannelToOwner } from "../lib/ownerRelay.js";
 import { LOADER_JS } from "../lib/widgetLoader.js";
+import { loadStartChips } from "../lib/startChips.js";
 import { chatPageHtml, chatPageHeaders } from "../lib/widgetPage.js";
 import {
   KEY_RE, VISITOR_RE, MID_RE, loadWidget, publicConfig, visitorExternalId, widgetMessage,
@@ -71,7 +72,9 @@ export async function widgetPage(request, env, params) {
 export async function widgetConfig(request, env, params) {
   await enforceRateLimit(env, "RL_API", `widget:${ipOf(request)}`);
   const w = await loadWidget(env, params.key);
-  return json(publicConfig(w));
+  // E9b: the owner's start chips for a new chat (label and text only; never throws, empty means none).
+  const chips = (await loadStartChips(env, w.business_id)).map((c) => ({ label: c.label, text: c.text }));
+  return json({ ...publicConfig(w), chips });
 }
 
 // The visitor's latest web chat (conversation id and status), or null.

@@ -193,10 +193,33 @@ const SCRIPT = `
   }
   function wake() { lastActive = Date.now(); clearTimeout(pollT); if (started) poll(); }
 
+  // E9b: the owner's start chips, shown under the greeting of a new chat. A tap sends the chip text
+  // as a normal message. They go away on a tap and on any message (addMessage and send clear them).
+  function showStartChips() {
+    clearChips();
+    var list = cfg && Array.isArray(cfg.chips) ? cfg.chips : [];
+    if (!list.length) return;
+    var box = document.createElement("div");
+    box.id = "chips";
+    list.forEach(function (c) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = c.label;
+      b.addEventListener("click", function () {
+        var all = box.querySelectorAll("button");
+        for (var i = 0; i < all.length; i++) all[i].disabled = true;
+        send(c.text);
+      });
+      box.appendChild(b);
+    });
+    $("list").appendChild(box);
+    scroll();
+  }
   function showChat() {
     show("s-chat");
     if (!Object.keys(seen).length && !$("greet")) {
       var g = bubble("greet", cfg.greeting); g.id = "greet";
+      showStartChips();
     }
   }
   function start() {

@@ -867,3 +867,14 @@ create table if not exists channel_settings (
   primary key (business_id, channel)
 );
 alter table channel_settings enable row level security;
+
+-- E9b: owner-set start chips (quick reply buttons) for the website chat and Telegram.
+-- One row per business. chips is a jsonb list of { id, label, text }, at most 4. No row means no chips.
+-- Run each statement as its own call.
+create table if not exists start_chips (
+  business_id uuid primary key references businesses(id) on delete cascade,
+  chips jsonb not null default '[]'::jsonb,
+  updated_by text,
+  updated_at timestamptz not null default now()
+);
+alter table start_chips enable row level security;

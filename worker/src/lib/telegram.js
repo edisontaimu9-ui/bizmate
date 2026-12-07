@@ -106,9 +106,10 @@ async function needBot(env, businessId) {
 // choices (E6b, optional): [{ label, value }] shown as an inline keyboard under the LAST part of
 // the text, one button per row. The numbered text stays in the message, so if Telegram refuses
 // the keyboard the same text is sent without it and the customer can still type the number.
+// E9b: a button may carry its own callback data ({ label, data }), used by the start chips.
 export function inlineKeyboard(choices) {
   return {
-    inline_keyboard: choices.map((c) => [{ text: String(c.label).slice(0, 60), callback_data: `q:${c.value}` }]),
+    inline_keyboard: choices.map((c) => [{ text: String(c.label).slice(0, 60), callback_data: c.data || `q:${c.value}` }]),
   };
 }
 
