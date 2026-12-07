@@ -12,6 +12,7 @@ if (getApps().length === 0) initializeApp(firebaseConfig);
 const TZ = "Africa/Blantyre";
 const $ = (id) => document.getElementById(id);
 const rangeEl = $("ar-range");
+const chanEl = $("ar-channel");
 const errEl = $("ar-error");
 const noteEl = $("ar-note");
 const csvPeopleBtn = $("ar-csv-people");
@@ -101,16 +102,38 @@ function render() {
   }
   days.replaceChildren(table);
 
-  noteEl.textContent = `${data.from} to ${data.to}.${data.truncated ? " Very busy range: the data was cut, pick a shorter range for exact numbers." : ""}`;
+  noteEl.textContent = `${data.channel ? `Only chats on ${(chanEl.selectedOptions[0] && chanEl.selectedOptions[0].textContent) || data.channel}. ` : ""}${data.from} to ${data.to}.${data.truncated ? " Very busy range: the data was cut, pick a shorter range for exact numbers." : ""}`;
   csvPeopleBtn.disabled = false;
   csvDaysBtn.disabled = false;
+}
+
+// E11c: the channel choice only shows when the business uses two or more channels.
+function fillChannels(list) {
+  const items = Array.isArray(list) ? list : [];
+  if (items.length < 2) {
+    chanEl.style.display = "none";
+    chanEl.replaceChildren();
+    return;
+  }
+  const keep = chanEl.value;
+  const opts = [["", "All channels"], ...items.map((c) => [c.id, c.label])];
+  chanEl.replaceChildren(...opts.map(([v, t]) => {
+    const o = document.createElement("option");
+    o.value = v;
+    o.textContent = t;
+    return o;
+  }));
+  chanEl.value = opts.some(([v]) => v === keep) ? keep : "";
+  chanEl.style.display = "";
 }
 
 async function load() {
   errEl.textContent = "";
   errEl.classList.remove("visible");
   try {
-    data = await apiFetch(`/api/reports/agents?days=${encodeURIComponent(rangeEl.value)}`);
+    const ch = chanEl.value ? `&channel=${encodeURIComponent(chanEl.value)}` : "";
+    data = await apiFetch(`/api/reports/agents?days=${encodeURIComponent(rangeEl.value)}${ch}`);
+    fillChannels(data.available_channels);
     render();
   } catch (err) {
     data = null;
@@ -180,17 +203,18 @@ export function daysCsv(d) {
 
 csvPeopleBtn.addEventListener("click", () => {
   if (!data) return;
-  download(`bizmate-agents-${data.days}d-${stamp()}.csv`, peopleCsv(data));
+  download(`bizmate-agents-${data.days}d${data.channel ? `-${data.channel}` : ""}-${stamp()}.csv`, peopleCsv(data));
   noteEl.textContent = `Saved ${data.agents.length} person row(s). Times are in seconds, Malawi time.`;
 });
 
 csvDaysBtn.addEventListener("click", () => {
   if (!data) return;
-  download(`bizmate-agents-per-day-${data.days}d-${stamp()}.csv`, daysCsv(data));
+  download(`bizmate-agents-per-day-${data.days}d${data.channel ? `-${data.channel}` : ""}-${stamp()}.csv`, daysCsv(data));
   noteEl.textContent = "Saved the per day file. Times are Malawi time.";
 });
 
 rangeEl.addEventListener("change", load);
+chanEl.addEventListener("change", load);
 $("ar-refresh").addEventListener("click", load);
 onAuthStateChanged(getAuth(), (user) => {
   if (user) load();

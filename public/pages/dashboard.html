@@ -23,6 +23,13 @@
     .step-desc{font-size:13px;color:var(--muted);margin-top:2px}
     .step-go{flex:none;color:var(--teal-dark);font-weight:600;font-size:14px}
     .step.done .step-go{color:var(--muted)}
+    .cs{background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px;margin:20px 0 0}
+    .cs h3{margin:0 0 2px;font-size:15px}
+    .cs-sub{font-size:12px;color:var(--muted);margin-bottom:8px}
+    .cs-row{padding:8px 0;border-top:1px solid var(--border)}
+    .cs-name{font-weight:600;font-size:14px}
+    .cs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:2px 10px;margin-top:4px;font-size:12.5px;color:var(--muted)}
+    .cs-grid b{display:block;color:inherit;font-size:15px}
     .quick{display:flex;gap:10px;margin-top:20px}
     .quick a{flex:1;text-align:center;background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px 8px;font-size:14px;font-weight:600;color:var(--teal-dark);text-decoration:none}
   </style>
@@ -85,6 +92,13 @@
         <div class="step-go" id="g-whatsapp">Connect</div>
       </a>
 
+      <div class="cs" id="cs" style="display:none">
+        <h3>Last 7 days by channel</h3>
+        <div class="cs-sub">Chats started, how many needed a person, how fast your team answered first, leads and appointments.</div>
+        <div id="cs-rows"></div>
+        <a href="team.html" style="font-size:13px;color:var(--teal-dark);font-weight:600;text-decoration:none">Full report on the Team page</a>
+      </div>
+
       <div class="quick">
         <a href="test-chat.html">Try a test chat</a>
         <a href="conversations.html">See conversations</a>
@@ -144,7 +158,60 @@
       $("subtitle").textContent = done === 3
         ? "Your assistant is answering customers."
         : "Finish these steps to get your assistant working.";
+
+      loadChannelSummary();
     });
+
+    // E11c: owner and manager only. The API answers 403 to agents and the card just stays hidden.
+    function dur(sec) {
+      if (sec === null || sec === undefined) return "n/a";
+      const m = Math.round(sec / 60);
+      if (sec < 60) return Math.round(sec) + " s";
+      if (m < 60) return m + " min";
+      const h = Math.floor(m / 60);
+      return h < 24 ? h + " h " + String(m % 60).padStart(2, "0") + " min" : Math.floor(h / 24) + " d " + (h % 24) + " h";
+    }
+    function cell(value, label) {
+      const d = document.createElement("div");
+      const b = document.createElement("b");
+      b.textContent = value;
+      d.append(b, document.createTextNode(label));
+      return d;
+    }
+    async function loadChannelSummary() {
+      try {
+        const r = await apiFetch("/api/reports/channels?days=7");
+        const rows = $("cs-rows");
+        rows.replaceChildren();
+        if (!r.channels.length) {
+          const p = document.createElement("div");
+          p.className = "cs-sub";
+          p.textContent = "No chats in the last 7 days.";
+          rows.append(p);
+        }
+        for (const c of r.channels) {
+          const row = document.createElement("div");
+          row.className = "cs-row";
+          const name = document.createElement("div");
+          name.className = "cs-name";
+          name.textContent = c.label;
+          const grid = document.createElement("div");
+          grid.className = "cs-grid";
+          grid.append(
+            cell(String(c.chats), "chats"),
+            cell(c.withPersonPct === null ? "n/a" : c.withPersonPct + "%", "with a person"),
+            cell(dur(c.first.medianSeconds), "first reply"),
+            cell(String(c.leads), "leads"),
+            cell(String(c.appointments), "appointments")
+          );
+          row.append(name, grid);
+          rows.append(row);
+        }
+        $("cs").style.display = "";
+      } catch (err) {
+        $("cs").style.display = "none";
+      }
+    }
   </script>
   <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=3"></script>

@@ -175,7 +175,9 @@ async function memberNames(env, businessId, keys) {
 }
 
 // Builds the whole report for one business. Never touches message text.
-export async function buildAgentReport(env, businessId, days, nowMs = Date.now()) {
+// E11c: channel (whatsapp, web, telegram) limits the report to staff replies in chats of that channel.
+// null keeps the report exactly as before.
+export async function buildAgentReport(env, businessId, days, nowMs = Date.now(), channel = null) {
   const { fromMs, toMs, days: dayList } = rangeOf(days, nowMs);
   const fromIso = new Date(fromMs).toISOString();
   const leadIso = new Date(fromMs - LEAD_MS).toISOString();
@@ -190,25 +192,28 @@ export async function buildAgentReport(env, businessId, days, nowMs = Date.now()
   } catch {
     notApp = "";
   }
-  const staffChats = `select distinct conversation_id from messages
-                       where business_id = $1::uuid and sender = 'owner'${notApp} and created_at >= $2::timestamptz and created_at < $3::timestamptz`;
+  // n = the placeholder number of the channel value in the query that uses this text.
+  const staffChats = (n) => `select distinct conversation_id from messages
+                       where business_id = $1::uuid and sender = 'owner'${notApp} and created_at >= $2::timestamptz and created_at < $3::timestamptz${
+                         channel ? ` and conversation_id in (select id from conversations where business_id = $1::uuid and channel = $${n})` : ""
+                       }`;
   const [rows, prior] = await Promise.all([
     query(
       env,
       `select conversation_id::text as conversation_id, sender, sent_by, created_at
          from messages
         where business_id = $1::uuid and created_at >= $4::timestamptz and created_at < $3::timestamptz
-          and conversation_id in (${staffChats})
+          and conversation_id in (${staffChats(5)})
         order by conversation_id, created_at, id
         limit ${MAX_MESSAGES}`,
-      [businessId, fromIso, toIso, leadIso]
+      channel ? [businessId, fromIso, toIso, leadIso, channel] : [businessId, fromIso, toIso, leadIso]
     ),
     query(
       env,
       `select distinct conversation_id::text as conversation_id from messages
         where business_id = $1::uuid and sender = 'owner'${notApp} and created_at < $2::timestamptz
-          and conversation_id in (${staffChats})`,
-      [businessId, fromIso, toIso]
+          and conversation_id in (${staffChats(4)})`,
+      channel ? [businessId, fromIso, toIso, channel] : [businessId, fromIso, toIso]
     ),
   ]);
 
@@ -250,6 +255,7 @@ export async function buildAgentReport(env, businessId, days, nowMs = Date.now()
 
   return {
     days,
+    channel,
     timezone: TZ,
     from: dayList[0],
     to: dayList[dayList.length - 1],
