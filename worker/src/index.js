@@ -12,6 +12,7 @@ import { sendFreeMessage } from "./routes/freeSend.js";
 import { engagementReport, sendsReport } from "./routes/engagementReport.js";
 import { agentReport } from "./routes/agentReport.js";
 import { channelReport } from "./routes/channelReport.js";
+import { channelHealth } from "./routes/channelHealth.js";
 import { getPushKey, subscribePush, unsubscribePush, testPush } from "./routes/push.js";
 import { scheduleTemplate, listScheduled, cancelScheduled } from "./routes/scheduledSends.js";
 import { runDueWork } from "./lib/drip.js";
@@ -194,6 +195,7 @@ const routes = [
   ["POST", "/api/customers/:id/merge", mergeProfiles],
   ["POST", "/api/customer-merges/:id/undo", undoProfileMerge],
 
+  ["GET", "/api/channels/health", channelHealth],
   ["GET", "/api/channels", getChannels],
   ["POST", "/api/channels/telegram", connectTelegram],
   ["POST", "/api/channels/telegram/refresh", refreshTelegram],

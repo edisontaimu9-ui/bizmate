@@ -78,6 +78,14 @@
         <div class="error-text" id="tg-error"></div>
       </div>
 
+      <div class="form-card" id="c-health">
+        <h3>Channel health</h3>
+        <p class="set-hint">A quick check of every channel you have set up. WhatsApp shows the last stored check (see its age). Telegram is checked live each time you open this page. Failed sends are only recorded for WhatsApp templates; Telegram and website chat do not record them.</p>
+        <div id="hl-rows"><p class="set-hint">Checking...</p></div>
+        <button type="button" id="hl-refresh" class="small-btn" style="margin-top:8px">Check again</button>
+        <div class="error-text" id="hl-error"></div>
+      </div>
+
       <div class="form-card" id="c-assistant">
         <h3>Automatic replies</h3>
         <p class="set-hint">Choose where the assistant, your auto-replies, flows and booking answer by themselves. When a channel is off, new messages on it go straight to your team, and the customer gets no automatic reply.</p>
@@ -97,6 +105,7 @@
   </div>
 
   <script type="module" src="../js/channels.js?v=4"></script>
+  <script type="module" src="../js/channel-health.js?v=1"></script>
   <script src="../js/nav.js?v=2"></script>
   <script type="module" src="../js/bell.js?v=3"></script>
 </body>
