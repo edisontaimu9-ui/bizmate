@@ -89,6 +89,12 @@
           <label><input id="s-address" type="checkbox" style="width:auto" /> Ask for a delivery address on every order</label>
           <label><input id="s-chat" type="checkbox" style="width:auto" /> Let customers order in chat</label>
           <div class="item-meta" id="s-chat-hint">Customers pick a product from the menu, choose "Order this", answer a few questions and the order appears here as New. Needs "Let customers browse products in chat" on (see below). Keep "menu" in the menu words.</div>
+          <label><input id="s-notify" type="checkbox" style="width:auto" /> Tell customers about their orders</label>
+          <div class="item-meta">Sends a message in the customer's chat when you confirm, send out, deliver or cancel an order, and lets them type TRACK to see where it is. On WhatsApp it goes as a normal message while the customer's 24 hour window is open. After that it needs an approved Utility template (below). Off until you turn it on.</div>
+          <div id="s-keys" class="item-meta"></div>
+          <label for="s-template">Template for customers outside the 24 hours (optional)</label>
+          <input id="s-template" type="text" maxlength="100" placeholder="e.g. order_update" />
+          <div class="item-meta">Create it on the Templates page as a Utility template with exactly two variables, for example: Update on your order {{1}}: {{2}}. Without it, customers whose window is closed are not messaged and the order's history says so.</div>
           <label for="s-min">Smallest order total (0 for no minimum)</label>
           <input id="s-min" type="number" min="0" step="0.01" />
           <button type="button" id="s-save">Save settings</button>
@@ -147,7 +153,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/orders.js?v=5"></script>
+  <script type="module" src="../js/orders.js?v=6"></script>
   <script src="../js/nav.js?v=4"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>

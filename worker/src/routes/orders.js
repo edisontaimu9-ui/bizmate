@@ -3,6 +3,7 @@ import { requireMember, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { selectOne, insertOne, updateOne } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 import { recordActivity } from "../lib/activity.js";
+import { notifyOrder } from "../lib/orderNotify.js";
 import { pushToBusiness } from "../lib/webpush.js";
 import { profileLabel, searchProfiles } from "../lib/customerProfile.js";
 import {
@@ -43,7 +44,8 @@ async function settingsWithCatalogue(env, businessId, row) {
 
 function settingsView(s) {
   const kw = Array.isArray(s.browse_keywords) && s.browse_keywords.length ? s.browse_keywords : COMMERCE_DEFAULTS.browse_keywords;
-  return { enabled: !!s.enabled, require_address: !!s.require_address, min_order: Number(s.min_order) || 0, browse_enabled: !!s.browse_enabled, browse_meta: !!s.browse_meta, chat_orders: !!s.chat_orders, browse_keywords: kw };
+  return { enabled: !!s.enabled, require_address: !!s.require_address, min_order: Number(s.min_order) || 0, browse_enabled: !!s.browse_enabled, browse_meta: !!s.browse_meta, chat_orders: !!s.chat_orders, browse_keywords: kw,
+    notify_customers: !!s.notify_customers, notify_statuses: Array.isArray(s.notify_statuses) ? s.notify_statuses : COMMERCE_DEFAULTS.notify_statuses, notify_template: String(s.notify_template || "") };
 }
 
 // GET /api/commerce-settings
@@ -146,8 +148,11 @@ export async function createOrderRoute(request, env) {
     assignedTo: chat ? chat.assigned_to || null : null, // the person holding the chat gets the order
     items: priced.items,
   });
-  const o = await orderDetail(env, a.businessId, made.id);
-  return json({ ...o, next_statuses: nextStatuses(o.status) }, 201);
+  // F5: the customer is told their order was received (an order the customer placed in chat already got its reply there).
+  const first = await orderDetail(env, a.businessId, made.id);
+  const notice = await notifyOrder(env, a.businessId, first, "placed", settings);
+  const o = notice ? await orderDetail(env, a.businessId, made.id) : first;
+  return json({ ...o, next_statuses: nextStatuses(o.status), notice: notice ? notice.detail : null }, 201);
 }
 
 // PATCH /api/orders/:id { status?, payment_status?, payment_method?, delivery_address?, note?, tracking_note? }
@@ -197,6 +202,16 @@ export async function patchOrderRoute(request, env, params) {
     }
   }
 
+  // F5: tell the customer what changed (status, payment received, a new tracking note). Skipped when the
+  // owner has not turned it on; the order is already saved either way.
+  let notice = null;
+  const fresh = await loadOrder(env, a.businessId, order.id);
+  if ("status" in body && body.status !== order.status) notice = await notifyOrder(env, a.businessId, fresh, body.status);
+  if (fields.payment_status === "paid") notice = (await notifyOrder(env, a.businessId, fresh, "paid")) || notice;
+  if ("tracking_note" in fields && fields.tracking_note && fields.tracking_note !== order.tracking_note && !("status" in body && body.status !== order.status)) {
+    notice = (await notifyOrder(env, a.businessId, fresh, "tracking")) || notice;
+  }
+
   const o = await orderDetail(env, a.businessId, order.id);
-  return json({ ...o, next_statuses: nextFor(a, o.status) });
+  return json({ ...o, next_statuses: nextFor(a, o.status), notice: notice ? notice.detail : null });
 }

@@ -1,4 +1,5 @@
 import { HttpError } from "./http.js";
+import { cleanNotifyKeys, cleanTemplateName } from "./orderNotify.js";
 
 // F1: pure order rules. No database here, so it is easy to test.
 
@@ -127,7 +128,7 @@ export function checkMinimum(subtotal, settings) {
 
 export function cleanSettingsPatch(b) {
   const d = {};
-  for (const k of ["enabled", "require_address", "browse_enabled", "browse_meta", "chat_orders"]) {
+  for (const k of ["enabled", "require_address", "browse_enabled", "browse_meta", "chat_orders", "notify_customers"]) {
     if (k in b) {
       if (typeof b[k] !== "boolean") throw new HttpError(`${k} must be true or false`, 422);
       d[k] = b[k];
@@ -141,6 +142,17 @@ export function cleanSettingsPatch(b) {
       .filter(Boolean);
     if (!list.length || list.length > 20 || list.some((k) => k.length > 60)) throw new HttpError("Give 1 to 20 words, each up to 60 characters", 422);
     d.browse_keywords = [...new Set(list)];
+  }
+  // F5: which order updates the customer is told about, and the template used outside the 24 hour window.
+  if ("notify_statuses" in b) {
+    const keys = cleanNotifyKeys(b.notify_statuses);
+    if (!keys) throw new HttpError("Unknown update in the list", 422);
+    d.notify_statuses = keys;
+  }
+  if ("notify_template" in b) {
+    const t = cleanTemplateName(b.notify_template);
+    if (t === null) throw new HttpError("A template name uses lower case letters, numbers and underscores only", 422);
+    d.notify_template = t;
   }
   if ("min_order" in b) {
     const n = Number(b.min_order);

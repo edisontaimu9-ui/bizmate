@@ -16,7 +16,7 @@ const MAX_PAY_OPTIONS = 8;
 const HINT = "Reply with the number.";
 
 const CART_WORDS = new Set(["cart", "my cart", "basket", "view cart", "show cart"]);
-const CHECKOUT_WORDS = new Set(["checkout", "check out", "place order", "place my order", "order", "my order"]);
+const CHECKOUT_WORDS = new Set(["checkout", "check out", "place order", "place my order", "order"]);
 
 export function isCartWord(text) { return CART_WORDS.has(normalizeText(text)); }
 export function isCheckoutWord(text) { return CHECKOUT_WORDS.has(normalizeText(text)); }

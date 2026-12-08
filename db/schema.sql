@@ -936,3 +936,6 @@ alter table order_sessions enable row level security;
 
 -- F4: orders can be assigned to a team member.
 alter table orders add column if not exists assigned_to text references business_members(uid) on delete set null, add column if not exists assigned_at timestamptz;
+
+-- F5: tell customers about their orders (switch, which updates, optional template for outside 24 hours).
+alter table commerce_settings add column if not exists notify_customers boolean not null default false, add column if not exists notify_statuses text[] not null default '{placed,confirmed,out_for_delivery,delivered,cancelled}', add column if not exists notify_template text not null default '';

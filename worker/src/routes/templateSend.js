@@ -138,7 +138,7 @@ export function buildTemplate(tpl, params, headerMedia) {
   return template;
 }
 
-async function sendOne(token, phoneNumberId, to, tpl, params, headerMedia) {
+export async function sendOne(token, phoneNumberId, to, tpl, params, headerMedia) {
   const template = buildTemplate(tpl, params, headerMedia);
   try {
     const res = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {

@@ -15,6 +15,7 @@ onAuthStateChanged(getAuth(), (user) => {
 const $ = (id) => document.getElementById(id);
 const LABEL = { draft: "Cart", placed: "New", confirmed: "Confirmed", packed: "Packed", out_for_delivery: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled" };
 const PAY = { unpaid: "Unpaid", paid: "Paid", cod: "Cash on delivery", refunded: "Refunded" };
+const NOTIFY_KEYS = [["placed", "Order received (orders you create here)"], ["confirmed", "Confirmed"], ["packed", "Packed"], ["out_for_delivery", "Out for delivery (or ready to collect)"], ["delivered", "Delivered"], ["cancelled", "Cancelled"], ["paid", "Payment received"], ["tracking", "A new tracking note"]];
 const STEP_BTN = { confirmed: "Confirm", packed: "Mark packed", out_for_delivery: "Out for delivery", delivered: "Mark delivered", cancelled: "Cancel order" };
 
 let role = "";
@@ -104,6 +105,16 @@ function renderSettings(s) {
   $("s-address").checked = !!s.require_address;
   $("s-min").value = s.min_order || 0;
   $("s-chat").checked = !!s.chat_orders;
+  $("s-notify").checked = !!s.notify_customers;
+  $("s-template").value = s.notify_template || "";
+  const keys = $("s-keys");
+  keys.innerHTML = "";
+  for (const [k, label] of NOTIFY_KEYS) {
+    const l = document.createElement("label");
+    l.innerHTML = `<input type="checkbox" data-notify="${k}" style="width:auto" /> ${esc(label)}`;
+    l.querySelector("input").checked = (s.notify_statuses || []).includes(k);
+    keys.appendChild(l);
+  }
   $("s-chat-hint").classList.toggle("error-text", !!s.chat_orders && !s.browse_enabled);
   renderBrowse(s);
   if (s.enabled) {
@@ -127,7 +138,7 @@ async function saveSettings(patch, savedMsg) {
   }
 }
 $("turn-on").addEventListener("click", () => saveSettings({ enabled: true }));
-$("s-save").addEventListener("click", () => saveSettings({ require_address: $("s-address").checked, chat_orders: $("s-chat").checked, min_order: Number($("s-min").value) || 0 }, true));
+$("s-save").addEventListener("click", () => saveSettings({ require_address: $("s-address").checked, chat_orders: $("s-chat").checked, notify_customers: $("s-notify").checked, notify_template: $("s-template").value.trim(), notify_statuses: [...document.querySelectorAll("[data-notify]")].filter((c) => c.checked).map((c) => c.dataset.notify), min_order: Number($("s-min").value) || 0 }, true));
 $("s-off").addEventListener("click", () => {
   if (confirm("Turn orders off? Your existing orders are kept, you just cannot add new ones until you turn it on again.")) saveSettings({ enabled: false });
 });
@@ -328,6 +339,8 @@ function renderDetail(el, o) {
     else if (e.kind === "status") what = `${LABEL[e.from_value] || e.from_value} → ${LABEL[e.to_value] || e.to_value}`;
     else if (e.kind === "payment") what = `Payment: ${PAY[e.from_value] || e.from_value} → ${PAY[e.to_value] || e.to_value}`;
     else if (e.kind === "tracking") what = `Tracking: ${e.detail}`;
+    else if (e.kind === "notify") what = e.detail;
+    else if (e.kind === "assigned") what = e.detail;
     else what = e.detail || e.kind;
     return `<li>${esc(what)} · ${esc(e.actor || "")} · ${esc(when(e.created_at))}</li>`;
   }).join("");
@@ -349,13 +362,16 @@ function renderDetail(el, o) {
     <div class="ord-actions"><button type="button" class="small-btn secondary-btn" data-role="save-track">Save tracking note</button>
       ${o.conversation_id ? `<a class="small-btn secondary-btn" href="conversation.html?id=${encodeURIComponent(o.conversation_id)}">Open chat</a>` : ""}</div>
     <ul class="ord-events">${events}</ul>
+    <div class="item-meta" data-role="notice"></div>
     <div class="error-text" data-role="err"></div>`;
 
   const err = el.querySelector('[data-role="err"]');
   const send = async (body) => {
     err.classList.remove("visible");
     try {
-      renderDetail(el, await apiFetch(`/api/orders/${o.id}`, { method: "PATCH", body }));
+      const updated = await apiFetch(`/api/orders/${o.id}`, { method: "PATCH", body });
+      renderDetail(el, updated);
+      if (updated.notice) el.querySelector('[data-role="notice"]').textContent = updated.notice;
       loadOrders();
       if (body.status === "cancelled") loadProducts();
     } catch (e) {

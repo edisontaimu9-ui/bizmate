@@ -8,6 +8,7 @@ import { handleFlow } from "./flowEngine.js";
 import { handleBooking } from "./bookingEngine.js";
 import { handleBrowse } from "./browse.js";
 import { handleOrder, handleCatalogCart } from "./orderEngine.js";
+import { handleTrack } from "./orderNotify.js";
 import { pushToBusiness } from "./webpush.js";
 import { money } from "./chatFormat.js";
 import { normalizeText } from "./keywordReply.js";
@@ -265,6 +266,17 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
 
     // F2: product browsing (menu, categories, product details). Off until the owner turns it on, and
     // only a trigger word or a running menu is handled: everything else goes on to the assistant.
+    // F5: TRACK, the customer asks where their order is (only when order updates are on).
+    if (!forceMenu) {
+      let tracked = null;
+      try {
+        tracked = await handleTrack(env, businessId, conversation, text, commerceRow);
+      } catch (err) {
+        console.error("track failed", err instanceof Error ? err.message : String(err));
+      }
+      if (tracked) return await saveReply(env, businessId, conversation, customerMessage, tracked, { tracked: true });
+    }
+
     // F3: CART and CHECKOUT (the owner's own keyword rules above win over these words).
     if (!forceMenu) {
       let orderEntry = null;
