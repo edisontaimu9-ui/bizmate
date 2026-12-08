@@ -11,6 +11,9 @@ import { recordTemplateStatus, markTemplateReply } from "../lib/templateStatus.j
 import { pushToBusiness } from "../lib/webpush.js";
 import { customerLabel } from "../lib/phoneMask.js";
 import { inboundText } from "../lib/inboundText.js";
+import { metaInteractive } from "../lib/browse.js";
+import { cartText, productNames, CART_REPLY } from "../lib/cartText.js";
+import { isAllowedPhoneNumberId } from "../lib/credentials.js";
 import { handleCoexistenceChange } from "../lib/coexistenceWebhook.js";
 
 // GET /webhooks/whatsapp — Meta's verification handshake, called once when
@@ -182,7 +185,18 @@ async function handleInboundMessage(env, account, message, contacts) {
     return;
   }
   // Typed text, or the text of a tapped template button / reply button / list row.
-  const text = inboundText(message);
+  let text = inboundText(message);
+  // F2b: a cart sent from the catalogue becomes a text for a person to confirm.
+  let handoff = null;
+  if (message.type === "order") {
+    try {
+      text = cartText(message.order, await productNames(env, businessId, message.order));
+    } catch (err) {
+      console.error("Failed to read catalogue cart:", err instanceof Error ? err.message : String(err));
+      text = "";
+    }
+    if (text) handoff = { reply: CART_REPLY };
+  }
   if (!text) return;
 
   const whatsappNumber = message.from;
@@ -195,6 +209,7 @@ async function handleInboundMessage(env, account, message, contacts) {
     whatsappMessageId: message.id,
     numberId: account.id || null, // D1c: the number this chat came in on
     source: whatsappSource(message), // E4: set when the customer came from a click-to-WhatsApp ad
+    handoff,
   });
 
   // Photos of recommended products, right after the text reply. A product page from the menu (F2)
@@ -208,9 +223,24 @@ async function handleInboundMessage(env, account, message, contacts) {
       }
     }
   };
-  if (result.browsed) await sendPhotos();
+  // F2b: with catalogue messages on, a product list or a single product goes out from the WhatsApp
+  // catalogue. Own Meta app numbers only (a shared number's catalogue is the operator's). If Meta
+  // refuses it, the normal menu below is sent instead.
+  let metaSent = false;
+  if (result.browsed && result.metaList) {
+    try {
+      if (!(await isAllowedPhoneNumberId(env, account.phone_number_id))) {
+        await getChannel("whatsapp").sendInteractive(env, { to: whatsappNumber, interactive: metaInteractive(result.metaList), from: account.phone_number_id });
+        metaSent = true;
+      }
+    } catch (err) {
+      console.error("Failed to send catalogue message, sending the menu:", err instanceof Error ? err.message : String(err));
+    }
+  }
 
-  if (result.assistantMessage) {
+  if (result.browsed && !metaSent) await sendPhotos();
+
+  if (result.assistantMessage && !metaSent) {
     let sent = false;
     // F2: the menu goes out as a WhatsApp list or buttons. If Meta refuses it, the numbered text still works.
     if (result.interactive) {

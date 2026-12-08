@@ -18,16 +18,21 @@ async function actor(request, env) {
   return { uid, businessId, role };
 }
 
+// The settings plus whether a catalogue ID is saved (the Browsing card warns when it is not).
+async function settingsWithCatalogue(env, businessId, row) {
+  const cat = await selectOne(env, "catalog_settings", { business_id: businessId }).catch(() => null);
+  return { ...settingsView(row), catalog_ready: Boolean(cat && String(cat.catalog_id || "").trim()) };
+}
+
 function settingsView(s) {
   const kw = Array.isArray(s.browse_keywords) && s.browse_keywords.length ? s.browse_keywords : COMMERCE_DEFAULTS.browse_keywords;
-  return { enabled: !!s.enabled, require_address: !!s.require_address, min_order: Number(s.min_order) || 0, browse_enabled: !!s.browse_enabled, browse_keywords: kw };
+  return { enabled: !!s.enabled, require_address: !!s.require_address, min_order: Number(s.min_order) || 0, browse_enabled: !!s.browse_enabled, browse_meta: !!s.browse_meta, browse_keywords: kw };
 }
 
 // GET /api/commerce-settings
 export async function getCommerceSettings(request, env) {
   const a = await actor(request, env);
-  const s = await loadCommerce(env, a.businessId);
-  return json(settingsView(s));
+  return json(await settingsWithCatalogue(env, a.businessId, await loadCommerce(env, a.businessId)));
 }
 
 // PATCH /api/commerce-settings { enabled?, require_address?, min_order? }
@@ -38,7 +43,7 @@ export async function patchCommerceSettings(request, env) {
   const row = existing
     ? await updateOne(env, "commerce_settings", { business_id: a.businessId }, { ...data, updated_at: new Date().toISOString() })
     : await insertOne(env, "commerce_settings", { business_id: a.businessId, ...data });
-  return json(settingsView(row));
+  return json(await settingsWithCatalogue(env, a.businessId, row));
 }
 
 async function requireOn(env, businessId) {

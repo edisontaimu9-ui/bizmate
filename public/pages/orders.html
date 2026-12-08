@@ -75,6 +75,8 @@
         <summary><strong>Browsing products in chat</strong></summary>
         <div class="item-meta">Customers send a word like "menu" and pick categories and products by number. On WhatsApp they get a tap list. Prices and stock come from your Products page. Off until you turn it on.</div>
         <label><input id="b-on" type="checkbox" style="width:auto" /> Let customers browse products in chat</label>
+        <label><input id="b-meta" type="checkbox" style="width:auto" /> Show products from my WhatsApp catalogue (own Meta app numbers only)</label>
+        <div class="item-meta" id="b-meta-hint">Customers see your catalogue products with photos and prices inside WhatsApp and can add them to a cart. Needs your catalogue ID saved and synced on the WhatsApp page. A cart they send reaches you in the chat for you to confirm. If anything fails they get the normal numbered menu.</div>
         <label for="b-words">Words that open the menu (separate with commas, the whole message must match)</label>
         <input id="b-words" type="text" />
         <button type="button" id="b-save">Save</button>
@@ -138,7 +140,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/orders.js?v=2"></script>
+  <script type="module" src="../js/orders.js?v=3"></script>
   <script src="../js/nav.js?v=3"></script>
   <script type="module" src="../js/bell.js?v=3"></script>
 </body>

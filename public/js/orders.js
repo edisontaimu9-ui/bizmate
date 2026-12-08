@@ -55,14 +55,17 @@ async function start() {
   }
 }
 
+const META_HINT = $("b-meta-hint").textContent;
 function renderBrowse(s) {
   $("b-on").checked = !!s.browse_enabled;
+  $("b-meta").checked = !!s.browse_meta;
+  $("b-meta-hint").textContent = META_HINT + (s.catalog_ready === false ? " No catalogue ID is saved yet." : "");
   $("b-words").value = (s.browse_keywords || []).join(", ");
 }
 $("b-save").addEventListener("click", async () => {
   hideError();
   try {
-    const s = await apiFetch("/api/commerce-settings", { method: "PATCH", body: { browse_enabled: $("b-on").checked, browse_keywords: $("b-words").value } });
+    const s = await apiFetch("/api/commerce-settings", { method: "PATCH", body: { browse_enabled: $("b-on").checked, browse_meta: $("b-meta").checked, browse_keywords: $("b-words").value } });
     renderBrowse(s);
     $("b-saved").style.display = "block";
     setTimeout(() => { $("b-saved").style.display = "none"; }, 2500);

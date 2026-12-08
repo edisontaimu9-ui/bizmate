@@ -55,7 +55,8 @@ function parseConsentKeyword(text) {
 // using whatsappNumber (externalId is ignored for it), so every existing caller is unchanged.
 // Any other channel must pass externalId (the visitor or chat id) and have a channel adapter.
 // E4: source = { type, details } from lib/source.js (an ad referral, a web page, a start link), or null.
-export async function processInboundMessage(env, businessId, { whatsappNumber, customerName, text, whatsappMessageId, numberId = null, channel = DEFAULT_CHANNEL, externalId = null, source = null }) {
+// handoff = { reply }: hand this chat to a person at once and send that reply (used for a catalogue cart, F2b).
+export async function processInboundMessage(env, businessId, { whatsappNumber, customerName, text, whatsappMessageId, numberId = null, channel = DEFAULT_CHANNEL, externalId = null, source = null, handoff = null }) {
   if (!isKnownChannel(channel)) throw new Error(`Unknown channel: ${channel}`);
   const isWhatsApp = channel === DEFAULT_CHANNEL;
   if (!isWhatsApp && !externalId) throw new Error("externalId is required for this channel");
@@ -137,6 +138,17 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
 
   if (conversation.status === "human") {
     return { conversation, customerMessage, assistantMessage: null };
+  }
+
+  // F2b: a catalogue cart goes straight to a person, with one reply so the customer knows it arrived.
+  // Until orders are placed from chat (F3) this is how a cart is handled.
+  if (handoff && handoff.reply) {
+    await updateOne(env, "conversations", { id: conversation.id }, { status: "human" });
+    const ack = await insertOne(env, "messages", { business_id: businessId, conversation_id: conversation.id, sender: "assistant", text: handoff.reply });
+    const ackUpdates = { last_message_preview: handoff.reply.slice(0, 200), last_message_at: new Date().toISOString() };
+    await updateOne(env, "conversations", { id: conversation.id }, ackUpdates);
+    const routed = await autoRoute(env, businessId, { ...conversation, ...ackUpdates, status: "human" }); // never throws
+    return { conversation: routed, customerMessage, assistantMessage: ack, cartReceived: true };
   }
 
   // E6: the assistant is switched off for this channel (Settings > Channels). Nothing automatic
@@ -253,7 +265,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
         last_message_at: new Date().toISOString(),
       };
       await updateOne(env, "conversations", { id: conversation.id }, updates);
-      return { conversation: { ...conversation, ...updates }, customerMessage, assistantMessage, recommendedMedia, interactive: browse.interactive || null, browsed: true };
+      return { conversation: { ...conversation, ...updates }, customerMessage, assistantMessage, recommendedMedia, interactive: browse.interactive || null, metaList: browse.meta || null, browsed: true };
     }
   }
 

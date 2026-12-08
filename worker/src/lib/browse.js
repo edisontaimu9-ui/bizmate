@@ -116,6 +116,9 @@ function viewList(group, page, multi) {
     interactive: listInteractive(head, "View items", rows, multi ? group.name : "Products"),
     media: [],
     state: { level: "list", cats: null, cat: group.name, page: pg, shown: slice.map((p) => p.id), extras },
+    metaIds: group.products.map((p) => p.id), // F2b: the whole category, not just this page
+    heading: multi ? group.name : "Our products",
+    section: multi ? group.name : "Products",
   };
 }
 
@@ -138,6 +141,7 @@ function viewDetail(p, fromState) {
     interactive: buttonsInteractive(body, [{ id: 1, title: "Back to the list" }, { id: 2, title: "Main menu" }]),
     media,
     state: { level: "detail", cats: null, cat: fromState.cat, page: fromState.page, shown: [p.id] },
+    metaSingle: p.id, // F2b
   };
 }
 
@@ -207,11 +211,66 @@ export function stepBrowse(products, state, input) {
 
 // ---- database side ----
 
+// F2b: a product can be sent from the WhatsApp catalogue only if the catalogue really has it.
+// Sync sends enabled products with a price and an https photo (lib/catalogItems.js), and a product
+// created after the last Sync button press is not in Meta yet. With no sync time on record (the owner
+// uploads the CSV by hand) we trust that the catalogue is up to date.
+export function syncable(p, syncedAt) {
+  if (!p.enabled) return false;
+  const price = Number(p.price);
+  if (p.price == null || !Number.isFinite(price) || price <= 0) return false;
+  if (typeof p.image_url !== "string" || !p.image_url.startsWith("https://")) return false;
+  if (syncedAt && p.created_at && new Date(p.created_at).getTime() > new Date(syncedAt).getTime()) return false;
+  return true;
+}
+
+const META_MAX_ITEMS = 30;
+
+// What to send as catalogue messages for a view, or null (then the normal menu is sent).
+// cfg = { catalogId, syncedAt }. Categories and notes (a bad number) always use the normal menu.
+export function metaFor(view, products, cfg) {
+  if (!cfg || !view || view.noMeta) return null;
+  if (view.state.level === "list" && view.metaIds) {
+    const byId = new Map(products.map((p) => [p.id, p]));
+    const items = view.metaIds.map((id) => byId.get(id)).filter((p) => p && syncable(p, cfg.syncedAt)).slice(0, META_MAX_ITEMS).map((p) => p.id);
+    if (!items.length) return null;
+    return { kind: "list", catalogId: cfg.catalogId, heading: view.heading, section: view.section, items };
+  }
+  if (view.state.level === "detail" && view.metaSingle) {
+    const p = products.find((x) => x.id === view.metaSingle);
+    if (!p || !syncable(p, cfg.syncedAt)) return null;
+    return { kind: "single", catalogId: cfg.catalogId, id: p.id, body: clip(p.description, 300) };
+  }
+  return null;
+}
+
+// The Meta interactive message for metaFor's result.
+export function metaInteractive(meta) {
+  if (meta.kind === "single") {
+    const out = { type: "product", action: { catalog_id: String(meta.catalogId), product_retailer_id: meta.id }, footer: { text: "Reply BACK for the list or MENU" } };
+    if (meta.body) out.body = { text: clip(meta.body, 1000) };
+    return out;
+  }
+  return {
+    type: "product_list",
+    header: { type: "text", text: clip(meta.heading, 60) },
+    body: { text: "Tap an item to see it. You can add items to a cart and send it to us." },
+    footer: { text: "Reply MENU to start again" },
+    action: { catalog_id: String(meta.catalogId), sections: [{ title: clip(meta.section || "Products", 24), product_items: meta.items.map((id) => ({ product_retailer_id: id })) }] },
+  };
+}
+
 export async function loadBrowseSettings(env, businessId) {
   const row = await selectOne(env, "commerce_settings", { business_id: businessId });
   if (!row || !row.browse_enabled) return null;
   const kw = Array.isArray(row.browse_keywords) && row.browse_keywords.length ? row.browse_keywords : DEFAULT_BROWSE_KEYWORDS;
-  return { keywords: kw };
+  let meta = null;
+  if (row.browse_meta) {
+    const cat = await selectOne(env, "catalog_settings", { business_id: businessId });
+    const id = cat && String(cat.catalog_id || "").trim();
+    if (id) meta = { catalogId: id, syncedAt: cat.last_synced_at || null };
+  }
+  return { keywords: kw, meta };
 }
 
 async function saveState(env, businessId, conversationId, state) {
@@ -254,39 +313,42 @@ export async function handleBrowse(env, businessId, conversation, text) {
   const input = parseInput(text);
   const trigger = matchKeywordRule([{ id: 1, enabled: true, match_type: "exact", keywords: settings.keywords }], text);
   let view = null;
+  let products = null;
   if (state && !input && trigger) {
-    view = startView(await loadProducts(env, businessId)); // the trigger word again: start over
+    products = await loadProducts(env, businessId);
+    view = startView(products); // the trigger word again: start over
     if (!view) { await clearState(env, conversation.id); return null; }
   } else if (state) {
     if (!input) {
       await clearState(env, conversation.id); // a normal question: the assistant answers, the menu is closed
       return null;
     }
-    const products = await loadProducts(env, businessId);
+    products = await loadProducts(env, businessId);
     const out = stepBrowse(products, state, input);
     if (!out) { await clearState(env, conversation.id); return null; }
-    if (out.invalid) return finish(env, businessId, conversation, out.view, "Please pick a number from the list, or reply MENU to start again.\n\n");
-    if (out.gone) return finish(env, businessId, conversation, out.view, "That item is no longer available.\n\n");
+    if (out.invalid) return finish(env, businessId, conversation, out.view, "Please pick a number from the list, or reply MENU to start again.\n\n", null);
+    if (out.gone) return finish(env, businessId, conversation, out.view, "That item is no longer available.\n\n", null);
     view = out;
   } else {
     if (!trigger) return null;
-    view = startView(await loadProducts(env, businessId));
+    products = await loadProducts(env, businessId);
+    view = startView(products);
     if (!view) return null; // nothing to show: let the assistant answer
   }
-  return finish(env, businessId, conversation, view, "");
+  return finish(env, businessId, conversation, view, "", metaFor(view, products || [], settings.meta));
 }
 
-async function finish(env, businessId, conversation, view, prefix) {
+async function finish(env, businessId, conversation, view, prefix, meta) {
   const reply = prefix + view.text;
   // The saved reply is what the customer sees, so the session can tell it is still the last thing said.
   await saveState(env, businessId, conversation.id, { ...view.state, reply });
-  return { reply, interactive: view.interactive, media: view.media };
+  return { reply, interactive: view.interactive, media: view.media, meta: meta || null };
 }
 
 function loadProducts(env, businessId) {
   return query(
     env,
-    "select id, name, description, price, currency, category, availability, stock_qty, image_url from products where business_id = $1::uuid and enabled = true order by created_at asc",
+    "select id, name, description, price, currency, category, availability, stock_qty, image_url, enabled, created_at from products where business_id = $1::uuid and enabled = true order by created_at asc",
     [businessId]
   );
 }

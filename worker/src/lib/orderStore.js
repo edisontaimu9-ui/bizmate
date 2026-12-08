@@ -6,7 +6,7 @@ import { OPEN_STATUSES, canMove } from "./orders.js";
 // everything that must happen together (the order, its items, the stock, the
 // first history line) is a single statement with CTEs. Never split these.
 
-export const COMMERCE_DEFAULTS = { enabled: false, require_address: false, min_order: 0, browse_enabled: false, browse_keywords: ["menu", "catalogue", "catalog", "products", "shop", "price list"] };
+export const COMMERCE_DEFAULTS = { enabled: false, require_address: false, min_order: 0, browse_enabled: false, browse_meta: false, browse_keywords: ["menu", "catalogue", "catalog", "products", "shop", "price list"] };
 
 export async function loadCommerce(env, businessId) {
   const row = await selectOne(env, "commerce_settings", { business_id: businessId });

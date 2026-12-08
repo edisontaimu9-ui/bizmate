@@ -925,3 +925,6 @@ alter table order_events enable row level security;
 alter table commerce_settings add column if not exists browse_enabled boolean not null default false, add column if not exists browse_keywords text[] not null default '{menu,catalogue,catalog,products,shop,"price list"}';
 create table if not exists browse_sessions (conversation_id uuid primary key references conversations(id) on delete cascade, business_id uuid not null references businesses(id) on delete cascade, state jsonb not null default '{}'::jsonb, updated_at timestamptz not null default now());
 alter table browse_sessions enable row level security;
+
+-- F2b: send the product menu as WhatsApp catalogue messages (own Meta app numbers with a linked catalogue).
+alter table commerce_settings add column if not exists browse_meta boolean not null default false;
