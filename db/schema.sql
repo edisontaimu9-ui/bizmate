@@ -933,3 +933,6 @@ alter table commerce_settings add column if not exists browse_meta boolean not n
 alter table commerce_settings add column if not exists chat_orders boolean not null default false;
 create table if not exists order_sessions (conversation_id uuid primary key references conversations(id) on delete cascade, business_id uuid not null references businesses(id) on delete cascade, cart jsonb not null default '[]'::jsonb, step jsonb not null default '{}'::jsonb, cart_updated_at timestamptz not null default now(), updated_at timestamptz not null default now());
 alter table order_sessions enable row level security;
+
+-- F4: orders can be assigned to a team member.
+alter table orders add column if not exists assigned_to text references business_members(uid) on delete set null, add column if not exists assigned_at timestamptz;

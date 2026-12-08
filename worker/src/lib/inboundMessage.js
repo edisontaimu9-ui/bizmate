@@ -451,10 +451,10 @@ async function saveReply(env, businessId, conversation, customerMessage, r, extr
 async function orderReply(env, businessId, conversation, customerMessage, r) {
   const out = await saveReply(env, businessId, conversation, customerMessage, r, r.placed ? { orderPlaced: r.placed } : { ordering: true });
   if (r.placed) {
-    await pushToBusiness(env, businessId, {
-      body: `New order #${r.placed.order_no} from ${r.placed.name || "a customer"}: ${money(r.placed.total, r.placed.currency)}.`,
-      conversationId: conversation.id,
-    }); // never throws
+    // The Orders page opens from the tap. Owner and manager always hear it; the person the order went to also does.
+    const body = `New order #${r.placed.order_no} from ${r.placed.name || "a customer"}: ${money(r.placed.total, r.placed.currency)}.`;
+    await pushToBusiness(env, businessId, { body, url: "/pages/orders.html", tag: "new-order" }); // never throws
+    if (r.placed.assigned_to) await pushToBusiness(env, businessId, { body, url: "/pages/orders.html", tag: "new-order", toUid: r.placed.assigned_to });
   }
   return out;
 }

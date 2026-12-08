@@ -62,7 +62,7 @@
 
     <div class="content">
       <div class="page-title">Orders</div>
-      <div class="page-subtitle">Orders for your customers. You create them here for now. Customers ordering in chat comes next.</div>
+      <div class="page-subtitle" id="page-sub">Orders from your customers, placed in chat or created here by you.</div>
       <div class="error-text" id="error-text"></div>
 
       <div class="form-card" id="off-card" style="display:none">
@@ -134,6 +134,11 @@
             <option value="delivered">Delivered</option>
             <option value="cancelled">Cancelled</option>
           </select>
+          <select id="assigned">
+            <option value="">Everyone's orders</option>
+            <option value="mine">Assigned to me</option>
+            <option value="none">Not assigned</option>
+          </select>
           <input id="search" type="search" placeholder="Search name, number or order #" />
         </div>
         <div class="item-list" id="order-list"></div>
@@ -142,8 +147,8 @@
     </div>
   </div>
 
-  <script type="module" src="../js/orders.js?v=4"></script>
-  <script src="../js/nav.js?v=3"></script>
-  <script type="module" src="../js/bell.js?v=3"></script>
+  <script type="module" src="../js/orders.js?v=5"></script>
+  <script src="../js/nav.js?v=4"></script>
+  <script type="module" src="../js/bell.js?v=4"></script>
 </body>
 </html>

@@ -39,7 +39,7 @@
 (function () {
   var KEY = "bizmate_role";
   var AT = "bizmate_role_at";
-  var AGENT_PAGES = ["conversations.html", "conversation.html", "me.html", "settings.html"];
+  var AGENT_PAGES = ["conversations.html", "conversation.html", "me.html", "settings.html", "orders.html"]; // F4: orders.html shows an agent only the orders assigned to them
   var page = (location.pathname.split("/").pop() || "");
   var nav = document.querySelector(".topnav");
   if (!nav) return;

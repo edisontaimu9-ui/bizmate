@@ -1,21 +1,38 @@
 import { requireAuth } from "../middleware/requireAuth.js";
-import { requireMember } from "../middleware/requireBusiness.js";
+import { requireMember, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { selectOne, insertOne, updateOne } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
+import { recordActivity } from "../lib/activity.js";
+import { pushToBusiness } from "../lib/webpush.js";
 import { profileLabel, searchProfiles } from "../lib/customerProfile.js";
 import {
   ORDER_STATUSES, STAFF_PAYMENT_STATUSES, isUuid, cleanLines, priceLines, cleanDetails, checkMinimum, cleanSettingsPatch, nextStatuses,
 } from "../lib/orders.js";
 import {
   COMMERCE_DEFAULTS, loadCommerce, takeOrderNo, productsForOrder, insertOrder, moveOrder, logOrderEvent, loadOrder, orderDetail, listOrders, latestConversation,
+  waitingOrders, assignOrder,
 } from "../lib/orderStore.js";
 
 // F1: orders. Owner and manager only (the default of requireMember). Agents get access in F4.
 
-async function actor(request, env) {
+// Owner and manager by default. F4: working on orders (list, open, move along, notes) is also open to
+// agents, but only for orders assigned to them (see staff() and seen()).
+async function actor(request, env, roles) {
   const { uid } = await requireAuth(request, env);
-  const { businessId, role } = await requireMember(env, uid);
+  const { businessId, role } = await requireMember(env, uid, roles);
   return { uid, businessId, role };
+}
+const staff = (request, env) => actor(request, env, ANY_ROLE);
+
+// An agent only ever sees an order assigned to them. Anything else is "not found", like chats.
+function seen(a, order) {
+  if (a.role === "agent" && order.assigned_to !== a.uid) throw new HttpError("Order not found", 404);
+  return order;
+}
+// What this person may do next with an order. An agent cannot cancel.
+function nextFor(a, status) {
+  const all = nextStatuses(status);
+  return a.role === "agent" ? all.filter((x) => x !== "cancelled") : all;
 }
 
 // The settings plus whether a catalogue ID is saved (the Browsing card warns when it is not).
@@ -31,8 +48,11 @@ function settingsView(s) {
 
 // GET /api/commerce-settings
 export async function getCommerceSettings(request, env) {
-  const a = await actor(request, env);
-  return json(await settingsWithCatalogue(env, a.businessId, await loadCommerce(env, a.businessId)));
+  const a = await staff(request, env);
+  const row = await loadCommerce(env, a.businessId);
+  // An agent only learns whether orders are on and who they are (the Orders page uses it to show the right screen).
+  if (a.role === "agent") return json({ enabled: !!row.enabled, role: a.role });
+  return json({ ...(await settingsWithCatalogue(env, a.businessId, row)), role: a.role });
 }
 
 // PATCH /api/commerce-settings { enabled?, require_address?, min_order? }
@@ -43,7 +63,9 @@ export async function patchCommerceSettings(request, env) {
   const row = existing
     ? await updateOne(env, "commerce_settings", { business_id: a.businessId }, { ...data, updated_at: new Date().toISOString() })
     : await insertOne(env, "commerce_settings", { business_id: a.businessId, ...data });
-  return json(await settingsWithCatalogue(env, a.businessId, row));
+  // The team log: which settings changed (the values are only on/off or a number, never customer data).
+  await recordActivity(env, a.businessId, a.uid, "commerce_set", { detail: { changes: data } });
+  return json({ ...(await settingsWithCatalogue(env, a.businessId, row)), role: a.role });
 }
 
 async function requireOn(env, businessId) {
@@ -54,19 +76,31 @@ async function requireOn(env, businessId) {
 
 // GET /api/orders?status=open|<status>&q=
 export async function listOrdersRoute(request, env) {
-  const a = await actor(request, env);
+  const a = await staff(request, env);
   const url = new URL(request.url);
   const status = url.searchParams.get("status") || "";
   if (status && status !== "open" && !ORDER_STATUSES.includes(status)) throw new HttpError("Unknown status", 422);
-  return json(await listOrders(env, a.businessId, { status, q: url.searchParams.get("q") || "" }));
+  const assigned = url.searchParams.get("assigned") || "";
+  if (assigned && assigned !== "mine" && assigned !== "none") throw new HttpError("Unknown filter", 422);
+  return json(await listOrders(env, a.businessId, {
+    status, q: url.searchParams.get("q") || "", assigned, uid: a.uid, scopeUid: a.role === "agent" ? a.uid : null,
+  }));
+}
+
+// GET /api/orders/waiting -> { count, orders } the New orders for the bell (an agent: only theirs)
+export async function waitingOrdersRoute(request, env) {
+  const a = await staff(request, env);
+  const s = await loadCommerce(env, a.businessId);
+  if (!s.enabled) return json({ count: 0, orders: [] });
+  return json(await waitingOrders(env, a.businessId, a.role === "agent" ? a.uid : null));
 }
 
 // GET /api/orders/:id
 export async function getOrderRoute(request, env, params) {
-  const a = await actor(request, env);
+  const a = await staff(request, env);
   if (!isUuid(params.id)) throw new HttpError("Order not found", 404);
-  const o = await orderDetail(env, a.businessId, params.id);
-  return json({ ...o, next_statuses: nextStatuses(o.status) });
+  const o = seen(a, await orderDetail(env, a.businessId, params.id));
+  return json({ ...o, next_statuses: nextFor(a, o.status) });
 }
 
 // GET /api/order-customers?q=  (who the order is for)
@@ -109,6 +143,7 @@ export async function createOrderRoute(request, env) {
     deliveryAddress: details.delivery_address,
     note: details.note,
     actorUid: a.uid,
+    assignedTo: chat ? chat.assigned_to || null : null, // the person holding the chat gets the order
     items: priced.items,
   });
   const o = await orderDetail(env, a.businessId, made.id);
@@ -118,11 +153,15 @@ export async function createOrderRoute(request, env) {
 // PATCH /api/orders/:id { status?, payment_status?, payment_method?, delivery_address?, note?, tracking_note? }
 // Items cannot be edited in F1: cancel the order (stock goes back) and make a new one.
 export async function patchOrderRoute(request, env, params) {
-  const a = await actor(request, env);
+  const a = await staff(request, env);
   if (!isUuid(params.id)) throw new HttpError("Order not found", 404);
   const body = await request.json().catch(() => ({}));
-  const order = await loadOrder(env, a.businessId, params.id);
+  const order = seen(a, await loadOrder(env, a.businessId, params.id));
   const final = order.status === "delivered" || order.status === "cancelled";
+  if (a.role === "agent") {
+    if (body.status === "cancelled") throw new HttpError("Only an owner or manager can cancel an order", 403);
+    if ("assigned_to" in body) throw new HttpError("Only an owner or manager can assign an order", 403);
+  }
 
   if ("status" in body && !ORDER_STATUSES.includes(body.status)) throw new HttpError("Unknown status", 422);
   if ("payment_status" in body) {
@@ -146,6 +185,18 @@ export async function patchOrderRoute(request, env, params) {
   }
   if ("status" in body && body.status !== order.status) await moveOrder(env, a.businessId, order, body.status, a.uid);
 
+  // F4: assign (owner and manager). An unknown person is refused before anything is written.
+  if ("assigned_to" in body) {
+    const to = body.assigned_to === null || body.assigned_to === "" ? null : String(body.assigned_to);
+    if ((order.assigned_to || null) !== to) {
+      await assignOrder(env, a.businessId, order, to, a.uid);
+      await recordActivity(env, a.businessId, a.uid, "order_assigned", { target: to || order.assigned_to, detail: { order_no: order.order_no, to: !!to } });
+      if (to && to !== a.uid) {
+        await pushToBusiness(env, a.businessId, { body: `Order #${order.order_no} was assigned to you.`, url: "/pages/orders.html", tag: "new-order", toUid: to }); // never throws
+      }
+    }
+  }
+
   const o = await orderDetail(env, a.businessId, order.id);
-  return json({ ...o, next_statuses: nextStatuses(o.status) });
+  return json({ ...o, next_statuses: nextFor(a, o.status) });
 }

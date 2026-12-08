@@ -125,6 +125,7 @@ async function place(env, businessId, conversation, cust, ctx, out) {
       deliveryAddress: draft.how === "delivery" ? draft.address || "" : "",
       note: draft.how === "delivery" ? "" : "Pickup: the customer collects it",
       actorUid: null,
+      assignedTo: conversation.assigned_to || null, // the person holding the chat gets the order
       items,
       source: draft.source === "catalogue" ? "catalogue" : "chat",
       eventDetail: draft.source === "catalogue" ? "Placed by the customer from the catalogue cart" : "Placed by the customer in chat",
@@ -137,7 +138,7 @@ async function place(env, businessId, conversation, cust, ctx, out) {
     return {
       reply,
       interactive: null,
-      placed: { id: made.id, order_no: made.order_no, total: subtotal, currency, name: draft.name || "", items: items.length },
+      placed: { id: made.id, order_no: made.order_no, total: subtotal, currency, name: draft.name || "", items: items.length, assigned_to: conversation.assigned_to || null },
     };
   } catch (err) {
     if (!(err instanceof HttpError)) throw err;

@@ -55,9 +55,9 @@ need as (
 ),
 ord as (
   insert into orders (business_id, order_no, customer_id, conversation_id, channel, source, status, payment_method, payment_status,
-                      subtotal, total, currency, customer_name, customer_phone, delivery_address, note, created_by)
+                      subtotal, total, currency, customer_name, customer_phone, delivery_address, note, created_by, assigned_to, assigned_at)
   select $1::uuid, $2::int, $3::uuid, $4::uuid, $5::text, $15::text, 'placed', $6::text, 'unpaid',
-         $7::numeric, $7::numeric, $8::text, $9::text, $10::text, $11::text, $12::text, $13::text
+         $7::numeric, $7::numeric, $8::text, $9::text, $10::text, $11::text, $12::text, $13::text, $17::text, case when $17::text is null then null else now() end
   where (select count(*) from dec_stock) = (select c from need)
   returning id, order_no
 ),
@@ -83,7 +83,7 @@ export async function insertOrder(env, o) {
   const rows = await query(env, CREATE_SQL, [
     o.businessId, o.orderNo, o.customerId, o.conversationId, o.channel, o.paymentMethod, o.subtotal, o.currency,
     o.customerName, o.customerPhone, o.deliveryAddress, o.note, o.actorUid, JSON.stringify(o.items),
-    o.source || "staff", o.eventDetail || "Created by staff",
+    o.source || "staff", o.eventDetail || "Created by staff", o.assignedTo || null,
   ]);
   const r = rows[0] || {};
   if (r.id) return { id: r.id, order_no: Number(r.order_no) };
@@ -146,9 +146,14 @@ export async function logOrderEvent(env, businessId, orderId, kind, { from = nul
 }
 
 export async function loadOrder(env, businessId, id) {
-  const o = await selectOne(env, "orders", { id, business_id: businessId });
-  if (!o) throw new HttpError("Order not found", 404);
-  return o;
+  const rows = await query(
+    env,
+    "select o.*, coalesce(nullif(u.display_name, ''), split_part(u.email, '@', 1)) as assigned_name " +
+      "from orders o left join users u on u.id = o.assigned_to where o.id = $1::uuid and o.business_id = $2::uuid",
+    [id, businessId]
+  );
+  if (!rows[0]) throw new HttpError("Order not found", 404);
+  return rows[0];
 }
 
 export async function orderDetail(env, businessId, id) {
@@ -165,7 +170,9 @@ export async function orderDetail(env, businessId, id) {
   return { ...order, items, events };
 }
 
-export async function listOrders(env, businessId, { status = "", q = "" } = {}) {
+// scopeUid: an agent sees only the orders assigned to them. assigned: "mine" or "none" narrows the list for
+// owner and manager. uid is the caller (for "mine").
+export async function listOrders(env, businessId, { status = "", q = "", scopeUid = null, assigned = "", uid = null } = {}) {
   let statuses = null;
   if (status === "open") statuses = OPEN_STATUSES;
   else if (status) statuses = [status];
@@ -175,19 +182,50 @@ export async function listOrders(env, businessId, { status = "", q = "" } = {}) 
   return query(
     env,
     "select o.id, o.order_no, o.status, o.payment_status, o.payment_method, o.total, o.currency, o.customer_id, o.conversation_id, " +
-      "o.customer_name, o.customer_phone, o.channel, o.created_at, " +
+      "o.customer_name, o.customer_phone, o.channel, o.created_at, o.assigned_to, " +
+      "coalesce(nullif(u.display_name, ''), split_part(u.email, '@', 1)) as assigned_name, " +
       "(select coalesce(sum(i.qty), 0)::int from order_items i where i.order_id = o.id) as item_count " +
-      "from orders o where o.business_id = $1::uuid and (($2::text[] is null and o.status <> 'draft') or o.status = any($2::text[])) " +
+      "from orders o left join users u on u.id = o.assigned_to where o.business_id = $1::uuid and (($2::text[] is null and o.status <> 'draft') or o.status = any($2::text[])) " +
+      "and ($5::text is null or o.assigned_to = $5::text) " +
+      "and ($6::text = '' or ($6::text = 'mine' and o.assigned_to = $7::text) or ($6::text = 'none' and o.assigned_to is null)) " +
       "and ($3::text = '' or o.customer_name ilike $3::text or ($4::text <> '' and o.customer_phone like '%' || $4::text || '%') or ($4::text <> '' and o.order_no::text = $4::text)) " +
       "order by o.created_at desc limit 200",
-    [businessId, statuses, like, digits]
+    [businessId, statuses, like, digits, scopeUid, assigned, uid]
   );
+}
+
+// F4: new orders (status placed) waiting for someone, newest first. scopeUid for an agent.
+export async function waitingOrders(env, businessId, scopeUid = null) {
+  const rows = await query(
+    env,
+    "select id, order_no, customer_name, total, currency, created_at, count(*) over ()::int as n from orders " +
+      "where business_id = $1::uuid and status = 'placed' and ($2::text is null or assigned_to = $2::text) order by created_at desc limit 20",
+    [businessId, scopeUid]
+  );
+  return { count: rows[0] ? rows[0].n : 0, orders: rows.map(({ n, ...r }) => r) };
+}
+
+// F4: give an order to a team member, or to nobody (toUid null). Records the change on the order.
+export async function assignOrder(env, businessId, order, toUid, actorUid) {
+  let name = "";
+  if (toUid) {
+    const m = await query(
+      env,
+      "select coalesce(nullif(u.display_name, ''), split_part(u.email, '@', 1), '') as name from business_members m left join users u on u.id = m.uid where m.business_id = $1::uuid and m.uid = $2::text",
+      [businessId, toUid]
+    );
+    if (!m[0]) throw new HttpError("That person is not on your team", 422);
+    name = m[0].name || "a team member";
+  }
+  await updateOne(env, "orders", { id: order.id, business_id: businessId }, { assigned_to: toUid || null, assigned_at: toUid ? new Date().toISOString() : null, updated_at: new Date().toISOString() });
+  await logOrderEvent(env, businessId, order.id, "assigned", { to: toUid || null, detail: toUid ? `Assigned to ${name}` : "Taken off the assignee", actorUid });
+  return name;
 }
 
 export async function latestConversation(env, businessId, customerId) {
   const rows = await query(
     env,
-    "select id, channel from conversations where business_id = $1::uuid and customer_id = $2::uuid order by last_message_at desc nulls last, created_at desc limit 1",
+    "select id, channel, assigned_to from conversations where business_id = $1::uuid and customer_id = $2::uuid order by last_message_at desc nulls last, created_at desc limit 1",
     [businessId, customerId]
   );
   return rows[0] || null;

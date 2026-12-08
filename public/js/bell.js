@@ -63,6 +63,7 @@ import { apiFetch } from "./api.js";
   document.body.appendChild(panel);
 
   let waiting = [];
+  let newOrders = { count: 0, orders: [] }; // F4: orders in status New (an agent: only theirs)
   let alertsAll = [];
   let alertsErr = "";
   let updateReady = !!window.__updateReady;
@@ -97,7 +98,7 @@ import { apiFetch } from "./api.js";
   }
 
   function render() {
-    const n = waiting.length + visibleAlerts().length;
+    const n = waiting.length + visibleAlerts().length + newOrders.count;
     badge.hidden = n === 0;
     badge.textContent = n > 99 ? "99+" : String(n);
     dot.hidden = !updateReady;
@@ -160,6 +161,33 @@ import { apiFetch } from "./api.js";
       panel.appendChild(note);
     }
 
+    if (newOrders.count > 0) {
+      const oh = document.createElement("div");
+      oh.className = "bell-head";
+      oh.textContent = "New orders";
+      panel.appendChild(oh);
+      for (const o of newOrders.orders) {
+        const a = document.createElement("a");
+        a.className = "bell-row";
+        a.href = "orders.html";
+        const t = document.createElement("div");
+        t.className = "bell-name";
+        t.textContent = "#" + o.order_no + " " + (o.customer_name || "Customer");
+        const d = document.createElement("div");
+        d.className = "bell-prev";
+        d.textContent = (o.currency || "MWK") + " " + Number(o.total || 0).toLocaleString("en-GB", { maximumFractionDigits: 2 });
+        a.appendChild(t);
+        a.appendChild(d);
+        panel.appendChild(a);
+      }
+      if (newOrders.count > newOrders.orders.length) {
+        const more = document.createElement("div");
+        more.className = "bell-empty";
+        more.textContent = "and " + (newOrders.count - newOrders.orders.length) + " more on the Orders page.";
+        panel.appendChild(more);
+      }
+    }
+
     const head = document.createElement("div");
     head.className = "bell-head";
     head.textContent = "Waiting for you";
@@ -205,6 +233,13 @@ import { apiFetch } from "./api.js";
       } catch (e) {
         alertsAll = [];
         alertsErr = (e && e.message) || "unknown error";
+      }
+      // F4: new orders. Any problem here (orders not set up yet) just leaves the section out.
+      try {
+        const w = await apiFetch("/api/orders/waiting");
+        newOrders = w && Array.isArray(w.orders) ? { count: Number(w.count) || 0, orders: w.orders } : { count: 0, orders: [] };
+      } catch (e) {
+        newOrders = { count: 0, orders: [] };
       }
       human = (Array.isArray(list) ? list : []).filter((c) => c.status === "human");
       seen = readSeen();

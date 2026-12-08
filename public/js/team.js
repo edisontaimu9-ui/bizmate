@@ -482,6 +482,8 @@ function sentence(a) {
     case "customers_unmerged": return `${who} undid a profile merge.`;
     case "customers_auto_linked": return `A Telegram contact${d.name ? " was linked to " + d.name : " was linked to a WhatsApp profile"} automatically, using a phone number Telegram verified.`;
     case "assistant_set": return `${who} turned the automatic replies ${d.enabled ? "on" : "off"} for ${d.channel === "web" ? "website chat" : d.channel === "telegram" ? "Telegram" : "WhatsApp"}.`;
+    case "commerce_set": return `${who} changed the order settings (${Object.keys(d.changes || {}).map((k) => ({ enabled: "orders", require_address: "address required", min_order: "smallest order", browse_enabled: "product menu", browse_meta: "catalogue messages", chat_orders: "ordering in chat", browse_keywords: "menu words" }[k] || k)).join(", ") || "settings"}).`;
+    case "order_assigned": return d.to ? `${who} assigned order #${d.order_no} to ${to}.` : `${who} took order #${d.order_no} off ${to}.`;
     case "availability_set": return `${who} set ${to} ${d.available ? "Available" : "Away"}.`;
     default: return `${who}: ${a.action}.`;
   }

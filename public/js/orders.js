@@ -17,6 +17,8 @@ const LABEL = { draft: "Cart", placed: "New", confirmed: "Confirmed", packed: "P
 const PAY = { unpaid: "Unpaid", paid: "Paid", cod: "Cash on delivery", refunded: "Refunded" };
 const STEP_BTN = { confirmed: "Confirm", packed: "Mark packed", out_for_delivery: "Out for delivery", delivered: "Mark delivered", cancelled: "Cancel order" };
 
+let role = "";
+let team = null;
 let products = [];
 let lines = []; // { product_id, qty }
 let customer = null; // { id, label }
@@ -49,10 +51,32 @@ function hideError(id = "error-text") {
 async function start() {
   try {
     const s = await apiFetch("/api/commerce-settings");
-    renderSettings(s);
+    role = s.role || "";
+    if (role === "agent") renderAgent(s);
+    else renderSettings(s);
   } catch (err) {
     showError(err.message);
   }
+}
+
+// F4: an agent only works on the orders assigned to them. No settings, no new orders, no assigning.
+function renderAgent(s) {
+  for (const id of ["off-card", "browse-card", "new-card", "settings-card", "assigned"]) { const el = $(id); if (el) el.style.display = "none"; }
+  $("page-sub").textContent = "The orders assigned to you. Confirm, pack and deliver them, and add notes.";
+  $("on-area").style.display = "block";
+  if (!s.enabled) { $("empty-state").textContent = "Orders are not turned on yet."; }
+  loadOrders();
+}
+
+async function loadTeam() {
+  if (team) return team;
+  try {
+    const t = await apiFetch("/api/team");
+    team = (t.members || []).map((m) => ({ uid: m.uid, label: (m.display_name || (m.email || "").split("@")[0] || "Team member") + " (" + m.role + ")" }));
+  } catch {
+    team = [];
+  }
+  return team;
 }
 
 const META_HINT = $("b-meta-hint").textContent;
@@ -240,6 +264,7 @@ $("o-create").addEventListener("click", async () => {
 
 // ---- list ----
 $("filter").addEventListener("change", loadOrders);
+$("assigned").addEventListener("change", loadOrders);
 $("search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadOrders, 350); });
 
 async function loadOrders() {
@@ -250,6 +275,7 @@ async function loadOrders() {
     if (f) qs.set("status", f);
     const q = $("search").value.trim();
     if (q) qs.set("q", q);
+    if (role !== "agent" && $("assigned").value) qs.set("assigned", $("assigned").value);
     const rows = await apiFetch(`/api/orders?${qs.toString()}`);
     renderList(rows);
   } catch (err) {
@@ -269,7 +295,7 @@ function renderList(rows) {
         <div class="item-title">#${esc(o.order_no)} <span class="ord-status ${esc(o.status)}">${esc(LABEL[o.status] || o.status)}</span>
           <span class="ord-pay ${esc(o.payment_status)}">${esc(PAY[o.payment_status] || o.payment_status)}</span></div>
         <div class="item-meta">${esc(o.customer_name || "Customer")} · ${esc(o.item_count)} item${o.item_count === 1 ? "" : "s"} · ${money(o.total, o.currency)}</div>
-        <div class="item-meta">${esc(when(o.created_at))}</div>
+        <div class="item-meta">${esc(when(o.created_at))}${o.assigned_name ? " · " + esc(o.assigned_name) : ""}</div>
         <div class="ord-detail" style="display:none"></div>
       </div>`;
     const detail = card.querySelector(".ord-detail");
@@ -311,7 +337,11 @@ function renderDetail(el, o) {
     ${o.delivery_address ? `<div class="item-meta">Deliver to: ${esc(o.delivery_address).replace(/\n/g, "<br>")}</div>` : ""}
     ${o.payment_method ? `<div class="item-meta">Payment method: ${esc(o.payment_method)}</div>` : ""}
     ${o.source === "chat" || o.source === "catalogue" ? `<div class="item-meta">Placed by the customer ${o.source === "catalogue" ? "from the catalogue cart" : "in chat"} (${esc(o.channel)})</div>` : ""}
-    ${o.note ? `<div class="item-meta">Note: ${esc(o.note).replace(/\n/g, "<br>")}</div>` : ""}
+    <div class="item-meta">Assigned to: <strong>${esc(o.assigned_name || "nobody yet")}</strong></div>
+    ${role !== "agent" ? '<div class="ord-actions"><select data-role="assignee"></select><button type="button" class="small-btn secondary-btn" data-role="assign">Assign</button></div>' : ""}
+    <label style="margin-top:10px">Note</label>
+    <textarea rows="2" maxlength="500" data-role="note">${esc(o.note)}</textarea>
+    <div class="ord-actions"><button type="button" class="small-btn secondary-btn" data-role="save-note">Save note</button></div>
     <div class="ord-actions" data-role="steps"></div>
     <div class="ord-actions" data-role="pay"></div>
     <label style="margin-top:10px">Tracking note (courier, rider, number)</label>
@@ -356,6 +386,21 @@ function renderDetail(el, o) {
       b.addEventListener("click", () => send({ payment_status: p }));
       pay.appendChild(b);
     }
+  }
+  el.querySelector('[data-role="save-note"]').addEventListener("click", () => send({ note: el.querySelector('[data-role="note"]').value }));
+  const sel = el.querySelector('[data-role="assignee"]');
+  if (sel) {
+    loadTeam().then((members) => {
+      sel.innerHTML = '<option value="">Nobody</option>';
+      for (const m of members) {
+        const op = document.createElement("option");
+        op.value = m.uid;
+        op.textContent = m.label;
+        if (m.uid === o.assigned_to) op.selected = true;
+        sel.appendChild(op);
+      }
+    });
+    el.querySelector('[data-role="assign"]').addEventListener("click", () => send({ assigned_to: sel.value || null }));
   }
   el.querySelector('[data-role="save-track"]').addEventListener("click", () => send({ tracking_note: el.querySelector('[data-role="track"]').value }));
 }

@@ -39,7 +39,7 @@ import { listKeywordRules, createKeywordRule, updateKeywordRule, deleteKeywordRu
 import { listFlows, createFlow, updateFlow, deleteFlow } from "./routes/flows.js";
 import { getBookingSettings, updateBookingSettings, listAppointments, updateAppointment } from "./routes/appointments.js";
 import { listLeads } from "./routes/leads.js";
-import { getCommerceSettings, patchCommerceSettings, listOrdersRoute, getOrderRoute, createOrderRoute, patchOrderRoute, searchOrderCustomers } from "./routes/orders.js";
+import { getCommerceSettings, patchCommerceSettings, listOrdersRoute, getOrderRoute, createOrderRoute, patchOrderRoute, searchOrderCustomers, waitingOrdersRoute } from "./routes/orders.js";
 import { assist } from "./routes/assist.js";
 import { extractProducts } from "./routes/catalogue.js";
 import { importUrl, importText } from "./routes/knowledgeImport.js";
@@ -109,6 +109,7 @@ const routes = [
   ["GET", "/api/commerce-settings", getCommerceSettings],
   ["PATCH", "/api/commerce-settings", patchCommerceSettings],
   ["GET", "/api/order-customers", searchOrderCustomers],
+  ["GET", "/api/orders/waiting", waitingOrdersRoute],
   ["GET", "/api/orders", listOrdersRoute],
   ["POST", "/api/orders", createOrderRoute],
   ["GET", "/api/orders/:id", getOrderRoute],
