@@ -79,6 +79,8 @@ function renderSettings(s) {
   $("on-area").style.display = s.enabled ? "block" : "none";
   $("s-address").checked = !!s.require_address;
   $("s-min").value = s.min_order || 0;
+  $("s-chat").checked = !!s.chat_orders;
+  $("s-chat-hint").classList.toggle("error-text", !!s.chat_orders && !s.browse_enabled);
   renderBrowse(s);
   if (s.enabled) {
     loadProducts();
@@ -101,7 +103,7 @@ async function saveSettings(patch, savedMsg) {
   }
 }
 $("turn-on").addEventListener("click", () => saveSettings({ enabled: true }));
-$("s-save").addEventListener("click", () => saveSettings({ require_address: $("s-address").checked, min_order: Number($("s-min").value) || 0 }, true));
+$("s-save").addEventListener("click", () => saveSettings({ require_address: $("s-address").checked, chat_orders: $("s-chat").checked, min_order: Number($("s-min").value) || 0 }, true));
 $("s-off").addEventListener("click", () => {
   if (confirm("Turn orders off? Your existing orders are kept, you just cannot add new ones until you turn it on again.")) saveSettings({ enabled: false });
 });
@@ -296,7 +298,7 @@ function renderDetail(el, o) {
   const rows = o.items.map((i) => `<tr><td>${esc(i.name)}${i.sku ? ` <span class="item-meta">(${esc(i.sku)})</span>` : ""}<br><span class="item-meta">${esc(i.qty)} × ${money(i.unit_price, o.currency)}</span></td><td class="n">${money(i.line_total, o.currency)}</td></tr>`).join("");
   const events = o.events.map((e) => {
     let what = "";
-    if (e.kind === "created") what = "Order created";
+    if (e.kind === "created") what = e.detail || "Order created";
     else if (e.kind === "status") what = `${LABEL[e.from_value] || e.from_value} → ${LABEL[e.to_value] || e.to_value}`;
     else if (e.kind === "payment") what = `Payment: ${PAY[e.from_value] || e.from_value} → ${PAY[e.to_value] || e.to_value}`;
     else if (e.kind === "tracking") what = `Tracking: ${e.detail}`;
@@ -308,6 +310,7 @@ function renderDetail(el, o) {
     <div class="item-meta" style="margin-top:8px">${esc(o.customer_name)}${o.customer_phone ? " · +" + esc(o.customer_phone) : ""}</div>
     ${o.delivery_address ? `<div class="item-meta">Deliver to: ${esc(o.delivery_address).replace(/\n/g, "<br>")}</div>` : ""}
     ${o.payment_method ? `<div class="item-meta">Payment method: ${esc(o.payment_method)}</div>` : ""}
+    ${o.source === "chat" || o.source === "catalogue" ? `<div class="item-meta">Placed by the customer ${o.source === "catalogue" ? "from the catalogue cart" : "in chat"} (${esc(o.channel)})</div>` : ""}
     ${o.note ? `<div class="item-meta">Note: ${esc(o.note).replace(/\n/g, "<br>")}</div>` : ""}
     <div class="ord-actions" data-role="steps"></div>
     <div class="ord-actions" data-role="pay"></div>

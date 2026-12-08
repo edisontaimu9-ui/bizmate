@@ -1,5 +1,9 @@
 import { query, selectOne } from "./db.js";
 import { normalizeText, matchKeywordRule } from "./keywordReply.js";
+import { clip, money, listInteractive, buttonsInteractive } from "./chatFormat.js";
+import { startAdd } from "./orderEngine.js";
+
+export { money };
 
 // F2: product browsing in chat. A customer says "menu" and walks through categories and products
 // by number. Same idea as the booking engine: plain numbered text that works on every channel (web
@@ -13,19 +17,6 @@ const OTHER = "Other";
 export const DEFAULT_BROWSE_KEYWORDS = ["menu", "catalogue", "catalog", "products", "shop", "price list"];
 
 const HINT = "Reply with the number.";
-
-function clip(s, n) {
-  const t = String(s ?? "").replace(/\s+/g, " ").trim();
-  return t.length > n ? t.slice(0, n - 3).trimEnd() + "..." : t;
-}
-
-export function money(price, currency) {
-  const n = Number(price);
-  if (price == null || !Number.isFinite(n) || n <= 0) return "";
-  const s = (Math.round(n * 100) / 100).toString();
-  const [i, d] = s.split(".");
-  return `${String(currency || "MWK").toUpperCase()} ${i.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${d ? "." + d : ""}`;
-}
 
 export function soldOut(p) {
   return p.availability !== "available" || (p.stock_qty != null && Number(p.stock_qty) <= 0);
@@ -60,29 +51,6 @@ export function parseInput(text) {
 }
 
 // ---- views: each returns { text, interactive, media, state } ----
-
-function listInteractive(body, button, rows, section) {
-  return {
-    type: "list",
-    body: { text: clip(body, 1000) },
-    action: {
-      button: clip(button, 20),
-      sections: [{ title: clip(section || "Options", 24), rows: rows.map((r) => {
-        const row = { id: `bz:${r.id}`, title: clip(r.title, 24) };
-        if (r.description) row.description = clip(r.description, 72);
-        return row;
-      }) }],
-    },
-  };
-}
-
-function buttonsInteractive(body, buttons) {
-  return {
-    type: "button",
-    body: { text: clip(body, 1000) },
-    action: { buttons: buttons.slice(0, 3).map((b) => ({ type: "reply", reply: { id: `bz:${b.id}`, title: clip(b.title, 20) } })) },
-  };
-}
 
 function viewCategories(groups) {
   const lines = groups.map((g, i) => `${i + 1}. ${clip(g.name, NAME_MAX)} (${g.products.length})`);
@@ -124,7 +92,7 @@ function viewList(group, page, multi) {
 
 const IMG_RE = /^https:\/\/.+\.(jpe?g|png)(\?.*)?$/i;
 
-function viewDetail(p, fromState) {
+function viewDetail(p, fromState, canOrder = false) {
   const price = money(p.price, p.currency);
   const lines = [p.name];
   lines.push(price || "Ask us for the price");
@@ -136,11 +104,14 @@ function viewDetail(p, fromState) {
   const body = lines.join("\n");
   const media = [];
   if (typeof p.image_url === "string" && IMG_RE.test(p.image_url)) media.push({ url: p.image_url, caption: clip(`${p.name}${price ? " - " + price : ""}`, 200) });
+  // F3: with ordering in chat on, a product that can be bought gets "Order this" as option 1.
+  const orderable = Boolean(canOrder) && !soldOut(p);
+  const opts = orderable ? ["Order this", "Back to the list", "Main menu"] : ["Back to the list", "Main menu"];
   return {
-    text: `${body}\n\n1. Back to the list\n2. Main menu\n${HINT}`,
-    interactive: buttonsInteractive(body, [{ id: 1, title: "Back to the list" }, { id: 2, title: "Main menu" }]),
+    text: `${body}\n\n${opts.map((o, i) => `${i + 1}. ${o}`).join("\n")}\n${HINT}`,
+    interactive: buttonsInteractive(body, opts.map((o, i) => ({ id: i + 1, title: o }))),
     media,
-    state: { level: "detail", cats: null, cat: fromState.cat, page: fromState.page, shown: [p.id] },
+    state: { level: "detail", cats: null, cat: fromState.cat, page: fromState.page, shown: [p.id], orderable },
     metaSingle: p.id, // F2b
   };
 }
@@ -158,7 +129,8 @@ export function startView(products) {
 // The state machine. products = the business's enabled products now. state = the session or null.
 // input = parseInput(...). Returns a view, { invalid: true, view } for a number or word that does
 // not fit what was shown, or null when there is nothing to show (no products).
-export function stepBrowse(products, state, input) {
+export function stepBrowse(products, state, input, opts = {}) {
+  const canOrder = Boolean(opts.canOrder);
   const { groups, multi } = groupProducts(products);
   if (!groups.length) return null;
   if (!state) return startView(products);
@@ -170,7 +142,7 @@ export function stepBrowse(products, state, input) {
     if (state.level === "cats") return viewCategories(groups);
     if (state.level === "list") return listOf(state.cat, state.page);
     const p = products.find((x) => x.id === (state.shown || [])[0]);
-    return p ? viewDetail(p, state) : listOf(state.cat, state.page);
+    return p ? viewDetail(p, state, canOrder) : listOf(state.cat, state.page);
   };
   if (!input) return null;
   if (input.kind === "word") {
@@ -196,7 +168,7 @@ export function stepBrowse(products, state, input) {
     if (n >= 1 && n <= shown.length) {
       const p = products.find((x) => x.id === shown[n - 1]);
       if (!p) return { gone: true, view: listOf(state.cat, state.page) };
-      return viewDetail(p, state);
+      return viewDetail(p, state, canOrder);
     }
     const ex = state.extras || {};
     if (ex.more && n === ex.more) return listOf(state.cat, state.page + 1);
@@ -204,6 +176,12 @@ export function stepBrowse(products, state, input) {
     return { invalid: true, view: current() };
   }
   // detail
+  if (state.orderable && canOrder) {
+    if (n === 1) return { order: (state.shown || [])[0] }; // F3: add this to the cart
+    if (n === 2) return listOf(state.cat, state.page);
+    if (n === 3) return startView(products);
+    return { invalid: true, view: current() };
+  }
   if (n === 1) return listOf(state.cat, state.page);
   if (n === 2) return startView(products);
   return { invalid: true, view: current() };
@@ -260,8 +238,8 @@ export function metaInteractive(meta) {
   };
 }
 
-export async function loadBrowseSettings(env, businessId) {
-  const row = await selectOne(env, "commerce_settings", { business_id: businessId });
+export async function loadBrowseSettings(env, businessId, given) {
+  const row = given === undefined ? await selectOne(env, "commerce_settings", { business_id: businessId }) : given;
   if (!row || !row.browse_enabled) return null;
   const kw = Array.isArray(row.browse_keywords) && row.browse_keywords.length ? row.browse_keywords : DEFAULT_BROWSE_KEYWORDS;
   let meta = null;
@@ -270,7 +248,7 @@ export async function loadBrowseSettings(env, businessId) {
     const id = cat && String(cat.catalog_id || "").trim();
     if (id) meta = { catalogId: id, syncedAt: cat.last_synced_at || null };
   }
-  return { keywords: kw, meta };
+  return { keywords: kw, meta, chatOrders: Boolean(row.enabled && row.chat_orders) };
 }
 
 async function saveState(env, businessId, conversationId, state) {
@@ -288,8 +266,10 @@ async function clearState(env, conversationId) {
 
 // Returns { reply, interactive, media } when browsing handled the message, else null (the message
 // goes on to the assistant). A running booking or flow chat never gets here: those engines run first.
-export async function handleBrowse(env, businessId, conversation, text) {
-  const settings = await loadBrowseSettings(env, businessId);
+// opts.row: the commerce_settings row, when the caller already has it. opts.force: show the menu even
+// though the text is not a trigger word (the cart's "Add more items", F3).
+export async function handleBrowse(env, businessId, conversation, text, opts = {}) {
+  const settings = await loadBrowseSettings(env, businessId, opts.row);
   if (!settings) return null;
 
   const rows = await query(env, "select state, updated_at from browse_sessions where conversation_id = $1::uuid", [conversation.id]);
@@ -311,7 +291,7 @@ export async function handleBrowse(env, businessId, conversation, text) {
   }
 
   const input = parseInput(text);
-  const trigger = matchKeywordRule([{ id: 1, enabled: true, match_type: "exact", keywords: settings.keywords }], text);
+  const trigger = opts.force || matchKeywordRule([{ id: 1, enabled: true, match_type: "exact", keywords: settings.keywords }], text);
   let view = null;
   let products = null;
   if (state && !input && trigger) {
@@ -324,8 +304,14 @@ export async function handleBrowse(env, businessId, conversation, text) {
       return null;
     }
     products = await loadProducts(env, businessId);
-    const out = stepBrowse(products, state, input);
+    const out = stepBrowse(products, state, input, { canOrder: settings.chatOrders });
     if (!out) { await clearState(env, conversation.id); return null; }
+    if (out.order) {
+      // F3: "Order this". The menu closes and the cart takes over from here.
+      await clearState(env, conversation.id);
+      const added = await startAdd(env, businessId, conversation, out.order, opts.row);
+      return added ? { reply: added.reply, interactive: added.interactive, media: [], meta: null } : null;
+    }
     if (out.invalid) return finish(env, businessId, conversation, out.view, "Please pick a number from the list, or reply MENU to start again.\n\n", null);
     if (out.gone) return finish(env, businessId, conversation, out.view, "That item is no longer available.\n\n", null);
     view = out;

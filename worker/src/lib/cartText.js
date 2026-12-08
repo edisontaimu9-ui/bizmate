@@ -1,6 +1,6 @@
 import { query } from "./db.js";
 import { isUuid } from "./orders.js";
-import { money } from "./browse.js";
+import { money } from "./chatFormat.js";
 
 // F2b: a customer can add items from the WhatsApp catalogue to a cart and send it. Meta delivers that
 // as a message of type "order" with product_items [{ product_retailer_id, quantity, item_price, currency }].

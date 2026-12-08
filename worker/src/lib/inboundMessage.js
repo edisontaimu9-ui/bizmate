@@ -7,6 +7,9 @@ import { findKeywordRule, countKeywordHit } from "./keywordReply.js";
 import { handleFlow } from "./flowEngine.js";
 import { handleBooking } from "./bookingEngine.js";
 import { handleBrowse } from "./browse.js";
+import { handleOrder, handleCatalogCart } from "./orderEngine.js";
+import { pushToBusiness } from "./webpush.js";
+import { money } from "./chatFormat.js";
 import { normalizeText } from "./keywordReply.js";
 import { autoRoute } from "./routing.js";
 import { DEFAULT_CHANNEL, isKnownChannel } from "./channels/index.js";
@@ -56,7 +59,9 @@ function parseConsentKeyword(text) {
 // Any other channel must pass externalId (the visitor or chat id) and have a channel adapter.
 // E4: source = { type, details } from lib/source.js (an ad referral, a web page, a start link), or null.
 // handoff = { reply }: hand this chat to a person at once and send that reply (used for a catalogue cart, F2b).
-export async function processInboundMessage(env, businessId, { whatsappNumber, customerName, text, whatsappMessageId, numberId = null, channel = DEFAULT_CHANNEL, externalId = null, source = null, handoff = null }) {
+// F3: catalogCart = [{ id, qty }]: a cart from the WhatsApp catalogue. With ordering in chat on it becomes a cart and checkout
+// questions; otherwise (or when nothing in it can be ordered) the handoff above applies.
+export async function processInboundMessage(env, businessId, { whatsappNumber, customerName, text, whatsappMessageId, numberId = null, channel = DEFAULT_CHANNEL, externalId = null, source = null, handoff = null, catalogCart = null }) {
   if (!isKnownChannel(channel)) throw new Error(`Unknown channel: ${channel}`);
   const isWhatsApp = channel === DEFAULT_CHANNEL;
   if (!isWhatsApp && !externalId) throw new Error("externalId is required for this channel");
@@ -140,6 +145,20 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
     return { conversation, customerMessage, assistantMessage: null };
   }
 
+  // The commerce settings, read once for everything below (ordering in chat, the product menu).
+  const commerceRow = await selectOne(env, "commerce_settings", { business_id: businessId }).catch(() => null);
+
+  // F3: a catalogue cart becomes a cart and the checkout questions (when ordering in chat is on).
+  if (catalogCart && catalogCart.length && commerceRow && commerceRow.chat_orders && (await assistantEnabled(env, businessId, channel))) {
+    let cc = null;
+    try {
+      cc = await handleCatalogCart(env, businessId, conversation, catalogCart, commerceRow);
+    } catch (err) {
+      console.error("catalogue cart failed", err instanceof Error ? err.message : String(err));
+    }
+    if (cc) return await saveReply(env, businessId, conversation, customerMessage, cc, { orderStarted: true });
+  }
+
   // F2b: a catalogue cart goes straight to a person, with one reply so the customer knows it arrived.
   // Until orders are placed from chat (F3) this is how a cart is handled.
   if (handoff && handoff.reply) {
@@ -162,10 +181,22 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
 
   // Keyword auto-reply: a fixed answer, no LLM call. Still bounded per customer.
   if (await withinLimit(env, "RL_CUSTOMER", `${businessId}:${rlWho}`)) {
+    // F3: an open ordering question (quantity, name, address, confirm) is answered first, so a word in an
+    // address can never start a booking, a flow or a keyword rule by accident. Nothing happens unless a
+    // question is open.
+    let orderStep = null;
+    try {
+      orderStep = await handleOrder(env, businessId, conversation, text, "step", commerceRow);
+    } catch (err) {
+      console.error("order step failed", err instanceof Error ? err.message : String(err));
+    }
+    if (orderStep && !orderStep.toBrowse) return await orderReply(env, businessId, conversation, customerMessage, orderStep);
+    const forceMenu = Boolean(orderStep && orderStep.toBrowse);
+
     // Appointment booking (a running booking chat, or a booking keyword).
     let bookingResult = null;
     try {
-      bookingResult = await handleBooking(env, businessId, conversation, text);
+      if (!forceMenu) bookingResult = await handleBooking(env, businessId, conversation, text);
     } catch (err) {
       console.error("booking failed", err instanceof Error ? err.message : String(err));
     }
@@ -188,7 +219,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
     // Information-collection flows take priority over single keyword replies.
     let flowResult = null;
     try {
-      flowResult = await handleFlow(env, businessId, conversation, text);
+      if (!forceMenu) flowResult = await handleFlow(env, businessId, conversation, text);
     } catch (err) {
       console.error("flow failed", err instanceof Error ? err.message : String(err));
     }
@@ -209,7 +240,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
 
     let rule = null;
     try {
-      rule = await findKeywordRule(env, businessId, text);
+      if (!forceMenu) rule = await findKeywordRule(env, businessId, text);
     } catch (err) {
       console.error("keyword lookup failed", err instanceof Error ? err.message : String(err));
     }
@@ -234,9 +265,19 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
 
     // F2: product browsing (menu, categories, product details). Off until the owner turns it on, and
     // only a trigger word or a running menu is handled: everything else goes on to the assistant.
+    // F3: CART and CHECKOUT (the owner's own keyword rules above win over these words).
+    if (!forceMenu) {
+      let orderEntry = null;
+      try {
+        orderEntry = await handleOrder(env, businessId, conversation, text, "entry", commerceRow);
+      } catch (err) {
+        console.error("order entry failed", err instanceof Error ? err.message : String(err));
+      }
+      if (orderEntry && !orderEntry.toBrowse) return await orderReply(env, businessId, conversation, customerMessage, orderEntry);
+    }
     let browse = null;
     try {
-      browse = await handleBrowse(env, businessId, conversation, text);
+      browse = await handleBrowse(env, businessId, conversation, forceMenu ? "menu" : text, { row: commerceRow, force: forceMenu });
     } catch (err) {
       console.error("browse failed", err instanceof Error ? err.message : String(err));
     }
@@ -390,4 +431,30 @@ async function resumableDuplicate(env, businessId, seen) {
   );
   if (answered) return null;
   return { conversation, customerMessage: seen };
+}
+
+// F3: stores one automatic reply (text, interactive buttons or list) and returns the usual result.
+async function saveReply(env, businessId, conversation, customerMessage, r, extra = {}) {
+  const assistantMessage = await insertOne(env, "messages", {
+    business_id: businessId,
+    conversation_id: conversation.id,
+    sender: "assistant",
+    text: r.reply,
+  });
+  const updates = { last_message_preview: r.reply.slice(0, 200), last_message_at: new Date().toISOString() };
+  await updateOne(env, "conversations", { id: conversation.id }, updates);
+  return { conversation: { ...conversation, ...updates }, customerMessage, assistantMessage, interactive: r.interactive || null, ...extra };
+}
+
+// F3: the reply to an ordering message. A placed order also alerts the team (a push now; the full
+// order alerts come with F4).
+async function orderReply(env, businessId, conversation, customerMessage, r) {
+  const out = await saveReply(env, businessId, conversation, customerMessage, r, r.placed ? { orderPlaced: r.placed } : { ordering: true });
+  if (r.placed) {
+    await pushToBusiness(env, businessId, {
+      body: `New order #${r.placed.order_no} from ${r.placed.name || "a customer"}: ${money(r.placed.total, r.placed.currency)}.`,
+      conversationId: conversation.id,
+    }); // never throws
+  }
+  return out;
 }

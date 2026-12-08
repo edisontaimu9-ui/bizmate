@@ -12,6 +12,8 @@ import { pushToBusiness } from "../lib/webpush.js";
 import { customerLabel } from "../lib/phoneMask.js";
 import { inboundText } from "../lib/inboundText.js";
 import { metaInteractive } from "../lib/browse.js";
+import { isUuid } from "../lib/orders.js";
+import { money } from "../lib/chatFormat.js";
 import { cartText, productNames, CART_REPLY } from "../lib/cartText.js";
 import { isAllowedPhoneNumberId } from "../lib/credentials.js";
 import { handleCoexistenceChange } from "../lib/coexistenceWebhook.js";
@@ -188,7 +190,13 @@ async function handleInboundMessage(env, account, message, contacts) {
   let text = inboundText(message);
   // F2b: a cart sent from the catalogue becomes a text for a person to confirm.
   let handoff = null;
+  let catalogCart = null;
   if (message.type === "order") {
+    // F3: the cart's items, for ordering in chat (retailer id = our product id).
+    catalogCart = (Array.isArray(message.order && message.order.product_items) ? message.order.product_items : [])
+      .filter((i) => i && isUuid(String(i.product_retailer_id)))
+      .slice(0, 40)
+      .map((i) => ({ id: String(i.product_retailer_id), qty: Number(i.quantity) || 1 }));
     try {
       text = cartText(message.order, await productNames(env, businessId, message.order));
     } catch (err) {
@@ -210,6 +218,7 @@ async function handleInboundMessage(env, account, message, contacts) {
     numberId: account.id || null, // D1c: the number this chat came in on
     source: whatsappSource(message), // E4: set when the customer came from a click-to-WhatsApp ad
     handoff,
+    catalogCart,
   });
 
   // Photos of recommended products, right after the text reply. A product page from the menu (F2)
@@ -295,6 +304,16 @@ async function handleInboundMessage(env, account, message, contacts) {
       customerName: contactName,
       text: summarize(result.flowCompleted.flowName, result.flowCompleted.answers, result.flowCompleted.lead),
     });
+  }
+
+  // F3: an order placed in chat. The team already got a push; the owner's own WhatsApp hears it too.
+  if (result.orderPlaced && !result.duplicate) {
+    await forwardToOwner(env, account, {
+      conversation: result.conversation,
+      whatsappNumber,
+      customerName: contactName,
+      text: `NEW ORDER #${result.orderPlaced.order_no}: ${result.orderPlaced.items} item${result.orderPlaced.items === 1 ? "" : "s"}, ${money(result.orderPlaced.total, result.orderPlaced.currency)}. Open the Orders page to confirm it.`,
+    }); // never throws
   }
 
   // A customer who just turned unhappy: alert the owner at once. When the chat

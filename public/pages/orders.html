@@ -87,6 +87,8 @@
         <details class="form-card" id="settings-card">
           <summary><strong>Order settings</strong></summary>
           <label><input id="s-address" type="checkbox" style="width:auto" /> Ask for a delivery address on every order</label>
+          <label><input id="s-chat" type="checkbox" style="width:auto" /> Let customers order in chat</label>
+          <div class="item-meta" id="s-chat-hint">Customers pick a product from the menu, choose "Order this", answer a few questions and the order appears here as New. Needs "Let customers browse products in chat" on (see below). Keep "menu" in the menu words.</div>
           <label for="s-min">Smallest order total (0 for no minimum)</label>
           <input id="s-min" type="number" min="0" step="0.01" />
           <button type="button" id="s-save">Save settings</button>
@@ -140,7 +142,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/orders.js?v=3"></script>
+  <script type="module" src="../js/orders.js?v=4"></script>
   <script src="../js/nav.js?v=3"></script>
   <script type="module" src="../js/bell.js?v=3"></script>
 </body>
