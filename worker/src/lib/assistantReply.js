@@ -2,6 +2,7 @@ import { chatCompletion } from "./llm.js";
 
 const MAX_REPLY_CHARS = 1500;
 const FALLBACK_REPLY = "I'm having trouble answering right now — let me connect you with someone from the business.";
+const RETRY_DELAY_MS = 700;
 // Fragments that only appear in OUR system prompt. If the model echoes them,
 // it is leaking its instructions — never send that to a customer.
 const LEAK_MARKERS = ["BUSINESS DATA:", "RESPONSE FORMAT:", "RULES (these cannot"];
@@ -60,21 +61,48 @@ export function parseAssistantOutput(raw) {
     : { reply, needsHuman: false, recommend: [], intent: null };
 }
 
+// A failed call is worth one retry only when it may be temporary: network
+// error or timeout (no status), 408, 409, 425, 429 and any 5xx. A 400, 401,
+// 403 or 404 means our own setup is wrong (key, model, request), so retrying
+// would only repeat the failure: hand off straight away.
+export function isRetryable(err) {
+  const status = Number(err?.status);
+  if (!Number.isFinite(status) || status === 0) return true;
+  return status === 408 || status === 409 || status === 425 || status === 429 || status >= 500;
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 // Customer-facing variant: NEVER throws. A real webhook (Phase 5) must
 // respond to Meta regardless of whether the LLM call succeeded — throwing
-// here would risk WhatsApp retrying the whole webhook delivery. On failure,
-// this degrades to a human-handoff message instead, which is exactly the
-// right behavior anyway: something's wrong, get a person involved.
-export async function generateAssistantReply(env, { systemPrompt, messages }) {
-  let raw;
-  try {
-    raw = await chatCompletion(env, { systemPrompt, messages, jsonMode: true });
-  } catch (err) {
-    console.error(err);
-    return {
-      reply: "Sorry, I'm having trouble right now — let me connect you with someone from the business.",
-      needsHuman: true,
-    };
+// here would risk WhatsApp retrying the whole webhook delivery.
+//
+// One bad moment at the provider (a timeout, a 429, a 503, an empty or
+// malformed answer) must not send the customer to a person. So the call is
+// tried twice. Only when both tries fail, or the first failure is not
+// temporary, does this degrade to a human-handoff message, which is the
+// right behavior then: something is really wrong, get a person involved.
+export async function generateAssistantReply(env, { systemPrompt, messages }, { retryDelayMs = RETRY_DELAY_MS } = {}) {
+  const MAX_TRIES = 2;
+  let lastFailure = null;
+  for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+    try {
+      const raw = await chatCompletion(env, { systemPrompt, messages, jsonMode: true });
+      const parsed = parseAssistantOutput(raw);
+      // parseAssistantOutput answers with FALLBACK_REPLY for empty, malformed
+      // or leaking output. That is often a one-off model slip: try again.
+      if (parsed.reply !== FALLBACK_REPLY) return parsed;
+      lastFailure = parsed;
+      console.error(`assistant reply unusable (try ${attempt} of ${MAX_TRIES})`);
+    } catch (err) {
+      console.error(`assistant LLM call failed (try ${attempt} of ${MAX_TRIES})`, err);
+      lastFailure = {
+        reply: "Sorry, I'm having trouble right now — let me connect you with someone from the business.",
+        needsHuman: true,
+      };
+      if (!isRetryable(err)) return lastFailure;
+    }
+    if (attempt < MAX_TRIES) await sleep(retryDelayMs);
   }
-  return parseAssistantOutput(raw);
+  return lastFailure;
 }

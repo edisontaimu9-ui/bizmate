@@ -34,7 +34,9 @@ export async function chatCompletion(env, { systemPrompt, messages, jsonMode = f
   });
 
   if (!res.ok) {
-    throw new Error(`LLM request failed: ${res.status} ${await res.text()}`);
+    const err = new Error(`LLM request failed: ${res.status} ${await res.text()}`);
+    err.status = res.status; // lets callers decide whether a retry makes sense
+    throw err;
   }
   const data = await res.json();
   return data.choices?.[0]?.message?.content ?? "";
