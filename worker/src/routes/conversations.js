@@ -166,6 +166,19 @@ export async function updateConversationStatus(request, env, params) {
   return json(updated);
 }
 
+// PATCH /api/conversations/:id/keep-human   { keep: true | false }
+// H4: keep: true stops the assistant stepping in and the chat going back to it by itself. Only for a chat that is with
+// a person; it clears when the chat leaves human.
+export async function updateKeepHuman(request, env, params) {
+  const a = await actorFrom(request, env);
+  const existing = await loadVisibleConversation(env, a, params.id);
+  const body = await request.json().catch(() => ({}));
+  if (typeof body.keep !== "boolean") throw new HttpError("keep must be true or false", 422);
+  if (existing.status !== "human") throw new HttpError("Keep with human only applies to a chat that is with a person.", 409);
+  const updated = await updateOne(env, "conversations", { id: params.id, business_id: a.businessId }, { keep_human: body.keep });
+  return json(updated);
+}
+
 // POST /api/conversations/:id/messages   { text }
 // The owner replying directly while they've taken a conversation over.
 export async function sendOwnerMessage(request, env, params) {

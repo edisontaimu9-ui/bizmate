@@ -227,7 +227,7 @@ async function relayOwnerReply(env, account, message) {
   const businessId = account.business_id;
   const quotedId = message.context?.id;
   if (!quotedId) {
-    await hintOwner(env, account, ownerNumber, "To answer a customer, swipe-reply to the message I forwarded from them.");
+    await hintOwner(env, account, ownerNumber, "To answer a customer, swipe-reply to the message I forwarded from them. Reply /bot to hand a chat back to the assistant.");
     return;
   }
 
@@ -258,6 +258,16 @@ async function relayOwnerReply(env, account, message) {
     business_id: businessId,
   });
   if (!conversation) return;
+  // H4: "/bot" as the swipe-reply hands the chat back to the assistant (nothing is sent to the customer).
+  if (text && /^\/bot$/i.test(text)) {
+    if (conversation.status === "human") {
+      await updateOne(env, "conversations", { id: conversation.id, business_id: businessId }, { status: "assistant", awaiting_route: false });
+      await hintOwner(env, account, ownerNumber, "Done. This chat is back with the assistant.");
+    } else {
+      await hintOwner(env, account, ownerNumber, "That chat is already with the assistant.");
+    }
+    return;
+  }
   if (conversation.status !== "human") {
     await hintOwner(env, account, ownerNumber, "That chat is not in human mode. Tap Take over in the dashboard, then reply again.");
     return;

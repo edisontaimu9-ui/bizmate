@@ -54,7 +54,7 @@ function render(conv) {
   renderSource(conv);
   initProfilePanel({ customerId: conv.customer_id, conversationId, role: you.role, anchor: document.getElementById("assign-row") }); // E5
 
-  renderControls(conv.status);
+  renderControls(conv.status, conv);
   renderAssignment(conv);
   renderMessages(conv.messages || []);
 
@@ -74,10 +74,12 @@ function render(conv) {
       ? "The assistant is currently handling this conversation. Take over to reply yourself."
       : conv.status === "closed"
       ? "This conversation is closed."
+      : conv.status === "human" && conv.keep_human
+      ? "Kept with a person: the assistant will not step in or take this chat back by itself."
       : "";
 }
 
-function renderControls(status) {
+function renderControls(status, conv = {}) {
   controlsEl.innerHTML = "";
 
   if (status === "assistant") {
@@ -85,6 +87,7 @@ function renderControls(status) {
   }
   if (status === "human") {
     controlsEl.appendChild(makeButton("Return to assistant", "secondary-btn", () => setStatus("assistant")));
+    controlsEl.appendChild(makeButton(conv.keep_human ? "Let the assistant return" : "Keep with human", "secondary-btn", () => setKeepHuman(!conv.keep_human)));
   }
   if (status !== "closed") {
     controlsEl.appendChild(makeButton("Close conversation", "danger-btn", () => setStatus("closed")));
@@ -178,6 +181,16 @@ function makeButton(label, cls, onClick) {
   btn.textContent = label;
   btn.addEventListener("click", onClick);
   return btn;
+}
+
+async function setKeepHuman(keep) {
+  hideError();
+  try {
+    await apiFetch(`/api/conversations/${conversationId}/keep-human`, { method: "PATCH", body: { keep } });
+    loadConversation();
+  } catch (err) {
+    showError(err.message);
+  }
 }
 
 async function setStatus(status) {

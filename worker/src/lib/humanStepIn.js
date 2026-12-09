@@ -72,6 +72,7 @@ async function stepInOne(env, conv, send) {
   const thisHandoff = msgs.filter((m) => Date.parse(m.created_at) >= since - HANDOFF_SLACK_MS);
   let decision = stepInDecision({
     intent: conv.intent,
+    keepHuman: conv.keep_human,
     texts: thisHandoff.map((m) => m.text),
     lastCustomerAt: msgs[0] && msgs[0].created_at,
     humanSince: conv.human_since,

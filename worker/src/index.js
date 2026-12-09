@@ -53,6 +53,7 @@ import {
   inboxChannels,
   getConversation,
   updateConversationStatus,
+  updateKeepHuman,
   updateConversationAssignment,
   sendOwnerMessage,
 } from "./routes/conversations.js";
@@ -173,6 +174,7 @@ const routes = [
   ["GET", "/api/conversations/:id", getConversation],
   ["PATCH", "/api/conversations/:id/consent", updateCustomerConsent],
   ["PATCH", "/api/conversations/:id/assignment", updateConversationAssignment],
+  ["PATCH", "/api/conversations/:id/keep-human", updateKeepHuman],
   ["PATCH", "/api/conversations/:id", updateConversationStatus],
   ["POST", "/api/conversations/:id/messages", sendOwnerMessage],
   ["POST", "/api/conversations/:id/assist", assist],
