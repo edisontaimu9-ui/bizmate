@@ -3,6 +3,7 @@ import { noteFailure, pushFailures } from "./webpush.js";
 import { recoverStuck } from "./recover.js";
 import { runDueReminders } from "./reminders.js";
 import { runRoutingSweep } from "./routing.js";
+import { runHumanStepIn } from "./humanStepIn.js";
 import { runHealthSweep } from "./numberHealth.js";
 import { runScheduledSends, tickBudget, CHUNK } from "./scheduler.js";
 import { runPaymentReminders } from "./payments.js";
@@ -53,6 +54,8 @@ export async function runDueWork(env) {
       console.error("payment reminders failed", msg(err));
     }
   }
+  // H3: chats with a person where nobody replied for a few minutes (a couple per tick, only when the send budget was not fully used).
+  if (left > 0) await runHumanStepIn(env); // never throws
   await runRoutingSweep(env); // chats waiting for an agent (C7), last so it can never delay a send, never throws
   // D4: number health, one number per tick, only when the send budget was not fully used
   // (keeps a full tick inside the Workers Free subrequest limit). Never throws.

@@ -2,7 +2,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
-import { statusLabel } from "./human-phase.js?v=1";
+import { statusLabel } from "./human-phase.js?v=2";
 import { uploadFile } from "./upload.js?v=2";
 import { sourceText } from "./source.js";
 import { initProfilePanel } from "./profile-panel.js?v=2";

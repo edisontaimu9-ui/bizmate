@@ -10,7 +10,7 @@ export function humanPhase(c) {
 
 export function statusLabel(c) {
   const p = humanPhase(c);
-  if (p === "waiting") return "waiting for reply";
+  if (p === "waiting") return c.bot_assist_at ? "waiting (bot helping)" : "waiting for reply";
   if (p === "with_team") return "with team";
   return c.status;
 }

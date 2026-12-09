@@ -14,7 +14,7 @@ import { pushToBusiness } from "./webpush.js";
 import { money } from "./chatFormat.js";
 import { normalizeText } from "./keywordReply.js";
 import { autoRoute } from "./routing.js";
-import { withTeamAlert } from "./humanState.js";
+import { withTeamAlert, botAssisting } from "./humanState.js";
 import { DEFAULT_CHANNEL, isKnownChannel } from "./channels/index.js";
 import { recordSource } from "./source.js";
 import { assistantEnabled } from "./channelSettings.js";
@@ -145,7 +145,11 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
   }
 
   if (conversation.status === "human") {
-    return { conversation, customerMessage, assistantMessage: null };
+    // H3: once the assistant has stepped in (the team was slow) it keeps answering until a person replies.
+    if (!botAssisting(conversation) || !(await assistantEnabled(env, businessId, channel))) {
+      return { conversation, customerMessage, assistantMessage: null };
+    }
+    return await answerWithAssistant(env, businessId, conversation, customerMessage, rlWho, { whileWaiting: true });
   }
 
   // The commerce settings, read once for everything below (ordering in chat, the product menu).
@@ -330,7 +334,14 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
       return { conversation: { ...conversation, ...updates }, customerMessage, assistantMessage, recommendedMedia, interactive: browse.interactive || null, metaList: browse.meta || null, browsed: true };
     }
   }
+  return await answerWithAssistant(env, businessId, conversation, customerMessage, rlWho);
+}
 
+// The assistant answers the chat with the model. The normal path for a chat the assistant has. H3: also used
+// while the assistant helps a chat that is with a person and still waiting (whileWaiting: no status change, no
+// team line, no routing), by the step-in sweep (lead: a line put in front of the answer; skipMedia: no product
+// photos, because that path sends text only; onlyIfAnswered: when the model cannot answer, store and send nothing).
+export async function answerWithAssistant(env, businessId, conversation, customerMessage, rlWho, { whileWaiting = false, lead = "", skipMedia = false, onlyIfAnswered = false } = {}) {
   // Abuse guard on LLM spend: one customer number can't flood a business,
   // and one business can't exceed a per-minute LLM budget. The customer
   // message is already stored; we just stay silent instead of replying.
@@ -357,10 +368,13 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
   }));
 
   const result = await generateAssistantReply(env, { systemPrompt, messages: chatMessages });
+  if (onlyIfAnswered && result.needsHuman) return { conversation, customerMessage, assistantMessage: null, unanswered: true };
 
   // H2: the first time a chat goes to a person from here, the customer is told the team was alerted.
-  const alertTeam = Boolean(result.needsHuman) && !conversation.human_alerted;
-  const replyText = alertTeam ? withTeamAlert(result.reply) : result.reply;
+  // H3: not while the assistant is only helping a chat that is already with a person (whileWaiting).
+  const alertTeam = Boolean(result.needsHuman) && !whileWaiting && !conversation.human_alerted;
+  const baseReply = alertTeam ? withTeamAlert(result.reply) : result.reply;
+  const replyText = lead ? `${lead}\n\n${baseReply}` : baseReply;
 
   const assistantMessage = await insertOne(env, "messages", {
     business_id: businessId,
@@ -374,7 +388,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
   // name may contain the other) or when the reply names it. WhatsApp only accepts
   // JPEG and PNG images, so other formats (WebP) are skipped.
   const recommendedMedia = [];
-  if (!result.needsHuman) {
+  if (!result.needsHuman && !skipMedia) {
     const wanted = (result.recommend || []).map(normalizeText).filter(Boolean);
     const replyNorm = ` ${normalizeText(result.reply)} `;
     const sendable = (p) =>
@@ -409,11 +423,11 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
   };
   if (result.intent) conversationUpdates.intent = result.intent;
   const complaintNew = result.intent === "complaint" && conversation.intent !== "complaint";
-  if (result.needsHuman) conversationUpdates.status = "human";
+  if (result.needsHuman && !whileWaiting) conversationUpdates.status = "human";
   if (alertTeam) conversationUpdates.human_alerted = true;
   await updateOne(env, "conversations", { id: conversation.id }, conversationUpdates);
   let afterReply = { ...conversation, ...conversationUpdates };
-  if (result.needsHuman) afterReply = await autoRoute(env, businessId, afterReply); // never throws
+  if (result.needsHuman && !whileWaiting) afterReply = await autoRoute(env, businessId, afterReply); // never throws
 
   return {
     conversation: afterReply,
