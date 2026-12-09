@@ -78,6 +78,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
 import { sourceText, firstChannelOf, SOURCE_NAMES, CHANNEL_NAMES } from "./source.js";
+import { matchesPurchase, hasPurchaseData } from "./segments.js?v=2";
 
 initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
@@ -92,6 +93,10 @@ const searchEl = document.getElementById("search");
 const consentFilterEl = document.getElementById("consent-filter");
 const tagFilterEl = document.getElementById("tag-filter");
 const sourceFilterEl = document.getElementById("source-filter");
+const buyBoxEl = document.getElementById("buy-filters"); // F6: shown only when the contacts carry purchase numbers
+const buyFilterEl = document.getElementById("buy-filter");
+const spentFilterEl = document.getElementById("spent-filter");
+const lastFilterEl = document.getElementById("last-filter");
 const addForm = document.getElementById("add-form");
 const addBtn = document.getElementById("add-btn");
 const addError = document.getElementById("add-error");
@@ -110,6 +115,7 @@ async function loadContacts() {
   try {
     contacts = await apiFetch("/api/contacts");
     rebuildTagFilter();
+    buyBoxEl.style.display = hasPurchaseData(contacts) ? "flex" : "none";
     render();
   } catch (err) {
     countEl.textContent = err.message;
@@ -142,6 +148,14 @@ function matches(c) {
   if (consentFilterEl.value && (c.opt_in_status || "unknown") !== consentFilterEl.value) return false;
   if (tagFilterEl.value && !(c.tags || []).includes(tagFilterEl.value)) return false;
   if (sourceFilterEl.value === "__none" ? c.first_source : sourceFilterEl.value && c.first_source !== sourceFilterEl.value) return false;
+  // F6: bought, never bought, spent over, last order before (the same rules as a segment)
+  if (buyBoxEl.style.display !== "none") {
+    const p = {};
+    if (buyFilterEl.value) p.bought = buyFilterEl.value;
+    if (spentFilterEl.value !== "" && Number(spentFilterEl.value) >= 0) p.spent_over = Number(spentFilterEl.value);
+    if (lastFilterEl.value) p.last_before = lastFilterEl.value;
+    if (Object.keys(p).length && !matchesPurchase(c, p)) return false;
+  }
   return true;
 }
 
@@ -171,6 +185,7 @@ function renderRow(c) {
     <div class="conv-preview">${escapeHtml(c.name ? c.whatsapp_number : "")}</div>
     <div class="conv-preview">${escapeHtml(sourceText(firstChannelOf(c), c.first_source, c.first_source_details))}</div>
     ${(c.other_channels || []).length ? `<div class="conv-preview">Also on: ${escapeHtml(c.other_channels.map((x) => CHANNEL_NAMES[x] || x).join(", "))}</div>` : ""}
+    ${(c.order_count || 0) > 0 ? `<div class="conv-preview">${escapeHtml(`${c.order_count} order${c.order_count === 1 ? "" : "s"} · spent ${Number(c.total_spent || 0).toLocaleString("en-GB", { maximumFractionDigits: 2 })} · last order ${new Date(c.last_order_at).toLocaleDateString("en-GB", { timeZone: "Africa/Blantyre", dateStyle: "medium" })}`)}</div>` : ""}
     <div class="contact-tags">${(c.tags || []).map((t) => `<span class="tag-chip">${escapeHtml(t)}</span>`).join("")}</div>
   `;
   row.querySelector(".contact-head").addEventListener("click", () => {
@@ -262,6 +277,9 @@ searchEl.addEventListener("input", render);
 consentFilterEl.addEventListener("change", render);
 tagFilterEl.addEventListener("change", render);
 sourceFilterEl.addEventListener("change", render);
+buyFilterEl.addEventListener("change", render);
+spentFilterEl.addEventListener("input", render);
+lastFilterEl.addEventListener("change", render);
 
 
 // ---- CSV import

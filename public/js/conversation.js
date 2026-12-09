@@ -4,7 +4,7 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { apiFetch } from "./api.js";
 import { uploadFile } from "./upload.js?v=2";
 import { sourceText } from "./source.js";
-import { initProfilePanel } from "./profile-panel.js";
+import { initProfilePanel } from "./profile-panel.js?v=2";
 import { fillSavedReply } from "./saved-reply-fill.js";
 
 initializeApp(firebaseConfig);

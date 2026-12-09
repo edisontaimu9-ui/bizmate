@@ -54,7 +54,10 @@ async function start() {
     const s = await apiFetch("/api/commerce-settings");
     role = s.role || "";
     if (role === "agent") renderAgent(s);
-    else renderSettings(s);
+    else {
+      renderSettings(s);
+      if (s.enabled) applyReorderFromUrl();
+    }
   } catch (err) {
     showError(err.message);
   }
@@ -206,6 +209,40 @@ $("c-q").addEventListener("input", () => {
   }, 300);
 });
 
+// F6: "Reorder" on a customer's profile opens this page with ?reorder=<order id>. The items of that
+// order go into the New order form at today's prices and stock. Nothing is saved until Create order.
+async function applyReorderFromUrl() {
+  const from = new URLSearchParams(window.location.search).get("reorder");
+  if (!from) return;
+  window.history.replaceState(null, "", window.location.pathname);
+  try {
+    const [plan] = await Promise.all([apiFetch(`/api/orders/reorder?from=${encodeURIComponent(from)}`), loadProducts()]);
+    customer = plan.customer;
+    lines = plan.items.map((i) => ({ product_id: i.product_id, qty: i.qty }));
+    $("o-pay").value = plan.payment_method || "";
+    $("o-addr").value = plan.delivery_address || "";
+    renderCustomer();
+    renderLines();
+    let n = $("reorder-note");
+    if (!n) {
+      n = document.createElement("div");
+      n.id = "reorder-note";
+      n.className = "item-meta";
+      $("c-chosen").insertAdjacentElement("afterend", n);
+    }
+    const parts = [`Rebuilt from order #${plan.from_order_no} at today's prices and stock. Check it, then press Create order.`];
+    const short = plan.items.filter((i) => i.note).map((i) => `${i.name}: ${i.note}`);
+    if (short.length) parts.push(`Fewer than before: ${short.join("; ")}.`);
+    if (plan.skipped.length) parts.push(`Left out: ${plan.skipped.map((x) => `${x.name} (${x.reason})`).join(", ")}.`);
+    if (!plan.items.length) parts.push("Nothing from that order can be sold right now.");
+    n.textContent = parts.join(" ");
+    $("new-card").open = true;
+    $("new-card").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
 function renderCustomer() {
   const el = $("c-chosen");
   el.style.display = customer ? "block" : "none";
@@ -261,6 +298,7 @@ $("o-create").addEventListener("click", async () => {
       body: { customer_id: customer.id, items: lines, payment_method: $("o-pay").value, delivery_address: $("o-addr").value, note: $("o-note").value },
     });
     lines = []; customer = null;
+    if ($("reorder-note")) $("reorder-note").textContent = "";
     $("o-pay").value = ""; $("o-addr").value = ""; $("o-note").value = "";
     renderCustomer(); renderLines();
     $("new-card").open = false;

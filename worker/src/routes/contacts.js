@@ -3,6 +3,8 @@ import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectOne, insertOne, updateOne, query } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 import { normalizePhone } from "../lib/phone.js";
+import { loadCommerce } from "../lib/orderStore.js";
+import { purchaseStatsMap } from "../lib/purchases.js";
 
 const MAX_CONTACTS = 5000;
 const MAX_TAGS = 20;
@@ -72,6 +74,22 @@ export async function listContacts(request, env) {
     // Before the E5 SQL (no merged_into column): the plain list.
     return query(env, `select * from customers where business_id = $1 and whatsapp_number is not null order by first_seen_at desc limit ${MAX_CONTACTS}`, [businessId]);
   });
+  // F6: with orders turned on, each contact also carries order_count, total_spent and last_order_at
+  // (orders of profiles merged into it included). With orders off, or before the F1 SQL, the rows are
+  // exactly as before, which is also how the pages know whether to show the purchase filters.
+  const commerce = await loadCommerce(env, businessId).catch(() => null);
+  if (commerce && commerce.enabled) {
+    const stats = await purchaseStatsMap(env, businessId).catch((err) => {
+      console.error("purchase stats failed:", err instanceof Error ? err.message : String(err));
+      return null;
+    });
+    if (stats) {
+      return json(rows.map((r) => {
+        const x = stats.get(String(r.id));
+        return { ...r, order_count: x ? x.order_count : 0, total_spent: x ? x.total_spent : 0, last_order_at: x ? x.last_order_at : null };
+      }));
+    }
+  }
   return json(rows);
 }
 

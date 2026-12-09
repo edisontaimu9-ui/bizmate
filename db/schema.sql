@@ -939,3 +939,6 @@ alter table orders add column if not exists assigned_to text references business
 
 -- F5: tell customers about their orders (switch, which updates, optional template for outside 24 hours).
 alter table commerce_settings add column if not exists notify_customers boolean not null default false, add column if not exists notify_statuses text[] not null default '{placed,confirmed,out_for_delivery,delivered,cancelled}', add column if not exists notify_template text not null default '';
+
+-- F6 customer purchase history (db/f6.sql): one index for reading a customer's orders.
+create index if not exists orders_customer_idx on orders (business_id, customer_id, created_at desc);

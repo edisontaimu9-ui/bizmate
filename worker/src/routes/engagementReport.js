@@ -3,6 +3,7 @@ import { requireBusiness } from "../middleware/requireBusiness.js";
 import { query } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 import { parseRules, matchesRules, parseJson } from "../lib/segmentMatch.js";
+import { purchaseStatsMap } from "../lib/purchases.js";
 
 const RANGES = [7, 30, 90];
 const TZ = "Africa/Blantyre";
@@ -109,11 +110,14 @@ export async function engagementReport(request, env) {
   const totals = blank();
   for (const c of contacts) add(totals, c);
 
-  const segments = segRows.map((s) => {
-    const rules = parseRules(s.rules);
+  // F6: purchase numbers, only read when a saved segment uses a purchase rule. Without them (orders off
+  // or not set up) everyone counts as having no orders.
+  const parsed = segRows.map((s) => ({ s, rules: parseRules(s.rules) }));
+  const stats = parsed.some((x) => x.rules.purchase) ? await purchaseStatsMap(env, businessId).catch(() => new Map()) : new Map();
+  const segments = parsed.map(({ s, rules }) => {
     const acc = blank();
-    for (const c of contacts) if (matchesRules(c.tags, c.customFields, rules)) add(acc, c);
-    const members = everyone.filter((p) => p.opt_in_status === "opted_in" && matchesRules(tagsOf(p.tags), p.custom_fields, rules)).length;
+    for (const c of contacts) if (matchesRules(c.tags, c.customFields, rules, stats.get(String(c.id)))) add(acc, c);
+    const members = everyone.filter((p) => p.opt_in_status === "opted_in" && matchesRules(tagsOf(p.tags), p.custom_fields, rules, stats.get(String(p.id)))).length;
     return { id: s.id, name: s.name, members, ...rates(acc) };
   });
 

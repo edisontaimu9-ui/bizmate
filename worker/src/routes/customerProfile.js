@@ -5,6 +5,8 @@ import { profileOf, timelineOf, searchProfiles, profileLabel } from "../lib/cust
 import { mergeCustomers, undoMerge } from "../lib/customerMerge.js";
 import { recordActivity } from "../lib/activity.js";
 import { query } from "../lib/db.js";
+import { loadCommerce } from "../lib/orderStore.js";
+import { purchaseSummary } from "../lib/purchases.js";
 
 // E5: the profile panel API. Owner and manager only: it shows every channel a person used.
 
@@ -38,6 +40,16 @@ export async function searchForMerge(request, env, params) {
   const a = await actor(request, env);
   const q = new URL(request.url).searchParams.get("q");
   return json(await searchProfiles(env, a.businessId, uuid(params.id), q));
+}
+
+// GET /api/customers/:id/purchases  (F6)
+// What this person bought, all their merged profiles together. With orders turned off nothing shows.
+export async function getPurchases(request, env, params) {
+  const a = await actor(request, env);
+  const id = uuid(params.id);
+  const s = await loadCommerce(env, a.businessId).catch(() => null);
+  if (!s || !s.enabled) return json({ enabled: false });
+  return json(await purchaseSummary(env, a.businessId, id));
 }
 
 async function labelOf(env, businessId, id) {

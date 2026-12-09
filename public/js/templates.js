@@ -2,7 +2,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
-import { fetchSegments, matchesSegment, fillSegmentSelect } from "./segments.js?v=1";
+import { fetchSegments, matchesSegment, fillSegmentSelect } from "./segments.js?v=2";
 import { uploadFile } from "./upload.js";
 
 initializeApp(firebaseConfig);

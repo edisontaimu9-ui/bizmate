@@ -6,6 +6,7 @@ import { recordActivity } from "../lib/activity.js";
 import { notifyOrder } from "../lib/orderNotify.js";
 import { pushToBusiness } from "../lib/webpush.js";
 import { profileLabel, searchProfiles } from "../lib/customerProfile.js";
+import { reorderPlan } from "../lib/purchases.js";
 import {
   ORDER_STATUSES, STAFF_PAYMENT_STATUSES, isUuid, cleanLines, priceLines, cleanDetails, checkMinimum, cleanSettingsPatch, nextStatuses,
 } from "../lib/orders.js";
@@ -110,6 +111,14 @@ export async function searchOrderCustomers(request, env) {
   const a = await actor(request, env);
   const q = new URL(request.url).searchParams.get("q") || "";
   return json(await searchProfiles(env, a.businessId, "00000000-0000-0000-0000-000000000000", q));
+}
+
+// GET /api/orders/reorder?from=<order id>  (F6, owner and manager)
+// An earlier order rebuilt as a draft for the same customer, at today's prices and stock. Saves nothing.
+export async function reorderRoute(request, env) {
+  const a = await actor(request, env);
+  await requireOn(env, a.businessId);
+  return json(await reorderPlan(env, a.businessId, new URL(request.url).searchParams.get("from") || ""));
 }
 
 // POST /api/orders { customer_id, items: [{ product_id, qty }], payment_method?, delivery_address?, note? }

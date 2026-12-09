@@ -106,6 +106,17 @@
         <input id="seg-field-key" type="text" placeholder="Field name, e.g. city" />
         <input id="seg-field-value" type="text" placeholder="Value, e.g. Zomba" />
 
+        <div id="seg-purchase" style="display:none">
+          <label for="seg-bought">Purchases (optional)</label>
+          <select id="seg-bought">
+            <option value="">Bought or not</option>
+            <option value="yes">Has bought</option>
+            <option value="no">Never bought</option>
+          </select>
+          <input id="seg-spent" type="number" min="0" step="any" placeholder="Spent over (total of their orders)" />
+          <label for="seg-last">Last order before (people who never ordered are left out)</label>
+          <input id="seg-last" type="date" />
+        </div>
         <div class="page-subtitle" id="seg-preview"></div>
         <button type="button" id="seg-save">Save segment</button>
         <div class="error-text" id="seg-error"></div>
@@ -123,6 +134,15 @@
         <select id="tag-filter"><option value="">All tags</option></select>
         <select id="source-filter"><option value="">All sources</option></select>
       </div>
+      <div class="filter-row" id="buy-filters" style="display:none">
+        <select id="buy-filter">
+          <option value="">All purchases</option>
+          <option value="yes">Has bought</option>
+          <option value="no">Never bought</option>
+        </select>
+        <input id="spent-filter" type="number" min="0" step="any" placeholder="Spent over" />
+        <label class="set-hint" style="flex:1 1 140px">Last order before <input id="last-filter" type="date" /></label>
+      </div>
       <div class="page-subtitle" id="contact-count"></div>
 
       <div class="conv-list" id="contact-list"></div>
@@ -135,11 +155,11 @@
     // bump ?v= whenever contacts.js changes. Errors are shown on the page.
     const status = document.getElementById("import-status");
     status.textContent = "Loading page script...";
-    import("../js/contacts.js?v=6").catch((err) => {
+    import("../js/contacts.js?v=7").catch((err) => {
       status.textContent = "Script failed to load: " + (err && err.message ? err.message : err);
     });
   </script>
-  <script type="module" src="../js/segments-ui.js?v=1"></script>
+  <script type="module" src="../js/segments-ui.js?v=2"></script>
   <script src="../js/nav.js?v=4"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>

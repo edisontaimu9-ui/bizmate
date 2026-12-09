@@ -3,7 +3,7 @@ import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
 import { uploadFile } from "./upload.js";
-import { fetchSegments, matchesSegment, fillSegmentSelect } from "./segments.js?v=1";
+import { fetchSegments, matchesSegment, fillSegmentSelect } from "./segments.js?v=2";
 
 const MAX_RECIPIENTS = 1000;
 const MAX_STEPS = 10;

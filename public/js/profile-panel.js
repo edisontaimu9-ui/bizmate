@@ -28,14 +28,34 @@ export function initProfilePanel({ customerId, conversationId, role, anchor }) {
 
   async function load() {
     try {
-      const p = await apiFetch(`/api/customers/${customerId}/profile`);
-      render(p);
+      // F6: the purchases come with the profile; if they fail or orders are off, the profile still shows as before
+      const [p, buy] = await Promise.all([apiFetch(`/api/customers/${customerId}/profile`), apiFetch(`/api/customers/${customerId}/purchases`).catch(() => null)]);
+      render(p, buy);
     } catch (err) {
       body().textContent = err.message;
     }
   }
 
-  function render(p) {
+  const money = (n, cur) => `${esc(cur || "MWK")} ${Number(n || 0).toLocaleString("en-GB", { maximumFractionDigits: 2 })}`;
+  const STATUS = { placed: "New", confirmed: "Confirmed", packed: "Packed", out_for_delivery: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled" };
+  const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Blantyre", dateStyle: "medium" }) : "");
+
+  // F6: what this person bought (all their merged profiles together). Nothing is shown with orders off.
+  function purchasesHtml(b) {
+    if (!b || !b.enabled) return "";
+    const head = b.orders
+      ? `${b.orders} order${b.orders === 1 ? "" : "s"} · spent ${b.spent.map((s) => money(s.amount, s.currency)).join(" + ")} · last order ${esc(day(b.last_order_at))}${b.open ? ` · ${b.open} open` : ""}`
+      : "No orders yet.";
+    const rows = (b.recent || [])
+      .map(
+        (o) =>
+          `<div class="pp-row" style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="flex:1">#${esc(o.order_no)} · ${esc(STATUS[o.status] || o.status)} · ${money(o.total, o.currency)} · ${esc(day(o.created_at))}<br><span style="color:#5b6767">${esc(o.items)}</span></span><a class="small-btn secondary-btn" href="orders.html?reorder=${esc(o.id)}">Reorder</a></div>`
+      )
+      .join("");
+    return `<div style="margin:8px 0"><strong>Purchases</strong><div>${head}</div>${rows}${rows ? '<div>Reorder opens a new order with the same items at today\'s prices. You check it before it is created.</div>' : ""}</div>`;
+  }
+
+  function render(p, buy) {
     if (p.merged_into) {
       body().innerHTML = `This profile was merged into another one. <a href="conversations.html">Back to Conversations</a>`;
       return;
@@ -58,6 +78,7 @@ export function initProfilePanel({ customerId, conversationId, role, anchor }) {
       .join("");
     body().innerHTML = `
       <div><strong>${esc(p.label)}</strong></div>
+      ${purchasesHtml(buy)}
       <div style="margin:6px 0"><strong>Channels:</strong> ${p.channels.map((c) => `${esc(c.label)} (${esc(c.detail)})`).join(", ") || "none"}</div>
       <div style="margin:8px 0"><strong>Chats</strong>${chats || "<div>None</div>"}</div>
       ${sugg ? `<div style="margin:8px 0"><strong>Possibly the same person</strong>${sugg}<div>They gave the same phone number or email. Check before merging.</div></div>` : ""}

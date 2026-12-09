@@ -28,7 +28,7 @@ import { widgetLoader, widgetPage, widgetConfig, widgetPoll, widgetSend, widgetO
 import { getWidgetSettings, updateWidgetSettings } from "./routes/widgetSettings.js";
 import { receiveTelegram } from "./routes/telegramWebhook.js";
 import { getChannels, connectTelegram, disconnectTelegram, refreshTelegram, setChannelAssistant, setStartChips } from "./routes/channels.js";
-import { getCustomerProfile, getTimeline, searchForMerge, mergeProfiles, undoProfileMerge } from "./routes/customerProfile.js";
+import { getCustomerProfile, getTimeline, searchForMerge, mergeProfiles, undoProfileMerge, getPurchases } from "./routes/customerProfile.js";
 import { updateCustomerConsent } from "./routes/conversations.js";
 import { json, errorResponse, HttpError } from "./lib/http.js";
 import { createProfile, getProfile, updateProfileName } from "./routes/auth.js";
@@ -39,7 +39,7 @@ import { listKeywordRules, createKeywordRule, updateKeywordRule, deleteKeywordRu
 import { listFlows, createFlow, updateFlow, deleteFlow } from "./routes/flows.js";
 import { getBookingSettings, updateBookingSettings, listAppointments, updateAppointment } from "./routes/appointments.js";
 import { listLeads } from "./routes/leads.js";
-import { getCommerceSettings, patchCommerceSettings, listOrdersRoute, getOrderRoute, createOrderRoute, patchOrderRoute, searchOrderCustomers, waitingOrdersRoute } from "./routes/orders.js";
+import { getCommerceSettings, patchCommerceSettings, listOrdersRoute, getOrderRoute, createOrderRoute, patchOrderRoute, searchOrderCustomers, waitingOrdersRoute, reorderRoute } from "./routes/orders.js";
 import { assist } from "./routes/assist.js";
 import { extractProducts } from "./routes/catalogue.js";
 import { importUrl, importText } from "./routes/knowledgeImport.js";
@@ -110,6 +110,7 @@ const routes = [
   ["PATCH", "/api/commerce-settings", patchCommerceSettings],
   ["GET", "/api/order-customers", searchOrderCustomers],
   ["GET", "/api/orders/waiting", waitingOrdersRoute],
+  ["GET", "/api/orders/reorder", reorderRoute],
   ["GET", "/api/orders", listOrdersRoute],
   ["POST", "/api/orders", createOrderRoute],
   ["GET", "/api/orders/:id", getOrderRoute],
@@ -204,6 +205,7 @@ const routes = [
 
   ["GET", "/api/customers/:id/profile", getCustomerProfile],
   ["GET", "/api/customers/:id/timeline", getTimeline],
+  ["GET", "/api/customers/:id/purchases", getPurchases],
   ["GET", "/api/customers/:id/search", searchForMerge],
   ["POST", "/api/customers/:id/merge", mergeProfiles],
   ["POST", "/api/customer-merges/:id/undo", undoProfileMerge],

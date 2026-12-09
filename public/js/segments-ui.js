@@ -3,7 +3,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
-import { fetchSegments, matchesSegment, countOptedIn, describeRules } from "./segments.js?v=1";
+import { fetchSegments, matchesSegment, countOptedIn, describeRules, hasPurchaseData } from "./segments.js?v=2";
 
 if (!getApps().length) initializeApp(firebaseConfig);
 
@@ -15,6 +15,10 @@ const previewEl = document.getElementById("seg-preview");
 const saveBtn = document.getElementById("seg-save");
 const errEl = document.getElementById("seg-error");
 const listEl = document.getElementById("seg-list");
+const buyBoxEl = document.getElementById("seg-purchase");
+const boughtEl = document.getElementById("seg-bought");
+const spentEl = document.getElementById("seg-spent");
+const lastEl = document.getElementById("seg-last");
 
 let contacts = [];
 let segments = [];
@@ -33,13 +37,22 @@ function readRules() {
   const key = keyEl.value.trim();
   const value = valEl.value.trim();
   if (key && value) fields.push({ key, value });
-  return { tags, fields };
+  const rules = { tags, fields };
+  // F6: purchase rules, only when the purchase inputs are on the page and filled in
+  const purchase = {};
+  if (boughtEl && boughtEl.value) purchase.bought = boughtEl.value;
+  if (spentEl && spentEl.value !== "" && Number(spentEl.value) >= 0) purchase.spent_over = Number(spentEl.value);
+  if (lastEl && lastEl.value) purchase.last_before = lastEl.value;
+  if (Object.keys(purchase).length) rules.purchase = purchase;
+  return rules;
 }
+
+const emptyRules = (r) => r.tags.length === 0 && r.fields.length === 0 && !r.purchase;
 
 function updatePreview() {
   const rules = readRules();
-  if (rules.tags.length === 0 && rules.fields.length === 0) {
-    previewEl.textContent = "Add at least one tag, or a custom field name and value.";
+  if (emptyRules(rules)) {
+    previewEl.textContent = "Add at least one tag, a custom field name and value, or a purchase rule.";
     return;
   }
   const n = countOptedIn(contacts, { rules });
@@ -85,6 +98,7 @@ async function load() {
     errEl.textContent = "Could not load contacts: " + errText(err);
   }
   segments = await fetchSegments();
+  if (buyBoxEl) buyBoxEl.style.display = hasPurchaseData(contacts) ? "block" : "none"; // F6: only with orders on
   renderList();
   updatePreview();
 }
@@ -97,23 +111,26 @@ saveBtn.addEventListener("click", async () => {
     errEl.textContent = "Give the segment a name.";
     return;
   }
-  if (rules.tags.length === 0 && rules.fields.length === 0) {
-    errEl.textContent = "Add at least one tag, or a custom field name and value.";
+  if (emptyRules(rules)) {
+    errEl.textContent = "Add at least one tag, a custom field name and value, or a purchase rule.";
     return;
   }
   try {
-    await apiFetch("/api/segments", { method: "POST", body: { name, tags: rules.tags, fields: rules.fields } });
+    await apiFetch("/api/segments", { method: "POST", body: { name, tags: rules.tags, fields: rules.fields, purchase: rules.purchase } });
     nameEl.value = "";
     tagsEl.value = "";
     keyEl.value = "";
     valEl.value = "";
+    if (boughtEl) boughtEl.value = "";
+    if (spentEl) spentEl.value = "";
+    if (lastEl) lastEl.value = "";
   } catch (err) {
     errEl.textContent = errText(err);
   }
   await load();
 });
 
-for (const el of [tagsEl, keyEl, valEl]) el.addEventListener("input", updatePreview);
+for (const el of [tagsEl, keyEl, valEl, boughtEl, spentEl, lastEl]) if (el) el.addEventListener("input", updatePreview);
 
 onAuthStateChanged(getAuth(), (user) => {
   if (user) load();

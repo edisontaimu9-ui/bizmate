@@ -2,6 +2,7 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { query } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
+import { parseRules, cleanPurchase } from "../lib/segmentMatch.js";
 
 const MAX_SEGMENTS = 30;
 const MAX_NAME_LEN = 60;
@@ -33,18 +34,6 @@ function cleanFields(input) {
   return out;
 }
 
-function parseRules(v) {
-  if (typeof v === "string") {
-    try {
-      v = JSON.parse(v);
-    } catch {
-      v = {};
-    }
-  }
-  const o = v && typeof v === "object" ? v : {};
-  return { tags: Array.isArray(o.tags) ? o.tags : [], fields: Array.isArray(o.fields) ? o.fields : [] };
-}
-
 // GET /api/segments
 export async function listSegments(request, env) {
   const { uid } = await requireAuth(request, env);
@@ -57,7 +46,7 @@ export async function listSegments(request, env) {
   return json({ segments: rows.map((r) => ({ id: r.id, name: r.name, rules: parseRules(r.rules) })) });
 }
 
-// POST /api/segments { name, tags?, fields?: [{ key, value }] }
+// POST /api/segments { name, tags?, fields?: [{ key, value }], purchase?: { bought?, spent_over?, last_before? } }
 // A segment is a saved filter: a contact matches when it has ALL the tags and
 // every custom field equals its value (case-insensitive). Only the rules are
 // stored here; the pages apply them to the contact list, and sends still
@@ -72,7 +61,12 @@ export async function createSegment(request, env) {
   const fields = cleanFields(body.fields);
   if (tags.length > MAX_TAGS) throw new HttpError(`At most ${MAX_TAGS} tags`, 422);
   if (fields.length > MAX_FIELDS) throw new HttpError(`At most ${MAX_FIELDS} custom fields`, 422);
-  if (tags.length === 0 && fields.length === 0) throw new HttpError("Add at least one tag or custom field", 422);
+  // F6: purchase rules (bought or never bought, spent over, last order before). Wrong values are refused, not dropped.
+  const purchase = cleanPurchase(body.purchase);
+  if (body.purchase && typeof body.purchase === "object" && Object.values(body.purchase).some((v) => v !== "" && v != null) && !purchase) {
+    throw new HttpError("The purchase rule is not valid. Use bought or never bought, a number for spent over, and a date for last order before.", 422);
+  }
+  if (tags.length === 0 && fields.length === 0 && !purchase) throw new HttpError("Add at least one tag, custom field or purchase rule", 422);
 
   const count = await query(env, "SELECT count(*) AS n FROM segments WHERE business_id = $1", [businessId]);
   if (Number(count[0] && count[0].n) >= MAX_SEGMENTS) {
@@ -88,9 +82,9 @@ export async function createSegment(request, env) {
   const rows = await query(
     env,
     "INSERT INTO segments (business_id, name, rules) VALUES ($1::text, $2::text, $3::jsonb) RETURNING id",
-    [businessId, name, JSON.stringify({ tags, fields })]
+    [businessId, name, JSON.stringify(purchase ? { tags, fields, purchase } : { tags, fields })]
   );
-  return json({ id: rows[0].id, name, rules: { tags, fields } });
+  return json({ id: rows[0].id, name, rules: purchase ? { tags, fields, purchase } : { tags, fields } });
 }
 
 // POST /api/segments/delete { segmentId }
