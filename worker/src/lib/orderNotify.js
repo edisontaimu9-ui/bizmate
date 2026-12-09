@@ -8,6 +8,7 @@ import { sendingNumberFor } from "./numberLookup.js";
 import { loadVerifiedTemplates } from "../routes/templates.js";
 import { sendOne as sendTemplateOne } from "../routes/templateSend.js";
 import { cleanNumberId } from "./numberLookup.js";
+import { codQuestion, paymentLines } from "./paymentInfo.js";
 
 // F5: tell the customer about their order, and let them ask (TRACK).
 // Off until the owner turns "Tell customers about their orders" on. Sent in the chat the order belongs
@@ -21,6 +22,10 @@ export const NOTIFY_LABEL = {
   placed: "Order received", confirmed: "Confirmed", packed: "Packed", out_for_delivery: "Out for delivery",
   delivered: "Delivered", cancelled: "Cancelled", paid: "Payment received", tracking: "Tracking note",
 };
+// F7: two more messages with their own switches (cod_confirm, remind_enabled), not part of the status list.
+export const FEATURE_KEYS = ["cod_ask", "payment_reminder"];
+NOTIFY_LABEL.cod_ask = "Cash on delivery question";
+NOTIFY_LABEL.payment_reminder = "Payment reminder";
 export const DEFAULT_NOTIFY = ["placed", "confirmed", "out_for_delivery", "delivered", "cancelled"];
 const TEMPLATE_NAME_RE = /^[a-z0-9_]{1,100}$/;
 
@@ -43,7 +48,7 @@ function itemsSummary(items) {
 const isPickup = (o) => !String(o.delivery_address || "").trim();
 
 // The sentence for one update. One line, no line breaks (a template variable cannot hold any).
-export function notifyText(key, order, { business = "", items = [] } = {}) {
+export function notifyText(key, order, { business = "", items = [], pay = [] } = {}) {
   const no = order.order_no;
   const name = String(order.customer_name || "").split(" ")[0];
   const track = String(order.tracking_note || "").replace(/\s+/g, " ").trim();
@@ -59,13 +64,22 @@ export function notifyText(key, order, { business = "", items = [] } = {}) {
     case "cancelled": return `Your order #${no} was cancelled. If you did not expect this, reply here and we will help.`;
     case "paid": return `We received your payment for order #${no}. Thank you.`;
     case "tracking": return `Update on your order #${no}: ${track}`;
+    case "cod_ask": return codQuestion(order);
+    case "payment_reminder":
+      return `Hi${name ? " " + name : ""}, a friendly reminder: order #${no} (${money(order.total, order.currency)}) is not paid yet.${pay.length ? " You can pay by: " + pay.join(", ") + "." : ""} Reply here once you have paid, or if you need help.`;
     default: return "";
   }
 }
 
-export async function loadNotify(env, businessId, given) {
+export async function loadNotify(env, businessId, given, key) {
   const row = given === undefined ? await selectOne(env, "commerce_settings", { business_id: businessId }) : given;
-  if (!row || !row.enabled || !row.notify_customers) return null;
+  if (!row || !row.enabled) return null;
+  // F7: the cash on delivery question and payment reminders have their own switches.
+  if (FEATURE_KEYS.includes(key)) {
+    if (!(key === "cod_ask" ? row.cod_confirm : row.remind_enabled)) return null;
+    return { keys: new Set([key]), template: String(row.notify_template || "").trim() };
+  }
+  if (!row.notify_customers) return null;
   const keys = Array.isArray(row.notify_statuses) ? row.notify_statuses : DEFAULT_NOTIFY;
   return { keys: new Set(keys), template: String(row.notify_template || "").trim() };
 }
@@ -81,9 +95,9 @@ async function logNotify(env, businessId, order, key, told, detail) {
 // Sends one update about an order. Returns { told, detail } or null when notifying is off for this update.
 export async function notifyOrder(env, businessId, order, key, given) {
   try {
-    const cfg = await loadNotify(env, businessId, given);
+    const cfg = await loadNotify(env, businessId, given, key);
     if (!cfg || !cfg.keys.has(key)) return null;
-    if (key !== "tracking") {
+    if (key !== "tracking" && key !== "payment_reminder") {
       const dup = await query(env, "select 1 from order_events where order_id = $1::uuid and kind = 'notify' and to_value = $2::text and detail like 'Told the customer%' limit 1", [order.id, key]);
       if (dup[0]) return null; // this update was already sent
     }
@@ -97,7 +111,8 @@ export async function notifyOrder(env, businessId, order, key, given) {
     if (key === "placed") items = await query(env, "select name, qty from order_items where order_id = $1::uuid order by line_no limit 4", [order.id]);
     let business = "";
     if (key === "delivered") business = String(((await selectOne(env, "businesses", { id: businessId })) || {}).name || "");
-    const text = notifyText(key, order, { business, items });
+    const pay = key === "payment_reminder" ? await paymentLines(env, businessId) : [];
+    const text = notifyText(key, order, { business, items, pay });
     if (!text) return null;
 
     const channel = channelOf(conv);
@@ -119,6 +134,7 @@ export async function notifyOrder(env, businessId, order, key, given) {
     // Kept in the chat so staff can see what the customer was told. The chat's own "last message" is left alone
     // so an automatic update never makes a quiet chat look like it is waiting.
     await insertOne(env, "messages", { business_id: businessId, conversation_id: conv.id, sender: "assistant", text });
+    if (key === "cod_ask") await query(env, "update orders set cod_asked_at = now() where id = $1::uuid and business_id = $2::uuid", [order.id, businessId]);
     await logNotify(env, businessId, order, key, true, `${NOTIFY_LABEL[key]} (${via})`);
     return { told: true, detail: `${NOTIFY_LABEL[key]} sent on ${via}` };
   } catch (err) {

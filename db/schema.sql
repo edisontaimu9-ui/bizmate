@@ -942,3 +942,8 @@ alter table commerce_settings add column if not exists notify_customers boolean 
 
 -- F6 customer purchase history (db/f6.sql): one index for reading a customer's orders.
 create index if not exists orders_customer_idx on orders (business_id, customer_id, created_at desc);
+
+-- F7 payments, cash on delivery, payment reminders (db/f7.sql).
+alter table orders add column if not exists payment_reference text not null default '', add column if not exists paid_at timestamptz, add column if not exists cod_asked_at timestamptz, add column if not exists cod_confirmed_at timestamptz, add column if not exists reminders_sent smallint not null default 0, add column if not exists last_reminder_at timestamptz;
+alter table commerce_settings add column if not exists cod_confirm boolean not null default false, add column if not exists remind_enabled boolean not null default false, add column if not exists remind_hours integer[] not null default '{24,72}';
+create index if not exists orders_unpaid_idx on orders (created_at) where payment_status = 'unpaid' and status in ('placed', 'confirmed', 'packed', 'out_for_delivery', 'delivered');

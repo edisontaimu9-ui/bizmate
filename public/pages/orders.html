@@ -95,6 +95,12 @@
           <label for="s-template">Template for customers outside the 24 hours (optional)</label>
           <input id="s-template" type="text" maxlength="100" placeholder="e.g. order_update" />
           <div class="item-meta">Create it on the Templates page as a Utility template with exactly two variables, for example: Update on your order {{1}}: {{2}}. Without it, customers whose window is closed are not messaged and the order's history says so.</div>
+          <label><input id="s-cod" type="checkbox" style="width:auto" /> Offer cash on delivery and ask the customer to reply YES</label>
+          <div class="item-meta">Adds "Cash on delivery" to the payment choices at checkout. A cash on delivery order then asks the customer to reply YES (or NO to cancel) and stays New until they do: your team cannot move it forward before that, unless you press "Customer confirmed" on the order (for example after a phone call). Outside the 24 hours on WhatsApp it needs the template above.</div>
+          <label><input id="s-remind" type="checkbox" style="width:auto" /> Remind customers about unpaid orders</label>
+          <label for="s-remind-hours">Hours after the order for each reminder (1 to 3 numbers, for example 24, 72)</label>
+          <input id="s-remind-hours" type="text" maxlength="30" placeholder="24, 72" />
+          <div class="item-meta">A reminder lists the ways to pay from your payment methods (Business settings) and nothing else. It stops when the order is paid or cancelled, is not sent to customers who asked to stop, and cash on delivery orders get none. Outside the 24 hours on WhatsApp it needs the template above.</div>
           <label for="s-min">Smallest order total (0 for no minimum)</label>
           <input id="s-min" type="number" min="0" step="0.01" />
           <button type="button" id="s-save">Save settings</button>
@@ -153,7 +159,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/orders.js?v=7"></script>
+  <script type="module" src="../js/orders.js?v=8"></script>
   <script src="../js/nav.js?v=4"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>

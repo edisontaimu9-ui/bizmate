@@ -7,6 +7,7 @@ import { notifyOrder } from "../lib/orderNotify.js";
 import { pushToBusiness } from "../lib/webpush.js";
 import { profileLabel, searchProfiles } from "../lib/customerProfile.js";
 import { reorderPlan } from "../lib/purchases.js";
+import { isCodMethod } from "../lib/paymentInfo.js";
 import {
   ORDER_STATUSES, STAFF_PAYMENT_STATUSES, isUuid, cleanLines, priceLines, cleanDetails, checkMinimum, cleanSettingsPatch, nextStatuses,
 } from "../lib/orders.js";
@@ -46,6 +47,7 @@ async function settingsWithCatalogue(env, businessId, row) {
 function settingsView(s) {
   const kw = Array.isArray(s.browse_keywords) && s.browse_keywords.length ? s.browse_keywords : COMMERCE_DEFAULTS.browse_keywords;
   return { enabled: !!s.enabled, require_address: !!s.require_address, min_order: Number(s.min_order) || 0, browse_enabled: !!s.browse_enabled, browse_meta: !!s.browse_meta, chat_orders: !!s.chat_orders, browse_keywords: kw,
+    cod_confirm: !!s.cod_confirm, remind_enabled: !!s.remind_enabled, remind_hours: Array.isArray(s.remind_hours) && s.remind_hours.length ? s.remind_hours.map(Number) : COMMERCE_DEFAULTS.remind_hours,
     notify_customers: !!s.notify_customers, notify_statuses: Array.isArray(s.notify_statuses) ? s.notify_statuses : COMMERCE_DEFAULTS.notify_statuses, notify_template: String(s.notify_template || "") };
 }
 
@@ -156,12 +158,16 @@ export async function createOrderRoute(request, env) {
     actorUid: a.uid,
     assignedTo: chat ? chat.assigned_to || null : null, // the person holding the chat gets the order
     items: priced.items,
+    paymentStatus: isCodMethod(details.payment_method) ? "cod" : "unpaid", // F7
   });
   // F5: the customer is told their order was received (an order the customer placed in chat already got its reply there).
   const first = await orderDetail(env, a.businessId, made.id);
   const notice = await notifyOrder(env, a.businessId, first, "placed", settings);
-  const o = notice ? await orderDetail(env, a.businessId, made.id) : first;
-  return json({ ...o, next_statuses: nextStatuses(o.status), notice: notice ? notice.detail : null }, 201);
+  // F7: a cash on delivery order asks the customer to reply YES (when the owner turned that on).
+  const cod = first.payment_status === "cod" ? await notifyOrder(env, a.businessId, first, "cod_ask", settings) : null;
+  const o = notice || cod ? await orderDetail(env, a.businessId, made.id) : first;
+  const said = [notice && notice.detail, cod && cod.detail].filter(Boolean).join(". ");
+  return json({ ...o, next_statuses: nextStatuses(o.status), notice: said || null }, 201);
 }
 
 // PATCH /api/orders/:id { status?, payment_status?, payment_method?, delivery_address?, note?, tracking_note? }
@@ -179,7 +185,11 @@ export async function patchOrderRoute(request, env, params) {
 
   if ("status" in body && !ORDER_STATUSES.includes(body.status)) throw new HttpError("Unknown status", 422);
   if ("payment_status" in body) {
-    if (!STAFF_PAYMENT_STATUSES.includes(body.payment_status)) throw new HttpError("Payment status must be unpaid, paid or cash on delivery", 422);
+    // F7: refunds (money going back) are for the owner and manager, and only for an order that was paid.
+    if (body.payment_status === "refunded") {
+      if (a.role === "agent") throw new HttpError("Only an owner or manager can mark an order refunded", 403);
+      if (order.payment_status !== "paid") throw new HttpError("Only a paid order can be marked refunded", 409);
+    } else if (!STAFF_PAYMENT_STATUSES.includes(body.payment_status)) throw new HttpError("Payment status must be unpaid, paid, cash on delivery or refunded", 422);
     if (order.status === "cancelled") throw new HttpError("A cancelled order cannot change payment status", 409);
   }
   if (final && ("payment_method" in body || "delivery_address" in body)) {
@@ -188,13 +198,26 @@ export async function patchOrderRoute(request, env, params) {
 
   const details = cleanDetails(body, null, { partial: true });
   const fields = {};
-  for (const k of ["payment_method", "delivery_address", "note", "tracking_note"]) if (k in details) fields[k] = details[k];
-  if ("payment_status" in body && body.payment_status !== order.payment_status) fields.payment_status = body.payment_status;
+  for (const k of ["payment_method", "delivery_address", "note", "tracking_note", "payment_reference"]) if (k in details) fields[k] = details[k];
+  if ("payment_status" in body && body.payment_status !== order.payment_status) {
+    fields.payment_status = body.payment_status;
+    if (body.payment_status === "paid") fields.paid_at = new Date().toISOString(); // F7: when it was marked paid
+  }
+  // F7: a cash on delivery order waits for the customer's YES. Staff cannot move it forward until then,
+  // unless they record that the customer confirmed another way (a call, in person).
+  const codWaiting = order.cod_asked_at && !order.cod_confirmed_at && order.payment_status === "cod";
+  if (body.cod_confirmed === true && codWaiting) {
+    fields.cod_confirmed_at = new Date().toISOString();
+  } else if (codWaiting && "status" in body && body.status !== "cancelled" && body.status !== order.status) {
+    throw new HttpError("This cash on delivery order is waiting for the customer to reply YES. If they confirmed another way, use \"Customer confirmed\" first.", 409);
+  }
 
   // Fields first, then the status move: the move is the part that can lose a race.
   if (Object.keys(fields).length) {
     await updateOne(env, "orders", { id: order.id, business_id: a.businessId }, { ...fields, updated_at: new Date().toISOString() });
-    if (fields.payment_status) await logOrderEvent(env, a.businessId, order.id, "payment", { from: order.payment_status, to: fields.payment_status, actorUid: a.uid });
+    if (fields.payment_status) await logOrderEvent(env, a.businessId, order.id, "payment", { from: order.payment_status, to: fields.payment_status, detail: fields.payment_reference ? `Reference: ${fields.payment_reference}` : "", actorUid: a.uid });
+    else if ("payment_reference" in fields && fields.payment_reference !== order.payment_reference) await logOrderEvent(env, a.businessId, order.id, "payment", { from: order.payment_status, to: order.payment_status, detail: fields.payment_reference ? `Reference: ${fields.payment_reference}` : "Reference cleared", actorUid: a.uid });
+    if (fields.cod_confirmed_at) await logOrderEvent(env, a.businessId, order.id, "cod", { detail: "Staff recorded that the customer confirmed cash on delivery", actorUid: a.uid });
     if ("tracking_note" in fields && fields.tracking_note !== order.tracking_note) await logOrderEvent(env, a.businessId, order.id, "tracking", { detail: fields.tracking_note || "Cleared", actorUid: a.uid });
   }
   if ("status" in body && body.status !== order.status) await moveOrder(env, a.businessId, order, body.status, a.uid);

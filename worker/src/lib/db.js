@@ -70,6 +70,7 @@ export async function query(env, text, params = []) {
     if (f.dataTypeID === 1700 || f.dataTypeID === 20) fix[f.name] = Number; // numeric, int8
     else if (f.dataTypeID === 3802 || f.dataTypeID === 114) fix[f.name] = JSON.parse; // jsonb, json
     else if (f.dataTypeID === 1009) fix[f.name] = parsePgArray; // text[]
+    else if (f.dataTypeID === 1005 || f.dataTypeID === 1007 || f.dataTypeID === 1016) fix[f.name] = (s) => parsePgArray(s).map(Number); // smallint[], integer[], bigint[] (F7 remind_hours)
   }
   return (body.rows || []).map((row) => {
     for (const [col, fn] of Object.entries(fix)) {

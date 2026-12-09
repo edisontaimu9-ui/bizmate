@@ -110,6 +110,9 @@ function renderSettings(s) {
   $("s-chat").checked = !!s.chat_orders;
   $("s-notify").checked = !!s.notify_customers;
   $("s-template").value = s.notify_template || "";
+  $("s-cod").checked = !!s.cod_confirm;
+  $("s-remind").checked = !!s.remind_enabled;
+  $("s-remind-hours").value = (s.remind_hours || [24, 72]).join(", ");
   const keys = $("s-keys");
   keys.innerHTML = "";
   for (const [k, label] of NOTIFY_KEYS) {
@@ -141,7 +144,7 @@ async function saveSettings(patch, savedMsg) {
   }
 }
 $("turn-on").addEventListener("click", () => saveSettings({ enabled: true }));
-$("s-save").addEventListener("click", () => saveSettings({ require_address: $("s-address").checked, chat_orders: $("s-chat").checked, notify_customers: $("s-notify").checked, notify_template: $("s-template").value.trim(), notify_statuses: [...document.querySelectorAll("[data-notify]")].filter((c) => c.checked).map((c) => c.dataset.notify), min_order: Number($("s-min").value) || 0 }, true));
+$("s-save").addEventListener("click", () => saveSettings({ require_address: $("s-address").checked, chat_orders: $("s-chat").checked, notify_customers: $("s-notify").checked, notify_template: $("s-template").value.trim(), cod_confirm: $("s-cod").checked, remind_enabled: $("s-remind").checked, ...($("s-remind-hours").value.trim() ? { remind_hours: $("s-remind-hours").value } : {}), notify_statuses: [...document.querySelectorAll("[data-notify]")].filter((c) => c.checked).map((c) => c.dataset.notify), min_order: Number($("s-min").value) || 0 }, true));
 $("s-off").addEventListener("click", () => {
   if (confirm("Turn orders off? Your existing orders are kept, you just cannot add new ones until you turn it on again.")) saveSettings({ enabled: false });
 });
@@ -375,7 +378,7 @@ function renderDetail(el, o) {
     let what = "";
     if (e.kind === "created") what = e.detail || "Order created";
     else if (e.kind === "status") what = `${LABEL[e.from_value] || e.from_value} → ${LABEL[e.to_value] || e.to_value}`;
-    else if (e.kind === "payment") what = `Payment: ${PAY[e.from_value] || e.from_value} → ${PAY[e.to_value] || e.to_value}`;
+    else if (e.kind === "payment") what = e.from_value === e.to_value ? e.detail : `Payment: ${PAY[e.from_value] || e.from_value} → ${PAY[e.to_value] || e.to_value}${e.detail ? " (" + e.detail + ")" : ""}`;
     else if (e.kind === "tracking") what = `Tracking: ${e.detail}`;
     else if (e.kind === "notify") what = e.detail;
     else if (e.kind === "assigned") what = e.detail;
@@ -387,6 +390,10 @@ function renderDetail(el, o) {
     <div class="item-meta" style="margin-top:8px">${esc(o.customer_name)}${o.customer_phone ? " · +" + esc(o.customer_phone) : ""}</div>
     ${o.delivery_address ? `<div class="item-meta">Deliver to: ${esc(o.delivery_address).replace(/\n/g, "<br>")}</div>` : ""}
     ${o.payment_method ? `<div class="item-meta">Payment method: ${esc(o.payment_method)}</div>` : ""}
+    ${o.payment_reference ? `<div class="item-meta">Payment reference: <strong>${esc(o.payment_reference)}</strong>${o.paid_at ? " · paid " + esc(when(o.paid_at)) : ""}</div>` : ""}
+    ${o.payment_status === "cod" && o.cod_asked_at && !o.cod_confirmed_at ? `<div class="item-meta"><strong>Waiting for the customer to reply YES</strong> to the cash on delivery question. <button type="button" class="small-btn secondary-btn" data-role="cod-ok">Customer confirmed</button></div>` : ""}
+    ${o.cod_confirmed_at ? `<div class="item-meta">Cash on delivery confirmed by the customer ${esc(when(o.cod_confirmed_at))}</div>` : ""}
+    ${Number(o.reminders_sent) > 0 && Number(o.reminders_sent) < 100 ? `<div class="item-meta">Payment reminders sent: ${esc(o.reminders_sent)}</div>` : ""}
     ${o.source === "chat" || o.source === "catalogue" ? `<div class="item-meta">Placed by the customer ${o.source === "catalogue" ? "from the catalogue cart" : "in chat"} (${esc(o.channel)})</div>` : ""}
     <div class="item-meta">Assigned to: <strong>${esc(o.assigned_name || "nobody yet")}</strong></div>
     ${role !== "agent" ? '<div class="ord-actions"><select data-role="assignee"></select><button type="button" class="small-btn secondary-btn" data-role="assign">Assign</button></div>' : ""}
@@ -395,6 +402,9 @@ function renderDetail(el, o) {
     <div class="ord-actions"><button type="button" class="small-btn secondary-btn" data-role="save-note">Save note</button></div>
     <div class="ord-actions" data-role="steps"></div>
     <div class="ord-actions" data-role="pay"></div>
+    <label style="margin-top:10px">Payment reference (the mobile money or bank transaction reference; never a card, phone or account number)</label>
+    <input type="text" maxlength="80" data-role="ref" value="${esc(o.payment_reference)}" />
+    <div class="ord-actions"><button type="button" class="small-btn secondary-btn" data-role="save-ref">Save reference</button></div>
     <label style="margin-top:10px">Tracking note (courier, rider, number)</label>
     <input type="text" maxlength="300" data-role="track" value="${esc(o.tracking_note)}" />
     <div class="ord-actions"><button type="button" class="small-btn secondary-btn" data-role="save-track">Save tracking note</button>
@@ -431,16 +441,23 @@ function renderDetail(el, o) {
   }
   if (o.status !== "cancelled") {
     const pay = el.querySelector('[data-role="pay"]');
-    for (const p of ["paid", "unpaid", "cod"]) {
+    for (const p of ["paid", "unpaid", "cod", ...(role !== "agent" && o.payment_status === "paid" ? ["refunded"] : [])]) {
       if (p === o.payment_status) continue;
       const b = document.createElement("button");
       b.type = "button";
       b.className = "small-btn secondary-btn";
-      b.textContent = p === "paid" ? "Mark paid" : p === "unpaid" ? "Mark unpaid" : "Cash on delivery";
-      b.addEventListener("click", () => send({ payment_status: p }));
+      b.textContent = p === "paid" ? "Mark paid" : p === "unpaid" ? "Mark unpaid" : p === "refunded" ? "Mark refunded" : "Cash on delivery";
+      b.addEventListener("click", () => {
+        if (p === "refunded" && !confirm(`Mark order #${o.order_no} as refunded? Only do this after you have given the money back.`)) return;
+        const ref = el.querySelector('[data-role="ref"]').value.trim();
+        send(p === "paid" && ref ? { payment_status: p, payment_reference: ref } : { payment_status: p });
+      });
       pay.appendChild(b);
     }
   }
+  el.querySelector('[data-role="save-ref"]').addEventListener("click", () => send({ payment_reference: el.querySelector('[data-role="ref"]').value }));
+  const codOk = el.querySelector('[data-role="cod-ok"]');
+  if (codOk) codOk.addEventListener("click", () => { if (confirm("Record that the customer confirmed this cash on delivery order?")) send({ cod_confirmed: true }); });
   el.querySelector('[data-role="save-note"]').addEventListener("click", () => send({ note: el.querySelector('[data-role="note"]').value }));
   const sel = el.querySelector('[data-role="assignee"]');
   if (sel) {

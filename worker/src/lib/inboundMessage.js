@@ -9,6 +9,7 @@ import { handleBooking } from "./bookingEngine.js";
 import { handleBrowse } from "./browse.js";
 import { handleOrder, handleCatalogCart } from "./orderEngine.js";
 import { handleTrack } from "./orderNotify.js";
+import { handleCodReply } from "./payments.js";
 import { pushToBusiness } from "./webpush.js";
 import { money } from "./chatFormat.js";
 import { normalizeText } from "./keywordReply.js";
@@ -185,6 +186,13 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
     // F3: an open ordering question (quantity, name, address, confirm) is answered first, so a word in an
     // address can never start a booking, a flow or a keyword rule by accident. Nothing happens unless a
     // question is open.
+    // F7: YES or NO to the cash on delivery question (only when that question was the last thing said).
+    try {
+      const cod = await handleCodReply(env, businessId, conversation, text, commerceRow);
+      if (cod) return await saveReply(env, businessId, conversation, customerMessage, cod, { tracked: true });
+    } catch (err) {
+      console.error("cod reply failed", err instanceof Error ? err.message : String(err));
+    }
     let orderStep = null;
     try {
       orderStep = await handleOrder(env, businessId, conversation, text, "step", commerceRow);

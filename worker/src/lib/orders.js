@@ -1,5 +1,6 @@
 import { HttpError } from "./http.js";
 import { cleanNotifyKeys, cleanTemplateName } from "./orderNotify.js";
+import { cleanReference, cleanRemindHours } from "./paymentInfo.js";
 
 // F1: pure order rules. No database here, so it is easy to test.
 
@@ -113,6 +114,8 @@ export function cleanDetails(body, settings, { partial = false } = {}) {
   if (!partial || "delivery_address" in body) out.delivery_address = clipText(body.delivery_address, 500);
   if (!partial || "note" in body) out.note = clipText(body.note, 500);
   if ("tracking_note" in body) out.tracking_note = clipText(body.tracking_note, 300);
+  // F7: the mobile money or bank transaction reference (never a card, phone or account number).
+  if ("payment_reference" in body) out.payment_reference = cleanReference(body.payment_reference);
   if (!partial && settings && settings.require_address && !out.delivery_address) {
     throw new HttpError("This business asks for a delivery address on every order", 422);
   }
@@ -128,7 +131,7 @@ export function checkMinimum(subtotal, settings) {
 
 export function cleanSettingsPatch(b) {
   const d = {};
-  for (const k of ["enabled", "require_address", "browse_enabled", "browse_meta", "chat_orders", "notify_customers"]) {
+  for (const k of ["enabled", "require_address", "browse_enabled", "browse_meta", "chat_orders", "notify_customers", "cod_confirm", "remind_enabled"]) {
     if (k in b) {
       if (typeof b[k] !== "boolean") throw new HttpError(`${k} must be true or false`, 422);
       d[k] = b[k];
@@ -154,6 +157,8 @@ export function cleanSettingsPatch(b) {
     if (t === null) throw new HttpError("A template name uses lower case letters, numbers and underscores only", 422);
     d.notify_template = t;
   }
+  // F7: hours after the order when each payment reminder goes out (1 to 3 of them).
+  if ("remind_hours" in b) d.remind_hours = cleanRemindHours(b.remind_hours);
   if ("min_order" in b) {
     const n = Number(b.min_order);
     if (!Number.isFinite(n) || n < 0 || n > 100000000) throw new HttpError("The smallest order must be 0 or more", 422);

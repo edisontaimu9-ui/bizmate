@@ -6,7 +6,7 @@ import { OPEN_STATUSES, canMove } from "./orders.js";
 // everything that must happen together (the order, its items, the stock, the
 // first history line) is a single statement with CTEs. Never split these.
 
-export const COMMERCE_DEFAULTS = { enabled: false, require_address: false, min_order: 0, browse_enabled: false, browse_meta: false, chat_orders: false, notify_customers: false, notify_statuses: ["placed", "confirmed", "out_for_delivery", "delivered", "cancelled"], notify_template: "", browse_keywords: ["menu", "catalogue", "catalog", "products", "shop", "price list"] };
+export const COMMERCE_DEFAULTS = { enabled: false, require_address: false, min_order: 0, browse_enabled: false, browse_meta: false, chat_orders: false, notify_customers: false, notify_statuses: ["placed", "confirmed", "out_for_delivery", "delivered", "cancelled"], notify_template: "", cod_confirm: false, remind_enabled: false, remind_hours: [24, 72], browse_keywords: ["menu", "catalogue", "catalog", "products", "shop", "price list"] };
 
 export async function loadCommerce(env, businessId) {
   const row = await selectOne(env, "commerce_settings", { business_id: businessId });
@@ -56,7 +56,7 @@ need as (
 ord as (
   insert into orders (business_id, order_no, customer_id, conversation_id, channel, source, status, payment_method, payment_status,
                       subtotal, total, currency, customer_name, customer_phone, delivery_address, note, created_by, assigned_to, assigned_at)
-  select $1::uuid, $2::int, $3::uuid, $4::uuid, $5::text, $15::text, 'placed', $6::text, 'unpaid',
+  select $1::uuid, $2::int, $3::uuid, $4::uuid, $5::text, $15::text, 'placed', $6::text, $18::text,
          $7::numeric, $7::numeric, $8::text, $9::text, $10::text, $11::text, $12::text, $13::text, $17::text, case when $17::text is null then null else now() end
   where (select count(*) from dec_stock) = (select c from need)
   returning id, order_no
@@ -83,7 +83,7 @@ export async function insertOrder(env, o) {
   const rows = await query(env, CREATE_SQL, [
     o.businessId, o.orderNo, o.customerId, o.conversationId, o.channel, o.paymentMethod, o.subtotal, o.currency,
     o.customerName, o.customerPhone, o.deliveryAddress, o.note, o.actorUid, JSON.stringify(o.items),
-    o.source || "staff", o.eventDetail || "Created by staff", o.assignedTo || null,
+    o.source || "staff", o.eventDetail || "Created by staff", o.assignedTo || null, o.paymentStatus === "cod" ? "cod" : "unpaid",
   ]);
   const r = rows[0] || {};
   if (r.id) return { id: r.id, order_no: Number(r.order_no) };

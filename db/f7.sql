@@ -1,0 +1,5 @@
+-- F7 payments, cash on delivery, payment reminders. One statement per line. Run each as its own call:
+-- grep -v '^--' ~/bizmate/db/f7.sql | while IFS= read -r l; do [ -n "$l" ] && python ~/sql.py "$l"; done
+alter table orders add column if not exists payment_reference text not null default '', add column if not exists paid_at timestamptz, add column if not exists cod_asked_at timestamptz, add column if not exists cod_confirmed_at timestamptz, add column if not exists reminders_sent smallint not null default 0, add column if not exists last_reminder_at timestamptz;
+alter table commerce_settings add column if not exists cod_confirm boolean not null default false, add column if not exists remind_enabled boolean not null default false, add column if not exists remind_hours integer[] not null default '{24,72}';
+create index if not exists orders_unpaid_idx on orders (created_at) where payment_status = 'unpaid' and status in ('placed', 'confirmed', 'packed', 'out_for_delivery', 'delivered');

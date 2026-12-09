@@ -3,6 +3,7 @@ import { HttpError } from "./http.js";
 import { checkMinimum } from "./orders.js";
 import { takeOrderNo, insertOrder } from "./orderStore.js";
 import { profileLabel } from "./customerProfile.js";
+import { isCodMethod, COD_LABEL, codQuestion } from "./paymentInfo.js";
 import { stepOrder, beginAdd, fromCatalogueCart, placedReply, viewCart, resolveCart, isCartWord, isCheckoutWord, CART_TTL_MS, STEP_TTL_MS } from "./orderChat.js";
 
 // F3: ordering in chat, the database side. lib/orderChat.js decides what is said; this file loads and
@@ -19,7 +20,9 @@ export async function loadOrdering(env, businessId, row) {
   const bs = await selectOne(env, "business_settings", { business_id: businessId }).catch(() => null);
   const payments = (bs && Array.isArray(bs.payment_methods) ? bs.payment_methods : [])
     .map((m) => String(m || "").replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean);
-  return { requireAddress: !!c.require_address, minOrder: Number(c.min_order) || 0, payments };
+  // F7: with the cash on delivery switch on, "Cash on delivery" is one of the ways to pay at checkout.
+  if (c.cod_confirm && !payments.some(isCodMethod)) payments.push(COD_LABEL);
+  return { requireAddress: !!c.require_address, minOrder: Number(c.min_order) || 0, payments, codConfirm: !!c.cod_confirm };
 }
 
 async function loadSession(env, conversation) {
@@ -129,12 +132,18 @@ async function place(env, businessId, conversation, cust, ctx, out) {
       items,
       source: draft.source === "catalogue" ? "catalogue" : "chat",
       eventDetail: draft.source === "catalogue" ? "Placed by the customer from the catalogue cart" : "Placed by the customer in chat",
+      paymentStatus: isCodMethod(draft.payment) ? "cod" : "unpaid", // F7
     });
     await query(env, "delete from order_sessions where conversation_id = $1::uuid", [conversation.id]);
     if (cust && !String(cust.name || "").trim() && draft.name) {
       await updateOne(env, "customers", { id: cust.id }, { name: String(draft.name).slice(0, 60) }).catch(() => {});
     }
-    const reply = placedReply({ order_no: made.order_no }, out.place);
+    let reply = placedReply({ order_no: made.order_no }, out.place);
+    // F7: cash on delivery: the customer is asked to reply YES, and the order waits for it.
+    if (ctx.settings.codConfirm && isCodMethod(draft.payment)) {
+      await query(env, "update orders set cod_asked_at = now() where id = $1::uuid and business_id = $2::uuid", [made.id, businessId]);
+      reply += "\n\n" + codQuestion({ order_no: made.order_no, total: subtotal, currency });
+    }
     return {
       reply,
       interactive: null,
