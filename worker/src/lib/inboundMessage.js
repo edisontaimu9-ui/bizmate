@@ -14,6 +14,7 @@ import { pushToBusiness } from "./webpush.js";
 import { money } from "./chatFormat.js";
 import { normalizeText } from "./keywordReply.js";
 import { autoRoute } from "./routing.js";
+import { withTeamAlert } from "./humanState.js";
 import { DEFAULT_CHANNEL, isKnownChannel } from "./channels/index.js";
 import { recordSource } from "./source.js";
 import { assistantEnabled } from "./channelSettings.js";
@@ -357,11 +358,15 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
 
   const result = await generateAssistantReply(env, { systemPrompt, messages: chatMessages });
 
+  // H2: the first time a chat goes to a person from here, the customer is told the team was alerted.
+  const alertTeam = Boolean(result.needsHuman) && !conversation.human_alerted;
+  const replyText = alertTeam ? withTeamAlert(result.reply) : result.reply;
+
   const assistantMessage = await insertOne(env, "messages", {
     business_id: businessId,
     conversation_id: conversation.id,
     sender: "assistant",
-    text: result.reply,
+    text: replyText,
   });
 
   // Photos of recommended items (at most 2), so the customer sees what is on offer.
@@ -399,12 +404,13 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
   }
 
   const conversationUpdates = {
-    last_message_preview: result.reply.slice(0, 200),
+    last_message_preview: replyText.slice(0, 200),
     last_message_at: new Date().toISOString(),
   };
   if (result.intent) conversationUpdates.intent = result.intent;
   const complaintNew = result.intent === "complaint" && conversation.intent !== "complaint";
   if (result.needsHuman) conversationUpdates.status = "human";
+  if (alertTeam) conversationUpdates.human_alerted = true;
   await updateOne(env, "conversations", { id: conversation.id }, conversationUpdates);
   let afterReply = { ...conversation, ...conversationUpdates };
   if (result.needsHuman) afterReply = await autoRoute(env, businessId, afterReply); // never throws

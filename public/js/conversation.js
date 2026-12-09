@@ -2,6 +2,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
+import { statusLabel } from "./human-phase.js?v=1";
 import { uploadFile } from "./upload.js?v=2";
 import { sourceText } from "./source.js";
 import { initProfilePanel } from "./profile-panel.js?v=2";
@@ -46,7 +47,7 @@ function render(conv) {
   you = conv.you || you;
   const name = conv.customer?.name || conv.customer?.whatsapp_number || ({ web: "Web visitor", telegram: "Telegram contact" }[conv.channel] ? { web: "Web visitor", telegram: "Telegram contact" }[conv.channel] + " " + String(conv.external_id || "").slice(-4) : "Unknown customer");
   nameEl.textContent = name;
-  badgeEl.textContent = conv.status;
+  badgeEl.textContent = statusLabel(conv);
   badgeEl.className = `status-badge ${conv.status}`;
   renderConsent(conv.customer);
   renderCollected(conv.customer);

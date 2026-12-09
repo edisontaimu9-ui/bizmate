@@ -124,6 +124,8 @@ async function storeEcho(env, account, echo, contacts) {
   const patch = { last_message_preview: text.slice(0, 200), last_message_at: createdAt };
   if (conversation.status === "assistant") patch.status = "human";
   await updateOne(env, "conversations", { id: conversation.id, business_id: businessId }, patch);
+  // H2: the echo was stored before the chat switched to human, so stamp the staff reply again now; the chat then counts as with team, not waiting.
+  if (patch.status) await query(env, "update conversations set last_staff_reply_at = now() where id = $1::uuid", [conversation.id]).catch((e) => console.error("staff reply stamp failed", msgOf(e)));
   await updateOne(env, "customers", { id: customer.id }, { last_message_at: createdAt });
 }
 

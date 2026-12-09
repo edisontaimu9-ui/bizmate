@@ -2,6 +2,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { apiFetch } from "./api.js";
+import { statusLabel } from "./human-phase.js?v=1";
 
 initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
@@ -328,7 +329,7 @@ function renderList(conversations) {
         <span class="conv-time">${escapeHtml(time)}</span>
       </div>
       <div class="conv-preview">${escapeHtml(c.last_message_preview || "")}</div>
-      <span class="status-badge ${c.status}">${escapeHtml(c.status)}</span>
+      <span class="status-badge ${c.status}">${escapeHtml(statusLabel(c))}</span>
       ${assignBadge(c)}
       ${channelBadge(c)}
       ${numberBadge(c)}
