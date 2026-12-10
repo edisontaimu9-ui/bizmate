@@ -36,6 +36,7 @@ import { createProfile, getProfile, updateProfileName } from "./routes/auth.js";
 import { createBusiness, getBusiness, updateBusiness, updateBusinessSettings } from "./routes/business.js";
 import { listProducts, createProduct, updateProduct, deleteProduct } from "./routes/products.js";
 import { listKnowledge, createKnowledge, updateKnowledge, deleteKnowledge } from "./routes/knowledge.js";
+import { listGaps, gapToFaq, gapDismiss } from "./routes/knowledgeGaps.js";
 import { listKeywordRules, createKeywordRule, updateKeywordRule, deleteKeywordRule } from "./routes/keywordRules.js";
 import { listFlows, createFlow, updateFlow, deleteFlow } from "./routes/flows.js";
 import { getBookingSettings, updateBookingSettings, listAppointments, updateAppointment } from "./routes/appointments.js";
@@ -83,6 +84,9 @@ const routes = [
   ["DELETE", "/api/products/:id", deleteProduct],
 
   ["GET", "/api/knowledge", listKnowledge],
+  ["GET", "/api/knowledge/gaps", listGaps],
+  ["POST", "/api/knowledge/gaps/:id/faq", gapToFaq],
+  ["POST", "/api/knowledge/gaps/:id/dismiss", gapDismiss],
   ["POST", "/api/knowledge", createKnowledge],
   ["POST", "/api/knowledge/import-url", importUrl],
   ["POST", "/api/knowledge/import-text", importText],

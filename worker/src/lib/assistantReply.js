@@ -92,13 +92,14 @@ export async function generateAssistantReply(env, { systemPrompt, messages }, { 
       // parseAssistantOutput answers with FALLBACK_REPLY for empty, malformed
       // or leaking output. That is often a one-off model slip: try again.
       if (parsed.reply !== FALLBACK_REPLY) return parsed;
-      lastFailure = parsed;
+      lastFailure = { ...parsed, failed: true }; // failed: a model slip, not a question the assistant could not answer
       console.error(`assistant reply unusable (try ${attempt} of ${MAX_TRIES})`);
     } catch (err) {
       console.error(`assistant LLM call failed (try ${attempt} of ${MAX_TRIES})`, err);
       lastFailure = {
         reply: "Sorry, I'm having trouble right now — let me connect you with someone from the business.",
         needsHuman: true,
+        failed: true,
       };
       if (!isRetryable(err)) return lastFailure;
     }

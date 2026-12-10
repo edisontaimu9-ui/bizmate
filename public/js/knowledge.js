@@ -8,7 +8,7 @@ import { uploadFile } from "./upload.js";
 initializeApp(firebaseConfig);
 onAuthStateChanged(getAuth(), (user) => {
   if (!user) window.location.href = "../login.html";
-  else loadItems();
+  else { loadItems(); loadGaps(); }
 });
 
 const form = document.getElementById("knowledge-form");
@@ -28,6 +28,83 @@ function updateFieldVisibility() {
   const isFaq = typeEl.value === "faq";
   faqFields.style.display = isFaq ? "block" : "none";
   instructionFields.style.display = isFaq ? "none" : "block";
+}
+
+// H6: questions the assistant could not answer.
+const gapsCard = document.getElementById("gaps-card");
+const gapsList = document.getElementById("gaps-list");
+const gapsError = document.getElementById("gaps-error");
+
+async function loadGaps() {
+  try {
+    renderGaps(await apiFetch("/api/knowledge/gaps"));
+  } catch (err) {
+    gapsCard.style.display = "none"; // the list is a bonus: never in the way of the page
+    console.error(err);
+  }
+}
+
+function renderGaps(gaps) {
+  gapsList.innerHTML = "";
+  gapsCard.style.display = gaps.length ? "block" : "none";
+  for (const g of gaps) {
+    const card = document.createElement("div");
+    card.className = "item-card";
+    const title = document.createElement("div");
+    title.className = "item-title";
+    title.textContent = g.question;
+    const meta = document.createElement("div");
+    meta.className = "item-meta";
+    meta.textContent = `Asked ${g.times} time${g.times === 1 ? "" : "s"}, last ${new Date(g.last_asked_at).toLocaleString()}`;
+    const box = document.createElement("div");
+    box.style.display = "none";
+    const ta = document.createElement("textarea");
+    ta.rows = 3;
+    ta.maxLength = 4000;
+    ta.placeholder = "Your answer to this question";
+    const save = document.createElement("button");
+    save.type = "button";
+    save.textContent = "Save as FAQ";
+    box.append(ta, save);
+    const actions = document.createElement("div");
+    actions.className = "item-actions";
+    const answerBtn = document.createElement("button");
+    answerBtn.type = "button";
+    answerBtn.className = "small-btn secondary-btn";
+    answerBtn.textContent = "Answer it";
+    answerBtn.addEventListener("click", () => {
+      box.style.display = box.style.display === "none" ? "block" : "none";
+      if (box.style.display === "block") ta.focus();
+    });
+    const dismissBtn = document.createElement("button");
+    dismissBtn.type = "button";
+    dismissBtn.className = "small-btn secondary-btn";
+    dismissBtn.textContent = "Dismiss";
+    dismissBtn.addEventListener("click", () => gapAction(g.id, "dismiss", {}, dismissBtn));
+    actions.append(answerBtn, dismissBtn);
+    if (g.conversation_id) {
+      const open = document.createElement("a");
+      open.className = "small-btn secondary-btn";
+      open.href = `conversation.html?id=${encodeURIComponent(g.conversation_id)}`;
+      open.textContent = "Open chat";
+      actions.append(open);
+    }
+    save.addEventListener("click", () => gapAction(g.id, "faq", { answer: ta.value }, save));
+    card.append(title, meta, actions, box);
+    gapsList.append(card);
+  }
+}
+
+async function gapAction(id, what, body, btn) {
+  gapsError.textContent = "";
+  btn.disabled = true;
+  try {
+    await apiFetch(`/api/knowledge/gaps/${encodeURIComponent(id)}/${what}`, { method: "POST", body });
+    await Promise.all([loadGaps(), what === "faq" ? loadItems() : Promise.resolve()]);
+  } catch (err) {
+    gapsError.textContent = err.message;
+    btn.disabled = false;
+  }
 }
 
 async function loadItems() {

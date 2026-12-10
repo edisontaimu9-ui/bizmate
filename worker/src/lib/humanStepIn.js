@@ -101,7 +101,7 @@ async function stepInOne(env, conv, send) {
   if (followUps.length) {
     // The customer kept writing while waiting: answer that, with the team-is-busy line in front.
     const who = channel === "whatsapp" ? (customer && customer.whatsapp_number) : `${channel}:${conv.external_id}`;
-    const r = await answerWithAssistant(env, businessId, assisting, { id: msgs[0].id }, who, { whileWaiting: true, lead: STEP_IN_LEAD, skipMedia: true, onlyIfAnswered: true });
+    const r = await answerWithAssistant(env, businessId, assisting, { id: msgs[0].id, text: msgs[0].text }, who, { whileWaiting: true, lead: STEP_IN_LEAD, skipMedia: true, onlyIfAnswered: true });
     if (r && r.assistantMessage) {
       text = r.assistantMessage.text;
       stored = true;

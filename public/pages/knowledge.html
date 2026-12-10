@@ -39,6 +39,12 @@
       <div class="page-title">Knowledge</div>
       <div class="page-subtitle">FAQs and general instructions your assistant will use to answer customers — and nothing else.</div>
 
+      <div class="form-card" id="gaps-card" style="display:none">
+        <h3>Questions your assistant could not answer</h3>
+        <div class="item-meta">Customers asked these and the assistant had nothing to say. Add an answer and it becomes an FAQ the assistant uses from now on.</div>
+        <div class="item-list" id="gaps-list"></div>
+        <div class="error-text" id="gaps-error"></div>
+      </div>
       <div class="form-card">
         <h3>Import from a website</h3>
         <div class="item-meta">Paste a link to your website, about page or price page. We read it and write notes for your assistant. You check them before saving.</div>
@@ -93,7 +99,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/knowledge.js?v=4"></script>
+  <script type="module" src="../js/knowledge.js?v=5"></script>
   <script src="../js/nav.js?v=4"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>

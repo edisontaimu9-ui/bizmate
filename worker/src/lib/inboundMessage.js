@@ -15,6 +15,7 @@ import { money } from "./chatFormat.js";
 import { normalizeText } from "./keywordReply.js";
 import { autoRoute } from "./routing.js";
 import { withTeamAlert, botAssisting } from "./humanState.js";
+import { isKnowledgeGap, logKnowledgeGap } from "./knowledgeGaps.js";
 import { DEFAULT_CHANNEL, isKnownChannel } from "./channels/index.js";
 import { recordSource } from "./source.js";
 import { assistantEnabled } from "./channelSettings.js";
@@ -368,6 +369,10 @@ export async function answerWithAssistant(env, businessId, conversation, custome
   }));
 
   const result = await generateAssistantReply(env, { systemPrompt, messages: chatMessages });
+  // H6: a question the assistant could not answer is written down for the owner (never a model outage, complaint, payment or request for a person).
+  if (result.needsHuman && !result.failed && customerMessage && isKnowledgeGap({ text: customerMessage.text, intent: result.intent })) {
+    await logKnowledgeGap(env, businessId, { text: customerMessage.text, conversationId: conversation.id }); // never throws
+  }
   if (onlyIfAnswered && result.needsHuman) return { conversation, customerMessage, assistantMessage: null, unanswered: true };
 
   // H2: the first time a chat goes to a person from here, the customer is told the team was alerted.
