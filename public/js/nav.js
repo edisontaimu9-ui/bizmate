@@ -58,6 +58,16 @@
     else nav.appendChild(ordersLink);
   }
 
+  // F9: the Sales link, after Orders. Agents never see it (it is not in AGENT_PAGES) and the API refuses them anyway.
+  if (!nav.querySelector('a[href="sales.html"]')) {
+    var salesLink = document.createElement("a");
+    salesLink.href = "sales.html";
+    salesLink.textContent = "Sales";
+    var afterOrders = nav.querySelector('a[href="orders.html"]');
+    if (afterOrders && afterOrders.nextSibling) nav.insertBefore(salesLink, afterOrders.nextSibling);
+    else nav.appendChild(salesLink);
+  }
+
   var teamLink = null;
   function apply(role, fresh) {
     // Hide with display:none and put back with "" so a later, different role

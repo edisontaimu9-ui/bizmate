@@ -92,6 +92,13 @@
         <div class="step-go" id="g-whatsapp">Connect</div>
       </a>
 
+      <div class="cs" id="ss" style="display:none">
+        <h3>Sales, last 7 days</h3>
+        <div class="cs-sub" id="ss-sub">Orders placed and not cancelled or refunded.</div>
+        <div class="cs-grid" id="ss-grid"></div>
+        <a href="sales.html" style="font-size:13px;color:var(--teal-dark);font-weight:600;text-decoration:none">Full report on the Sales page</a>
+      </div>
+
       <div class="cs" id="cs" style="display:none">
         <h3>Last 7 days by channel</h3>
         <div class="cs-sub">Chats started, how many needed a person, how fast your team answered first, leads and appointments.</div>
@@ -160,6 +167,7 @@
         : "Finish these steps to get your assistant working.";
 
       loadChannelSummary();
+      loadSalesSummary();
     });
 
     // E11c: owner and manager only. The API answers 403 to agents and the card just stays hidden.
@@ -177,6 +185,26 @@
       b.textContent = value;
       d.append(b, document.createTextNode(label));
       return d;
+    }
+    // F9: owner and manager only, and only with orders turned on (otherwise the card stays hidden).
+    async function loadSalesSummary() {
+      try {
+        const r = await apiFetch("/api/reports/sales?days=7");
+        if (!r.enabled) return;
+        const t = r.totals;
+        const money = (n) => r.currency + " " + Number(n || 0).toLocaleString("en-GB", { maximumFractionDigits: 2 });
+        const grid = $("ss-grid");
+        grid.replaceChildren(
+          cell(String(t.orders), "orders"),
+          cell(money(t.revenue), "revenue"),
+          cell(t.avgOrder === null ? "n/a" : money(t.avgOrder), "average order"),
+          cell(t.cancelledRate === null ? "n/a" : t.cancelledRate + "%", "cancelled"),
+          cell(money(t.unpaid.amount + t.cod.amount), "still to be paid")
+        );
+        $("ss").style.display = "";
+      } catch (err) {
+        $("ss").style.display = "none";
+      }
     }
     async function loadChannelSummary() {
       try {
@@ -213,7 +241,7 @@
       }
     }
   </script>
-  <script src="../js/nav.js?v=4"></script>
+  <script src="../js/nav.js?v=5"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>
 </html>

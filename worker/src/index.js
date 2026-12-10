@@ -12,6 +12,7 @@ import { sendFreeMessage } from "./routes/freeSend.js";
 import { engagementReport, sendsReport } from "./routes/engagementReport.js";
 import { agentReport } from "./routes/agentReport.js";
 import { channelReport } from "./routes/channelReport.js";
+import { salesReport, salesOrders } from "./routes/salesReport.js";
 import { channelHealth } from "./routes/channelHealth.js";
 import { getPushKey, subscribePush, unsubscribePush, testPush } from "./routes/push.js";
 import { scheduleTemplate, listScheduled, cancelScheduled } from "./routes/scheduledSends.js";
@@ -151,6 +152,8 @@ const routes = [
   ["GET", "/api/reports/sends", sendsReport],
   ["GET", "/api/reports/agents", agentReport],
   ["GET", "/api/reports/channels", channelReport],
+  ["GET", "/api/reports/sales", salesReport],
+  ["GET", "/api/reports/sales/orders", salesOrders],
   ["GET", "/api/push/key", getPushKey],
   ["POST", "/api/push/subscribe", subscribePush],
   ["POST", "/api/push/unsubscribe", unsubscribePush],

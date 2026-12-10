@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales — BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/button-feedback.js?v=1"></script>
+  
+  <style>
+    .sl-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+    .sl-bar select,.sl-bar button{width:auto;margin:0}
+    .sl-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+    .sl-tile{background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px}
+    .sl-tile b{display:block;font-size:20px}
+    .sl-tile span{font-size:12px;color:var(--muted)}
+    .sl-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px;margin:14px 0}
+    .sl-card h3{margin:0 0 6px;font-size:15px}
+    .sl-sub{font-size:12px;color:var(--muted);margin-bottom:8px}
+    .sl-scroll{overflow-x:auto}
+    .sl-table{width:100%;border-collapse:collapse;font-size:13.5px}
+    .sl-table th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:4px 6px 4px 0}
+    .sl-table td{padding:5px 6px 5px 0;border-top:1px solid var(--border);vertical-align:top}
+    .sl-table td.n,.sl-table th.n{text-align:right;white-space:nowrap}
+    .sl-day{display:flex;align-items:center;gap:8px;font-size:12.5px;margin:2px 0}
+    .sl-day .d{width:74px;flex:none;color:var(--muted)}
+    .sl-day .bar{flex:1;background:#eef3f2;border-radius:4px;height:14px;overflow:hidden}
+    .sl-day .bar i{display:block;height:100%;background:var(--teal,#0f7a6e)}
+    .sl-day .v{width:120px;flex:none;text-align:right}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="keywords.html">Auto-replies</a>
+      <a href="flows.html">Flows</a>
+      <a href="appointments.html">Appointments</a>
+      <a href="orders.html">Orders</a>
+      <a href="sales.html" class="active">Sales</a>
+      <a href="leads.html">Leads</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html">Conversations</a>
+      <a href="contacts.html">Contacts</a>
+      <a href="templates.html">Templates</a>
+      <a href="sequences.html">Sequences</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="me.html">Me</a>
+      <a href="settings.html">Settings</a>
+    </nav>
+    <div class="content">
+      <h1 class="page-title">Sales</h1>
+      <div class="page-subtitle" id="sl-sub">What your orders brought in.</div>
+      <div class="error-text" id="sl-error"></div>
+      <div id="sl-off" class="sl-card" style="display:none">Orders are turned off, so there are no sales to report. <a href="orders.html">Turn them on in Order settings</a>.</div>
+      <div id="sl-main" style="display:none">
+        <div class="sl-bar">
+          <select id="sl-range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
+          <select id="sl-currency" style="display:none"></select>
+          <button type="button" class="small-btn secondary-btn" id="sl-refresh">Refresh</button>
+        </div>
+        <div class="sl-tiles" id="sl-tiles"></div>
+        <div class="sl-card"><h3>Payment</h3><div class="sl-sub">Sales split by what is still owed. Refunded orders are not counted as sales.</div><div class="sl-scroll"><table class="sl-table" id="sl-pay"></table></div></div>
+        <div class="sl-card"><h3>By day</h3><div class="sl-sub">Revenue per day (Malawi time). Bars are scaled to the best day.</div><div id="sl-days"></div></div>
+        <div class="sl-card"><h3>Products</h3><div class="sl-sub">Best sellers by revenue (top 20 shown, up to 50 in the CSV).</div><div class="sl-scroll"><table class="sl-table" id="sl-products"></table></div></div>
+        <div class="sl-card"><h3>Categories</h3><div class="sl-scroll"><table class="sl-table" id="sl-cats"></table></div></div>
+        <div class="sl-card"><h3>Where the orders came from</h3><div class="sl-sub">The channel the order came in on and where that customer first found you.</div><div class="sl-scroll"><table class="sl-table" id="sl-channels"></table></div><div class="sl-sub" style="margin-top:10px">How the orders were placed</div><div class="sl-scroll"><table class="sl-table" id="sl-placed"></table></div></div>
+        <div class="sl-card"><h3>Download</h3>
+          <div class="sl-bar"><button type="button" class="small-btn secondary-btn" id="sl-csv-days">Days (CSV)</button><button type="button" class="small-btn secondary-btn" id="sl-csv-products">Products (CSV)</button><button type="button" class="small-btn secondary-btn" id="sl-csv-orders">Every order (CSV)</button></div>
+          <div class="sl-sub">What counts: a sale is an order that was placed and not cancelled or refunded. Carts never count. Money is for one currency at a time. Days are by the day the order was created.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="../js/sales.js?v=1"></script>
+  <script src="../js/nav.js?v=5"></script>
+  <script type="module" src="../js/bell.js?v=4"></script>
+</body>
+</html>
