@@ -34,11 +34,13 @@ export async function sendToChat(env, businessId, conv, customer, text) {
 export async function runHumanStepIn(env, { send = sendToChat, max = MAX_PER_TICK } = {}) {
   try {
     const mins = stepInMinutes(env);
+    // H5: each business can switch it off or choose its own minutes (handoff_settings); $1 is the default for a business with no row.
     const rows = await query(
       env,
-      "select * from conversations where status = 'human' and step_in_checked_at is null and human_since is not null " +
-        "and human_since < now() - ($1::int * interval '1 minute') " +
-        "and (last_staff_reply_at is null or last_staff_reply_at < human_since) order by human_since asc limit $2::int",
+      "select c.* from conversations c where c.status = 'human' and c.step_in_checked_at is null and c.human_since is not null " +
+        "and coalesce((select h.step_in_enabled from handoff_settings h where h.business_id = c.business_id), true) " +
+        "and c.human_since < now() - (coalesce((select h.step_in_minutes from handoff_settings h where h.business_id = c.business_id), $1::int) * interval '1 minute') " +
+        "and (c.last_staff_reply_at is null or c.last_staff_reply_at < c.human_since) order by c.human_since asc limit $2::int",
       [mins, max]
     );
     for (const conv of rows) {

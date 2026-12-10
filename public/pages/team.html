@@ -129,6 +129,24 @@
         </div>
       </div>
 
+      <div class="form-card" id="handoff-card">
+        <h3>When the team is slow</h3>
+        <div class="tm-note">If nobody on the team replies to a chat that is with a person, the assistant can step in to help the customer, and a chat that goes quiet can go back to the assistant by itself. Checks run every 5 minutes, so the real wait can be up to 5 minutes longer. Complaints and chats about payments or orders are left to your team, and a chat marked Keep with human is never touched.</div>
+        <div class="tm-rt">
+          <label class="tm-chk"><input type="checkbox" id="ho-in-on"> Let the assistant step in when nobody replies</label>
+          <label>Wait this many minutes first
+            <input type="number" id="ho-in-min" min="1" max="120" step="1">
+          </label>
+          <label class="tm-chk"><input type="checkbox" id="ho-ret-on"> Hand a quiet chat back to the assistant</label>
+          <label>After this many minutes of quiet
+            <input type="number" id="ho-ret-min" min="5" max="1440" step="1">
+          </label>
+          <button type="button" id="ho-save">Save</button>
+          <div class="error-text" id="ho-error"></div>
+          <div class="tm-note" id="ho-ok" style="display:none">Saved.</div>
+        </div>
+      </div>
+
       <div class="form-card">
         <h3>People</h3>
         <div id="members"><div class="tm-sub">Loading…</div></div>
@@ -201,7 +219,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/team.js?v=9"></script>
+  <script type="module" src="../js/team.js?v=10"></script>
   <script type="module" src="../js/agent-report.js?v=2"></script>
   <script type="module" src="../js/channel-report.js?v=1"></script>
   <script src="../js/nav.js?v=4"></script>

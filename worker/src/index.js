@@ -23,6 +23,7 @@ import { listNotesRoute, addNoteRoute, deleteNoteRoute, listMentionableRoute, pr
 import { listRemindersRoute, addReminderRoute, finishReminderRoute, listDueRemindersRoute } from "./routes/reminders.js";
 import { getTeam, postInvite, deleteInvite, joinTeam, patchMember, deleteMember, getActivity, postMoveChats, getTeamNumbers, putMemberNumbers, getTeamChannels, putMemberChannels } from "./routes/team.js";
 import { getAvailability, patchMyAvailability, patchMemberAvailability, patchRouting } from "./routes/routing.js";
+import { getHandoff, patchHandoff } from "./routes/handoff.js";
 import { runScheduledHttp } from "./routes/runScheduled.js";
 import { widgetLoader, widgetPage, widgetConfig, widgetPoll, widgetSend, widgetOffline } from "./routes/widget.js";
 import { getWidgetSettings, updateWidgetSettings } from "./routes/widgetSettings.js";
@@ -204,6 +205,8 @@ const routes = [
   ["GET", "/api/availability", getAvailability],
   ["PATCH", "/api/availability", patchMyAvailability],
   ["PATCH", "/api/routing", patchRouting],
+  ["GET", "/api/handoff", getHandoff],
+  ["PATCH", "/api/handoff", patchHandoff],
 
   ["GET", "/api/customers/:id/profile", getCustomerProfile],
   ["GET", "/api/customers/:id/timeline", getTimeline],

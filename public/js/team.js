@@ -42,6 +42,7 @@ async function load() {
     if (you.role !== "owner") $("inv-role").value = "agent";
     allMembers = data.members;
     renderRouting(data.routing);
+    loadHandoff(); // H5, never blocks the page
     await loadNumbers(); // D3, never blocks the page
     await loadChannels(); // E10, never blocks the page
     renderMembers(data.members);
@@ -272,6 +273,47 @@ function renderMembers(members) {
   }
 }
 
+function renderHandoff(h) {
+  $("ho-in-on").checked = !!h.step_in_enabled;
+  $("ho-in-min").value = h.step_in_minutes;
+  $("ho-ret-on").checked = !!h.auto_return_enabled;
+  $("ho-ret-min").value = h.auto_return_minutes;
+}
+
+async function loadHandoff() {
+  try {
+    const data = await apiFetch("/api/handoff");
+    renderHandoff(data.handoff);
+  } catch (err) {
+    say("ho-error", err.message);
+  }
+}
+
+$("ho-save").addEventListener("click", async () => {
+  const btn = $("ho-save");
+  say("ho-error", "");
+  $("ho-ok").style.display = "none";
+  btn.disabled = true;
+  try {
+    const data = await apiFetch("/api/handoff", {
+      method: "PATCH",
+      body: {
+        step_in_enabled: $("ho-in-on").checked,
+        step_in_minutes: Number($("ho-in-min").value),
+        auto_return_enabled: $("ho-ret-on").checked,
+        auto_return_minutes: Number($("ho-ret-min").value),
+      },
+    });
+    renderHandoff(data.handoff);
+    $("ho-ok").style.display = "block";
+    loadActivity();
+  } catch (err) {
+    say("ho-error", err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 function renderRouting(r) {
   r = r || { mode: "off", max_open: 10, sticky: true };
   $("rt-mode").value = r.mode;
@@ -483,6 +525,7 @@ function sentence(a) {
     case "customers_auto_linked": return `A Telegram contact${d.name ? " was linked to " + d.name : " was linked to a WhatsApp profile"} automatically, using a phone number Telegram verified.`;
     case "assistant_set": return `${who} turned the automatic replies ${d.enabled ? "on" : "off"} for ${d.channel === "web" ? "website chat" : d.channel === "telegram" ? "Telegram" : "WhatsApp"}.`;
     case "commerce_set": return `${who} changed the order settings (${Object.keys(d.changes || {}).map((k) => ({ enabled: "orders", require_address: "address required", min_order: "smallest order", browse_enabled: "product menu", browse_meta: "catalogue messages", chat_orders: "ordering in chat", browse_keywords: "menu words", notify_customers: "order updates to customers", notify_statuses: "which updates customers get", notify_template: "update template" }[k] || k)).join(", ") || "settings"}).`;
+    case "handoff_set": return `${who} changed the handoff settings: the assistant ${d.step_in_enabled ? `steps in after ${d.step_in_minutes} minutes` : "does not step in"}, and a quiet chat ${d.auto_return_enabled ? `goes back to it after ${d.auto_return_minutes} minutes` : "is not handed back"}.`;
     case "order_assigned": return d.to ? `${who} assigned order #${d.order_no} to ${to}.` : `${who} took order #${d.order_no} off ${to}.`;
     case "availability_set": return `${who} set ${to} ${d.available ? "Available" : "Away"}.`;
     default: return `${who}: ${a.action}.`;

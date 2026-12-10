@@ -978,3 +978,10 @@ alter table conversations add column if not exists keep_human boolean not null d
 create or replace function conversations_human_stamp() returns trigger language plpgsql as $$ begin if tg_op = 'INSERT' then if new.status = 'human' then new.human_since := now(); end if; elsif new.status = 'human' and old.status is distinct from 'human' then new.human_since := now(); elsif new.status <> 'human' and old.status = 'human' then new.human_since := null; new.human_alerted := false; new.bot_assist_at := null; new.step_in_checked_at := null; new.keep_human := false; end if; return new; end $$;
 create index if not exists conversations_auto_return_idx on conversations (human_since) where status = 'human' and keep_human = false;
 update conversations set keep_human = true where status = 'human' and keep_human = false;
+
+-- H5 handoff settings per business: when the assistant steps in and when a quiet chat goes back to it.
+-- No row = the Worker variables HUMAN_STEP_IN_MINUTES and HUMAN_AUTO_RETURN_MINUTES (or 5 and 30).
+-- 2 statements, each one line, safe to run twice. Run BEFORE the Worker deploy:
+-- (run with '^--' ~/bizmate/db/h5.sql | while IFS= read -r l; do [ -n "$l" ] && python ~/sql.py "$l"; done)
+create table if not exists handoff_settings (business_id uuid primary key references businesses(id) on delete cascade, step_in_enabled boolean not null default true, step_in_minutes integer not null default 5 check (step_in_minutes between 1 and 120), auto_return_enabled boolean not null default true, auto_return_minutes integer not null default 30 check (auto_return_minutes between 5 and 1440), updated_by text, updated_at timestamptz not null default now());
+alter table handoff_settings enable row level security;
