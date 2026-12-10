@@ -1,0 +1,6 @@
+-- F8 abandoned cart nudges and post-purchase follow-ups. One statement per line. Run each as its own call:
+-- grep -v '^--' ~/bizmate/db/f8.sql | while IFS= read -r l; do [ -n "$l" ] && python ~/sql.py "$l"; done
+alter table order_sessions add column if not exists nudges_sent smallint not null default 0, add column if not exists last_nudge_at timestamptz;
+alter table orders add column if not exists review_asked_at timestamptz, add column if not exists reorder_asked_at timestamptz;
+alter table commerce_settings add column if not exists cart_nudge_enabled boolean not null default false, add column if not exists cart_nudge_hours integer not null default 2, add column if not exists cart_nudge_text text not null default '', add column if not exists followup_enabled boolean not null default false, add column if not exists review_days integer not null default 3, add column if not exists reorder_days integer not null default 14, add column if not exists review_text text not null default '', add column if not exists reorder_text text not null default '', add column if not exists followup_template text not null default '';
+create index if not exists order_sessions_nudge_idx on order_sessions (cart_updated_at) where nudges_sent < 2;

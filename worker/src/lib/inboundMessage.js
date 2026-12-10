@@ -10,6 +10,7 @@ import { handleBrowse } from "./browse.js";
 import { handleOrder, handleCatalogCart } from "./orderEngine.js";
 import { handleTrack } from "./orderNotify.js";
 import { handleCodReply } from "./payments.js";
+import { handleReorderWord } from "./followups.js";
 import { pushToBusiness } from "./webpush.js";
 import { money } from "./chatFormat.js";
 import { normalizeText } from "./keywordReply.js";
@@ -289,6 +290,17 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
         console.error("track failed", err instanceof Error ? err.message : String(err));
       }
       if (tracked) return await saveReply(env, businessId, conversation, customerMessage, tracked, { tracked: true });
+    }
+
+    // F8: REORDER, the customer asks to repeat their last order (only when ordering in chat is on).
+    if (!forceMenu) {
+      let again = null;
+      try {
+        again = await handleReorderWord(env, businessId, conversation, text, commerceRow);
+      } catch (err) {
+        console.error("reorder failed", err instanceof Error ? err.message : String(err));
+      }
+      if (again) return await saveReply(env, businessId, conversation, customerMessage, again, { ordering: true });
     }
 
     // F3: CART and CHECKOUT (the owner's own keyword rules above win over these words).

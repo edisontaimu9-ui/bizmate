@@ -47,6 +47,9 @@ async function settingsWithCatalogue(env, businessId, row) {
 function settingsView(s) {
   const kw = Array.isArray(s.browse_keywords) && s.browse_keywords.length ? s.browse_keywords : COMMERCE_DEFAULTS.browse_keywords;
   return { enabled: !!s.enabled, require_address: !!s.require_address, min_order: Number(s.min_order) || 0, browse_enabled: !!s.browse_enabled, browse_meta: !!s.browse_meta, chat_orders: !!s.chat_orders, browse_keywords: kw,
+    cart_nudge_enabled: !!s.cart_nudge_enabled, cart_nudge_hours: Number(s.cart_nudge_hours) || 2, cart_nudge_text: s.cart_nudge_text || "",
+    followup_enabled: !!s.followup_enabled, review_days: s.review_days == null ? 3 : Number(s.review_days), reorder_days: s.reorder_days == null ? 14 : Number(s.reorder_days),
+    review_text: s.review_text || "", reorder_text: s.reorder_text || "", followup_template: s.followup_template || "",
     cod_confirm: !!s.cod_confirm, remind_enabled: !!s.remind_enabled, remind_hours: Array.isArray(s.remind_hours) && s.remind_hours.length ? s.remind_hours.map(Number) : COMMERCE_DEFAULTS.remind_hours,
     notify_customers: !!s.notify_customers, notify_statuses: Array.isArray(s.notify_statuses) ? s.notify_statuses : COMMERCE_DEFAULTS.notify_statuses, notify_template: String(s.notify_template || "") };
 }

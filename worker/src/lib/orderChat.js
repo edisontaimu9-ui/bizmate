@@ -133,7 +133,7 @@ export function startCheckout(ctx, cart, products, prefix = "", source = "chat")
 }
 
 // The customer's cart from the WhatsApp catalogue (F2b): straight into checkout.
-export function fromCatalogueCart(ctx, items, products) {
+export function fromCatalogueCart(ctx, items, products, opts = {}) {
   const cart = [];
   const dropped = [];
   for (const it of items) {
@@ -145,8 +145,9 @@ export function fromCatalogueCart(ctx, items, products) {
   const r = resolveCart(cart, products);
   dropped.push(...r.notes); // items that cannot be ordered are named, the rest goes on
   if (!r.items.length) return null;
-  const lines = ["Thanks! We got your cart:", ...cartLines(r)];
-  return { ...startCheckout(ctx, r.cart, products, [...dropped, lines.join("\n")].join("\n"), "catalogue"), cart: r.cart };
+  if (opts.note) dropped.push(opts.note);
+  const lines = [opts.heading || "Thanks! We got your cart:", ...cartLines(r)];
+  return { ...startCheckout(ctx, r.cart, products, [...dropped, lines.join("\n")].join("\n"), opts.source || "catalogue"), cart: r.cart };
 }
 
 // What to do with one message. mode "step": only continue a question that is open. mode "entry": also

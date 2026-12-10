@@ -170,6 +170,17 @@ export async function startAdd(env, businessId, conversation, productId, row) {
   return { reply: out.reply, interactive: out.interactive };
 }
 
+// F8: "REORDER": the last order rebuilt as the cart (items = [{ id, qty }]) and straight on to checkout.
+export async function startReorder(env, businessId, conversation, items, row, note) {
+  const ordering = await loadOrdering(env, businessId, row);
+  if (!ordering || !items.length) return null;
+  const { ctx } = await context(env, businessId, conversation, ordering);
+  const out = fromCatalogueCart(ctx, items, ctx.products, { heading: "Here is your last order at today's prices:", source: "chat", note });
+  if (!out) return null;
+  await saveSession(env, businessId, conversation, out.cart, out.step, out.reply);
+  return { reply: out.reply, interactive: out.interactive };
+}
+
 // A cart sent from the WhatsApp catalogue (F2b): items = [{ id, qty }]. Null when ordering in chat is off
 // or nothing in it can be ordered; the caller then hands the chat to a person as before.
 export async function handleCatalogCart(env, businessId, conversation, items, row) {

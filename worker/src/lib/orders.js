@@ -1,6 +1,7 @@
 import { HttpError } from "./http.js";
 import { cleanNotifyKeys, cleanTemplateName } from "./orderNotify.js";
 import { cleanReference, cleanRemindHours } from "./paymentInfo.js";
+import { cleanFollowupSettings } from "./followupText.js";
 
 // F1: pure order rules. No database here, so it is easy to test.
 
@@ -159,6 +160,7 @@ export function cleanSettingsPatch(b) {
   }
   // F7: hours after the order when each payment reminder goes out (1 to 3 of them).
   if ("remind_hours" in b) d.remind_hours = cleanRemindHours(b.remind_hours);
+  Object.assign(d, cleanFollowupSettings(b)); // F8
   if ("min_order" in b) {
     const n = Number(b.min_order);
     if (!Number.isFinite(n) || n < 0 || n > 100000000) throw new HttpError("The smallest order must be 0 or more", 422);

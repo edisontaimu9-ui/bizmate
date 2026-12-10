@@ -8,6 +8,7 @@ import { runAutoReturn } from "./autoReturn.js";
 import { runHealthSweep } from "./numberHealth.js";
 import { runScheduledSends, tickBudget, CHUNK } from "./scheduler.js";
 import { runPaymentReminders } from "./payments.js";
+import { runFollowUps } from "./followups.js";
 import { loadVerifiedTemplates } from "../routes/templates.js";
 import { sendToCustomer, parseVariables, storedHeaderMedia } from "../routes/templateSend.js";
 
@@ -53,6 +54,14 @@ export async function runDueWork(env) {
       await runPaymentReminders(env);
     } catch (err) {
       console.error("payment reminders failed", msg(err));
+    }
+  }
+  // F8: abandoned cart nudges and post-purchase follow-ups (a couple per tick, only when the send budget was not fully used).
+  if (left > 0) {
+    try {
+      await runFollowUps(env);
+    } catch (err) {
+      console.error("follow-ups failed", msg(err));
     }
   }
   // H3: chats with a person where nobody replied for a few minutes (a couple per tick, only when the send budget was not fully used).

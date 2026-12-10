@@ -101,6 +101,24 @@
           <label for="s-remind-hours">Hours after the order for each reminder (1 to 3 numbers, for example 24, 72)</label>
           <input id="s-remind-hours" type="text" maxlength="30" placeholder="24, 72" />
           <div class="item-meta">A reminder lists the ways to pay from your payment methods (Business settings) and nothing else. It stops when the order is paid or cancelled, is not sent to customers who asked to stop, and cash on delivery orders get none. Outside the 24 hours on WhatsApp it needs the template above.</div>
+          <label><input id="s-cart" type="checkbox" style="width:auto" /> Nudge customers who leave items in their cart</label>
+          <label for="s-cart-hours">Hours of quiet before the first nudge (a second one follows a day later, then it stops)</label>
+          <input id="s-cart-hours" type="number" min="1" max="48" step="1" />
+          <label for="s-cart-text">First nudge wording (optional; {name} and {items} are filled in)</label>
+          <textarea id="s-cart-text" rows="2" maxlength="500" placeholder="Hi {name}, you left {items} in your cart. Reply CHECKOUT to finish your order."></textarea>
+          <div class="item-meta">Only customers who opted in to messages are nudged. A nudge stops when the customer replies, orders or says STOP, and is never sent in a chat a person is handling.</div>
+          <label><input id="s-follow" type="checkbox" style="width:auto" /> Follow up after an order is delivered</label>
+          <label for="s-review-days">Days after delivery to ask for feedback (0 for never)</label>
+          <input id="s-review-days" type="number" min="0" max="60" step="1" />
+          <label for="s-reorder-days">Days after delivery to suggest ordering again (0 for never)</label>
+          <input id="s-reorder-days" type="number" min="0" max="90" step="1" />
+          <label for="s-review-text">Feedback wording (optional; {name} and {order} are filled in)</label>
+          <textarea id="s-review-text" rows="2" maxlength="500"></textarea>
+          <label for="s-reorder-text">Reorder wording (optional; the customer can reply REORDER when ordering in chat is on)</label>
+          <textarea id="s-reorder-text" rows="2" maxlength="500"></textarea>
+          <label for="s-follow-template">Approved Marketing template for these messages outside the 24 hours (two variables: {{1}} first name, {{2}} the message)</label>
+          <input id="s-follow-template" type="text" maxlength="100" placeholder="follow_up_message" />
+          <div class="item-meta">The thank you is the "Delivered" message above. Feedback and reorder messages go only to the customer's most recent delivered order, never to someone who asked to stop, and outside the 24 hours only to customers who opted in.</div>
           <label for="s-min">Smallest order total (0 for no minimum)</label>
           <input id="s-min" type="number" min="0" step="0.01" />
           <button type="button" id="s-save">Save settings</button>
@@ -159,7 +177,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/orders.js?v=8"></script>
+  <script type="module" src="../js/orders.js?v=9"></script>
   <script src="../js/nav.js?v=4"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>
