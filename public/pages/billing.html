@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Billing — BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/button-feedback.js?v=1"></script>
+  
+  <style>
+    .bl-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px;margin:14px 0}
+    .bl-card h3{margin:0 0 6px;font-size:15px}
+    .bl-sub{font-size:13px;color:var(--muted)}
+    .bl-status{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;background:#e6f2f0;color:#0f7a6e;margin-left:6px}
+    .bl-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+    .bl-plan{border:1px solid var(--border);border-radius:12px;padding:12px;background:#fff}
+    .bl-plan.current{border-color:#0f7a6e;box-shadow:0 0 0 1px #0f7a6e}
+    .bl-plan h4{margin:0;font-size:15px}
+    .bl-price{font-size:18px;font-weight:700;margin:4px 0}
+    .bl-plan ul{margin:6px 0 0;padding-left:18px;font-size:13px}
+    .bl-plan li{margin:2px 0}
+    .bl-scroll{overflow-x:auto}
+    .bl-table{width:100%;border-collapse:collapse;font-size:13.5px}
+    .bl-table th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:4px 6px 4px 0}
+    .bl-table td{padding:5px 6px 5px 0;border-top:1px solid var(--border)}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="keywords.html">Auto-replies</a>
+      <a href="flows.html">Flows</a>
+      <a href="appointments.html">Appointments</a>
+      <a href="orders.html">Orders</a>
+      <a href="sales.html">Sales</a>
+      <a href="leads.html">Leads</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html">Conversations</a>
+      <a href="contacts.html">Contacts</a>
+      <a href="templates.html">Templates</a>
+      <a href="sequences.html">Sequences</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="me.html">Me</a>
+      <a href="settings.html">Settings</a>
+    </nav>
+    <div class="content">
+      <h1 class="page-title">Plan and billing</h1>
+      <div class="page-subtitle">Your BizMate plan. Only the business owner can see this page.</div>
+      <div class="error-text" id="bl-error"></div>
+      <div id="bl-main" style="display:none">
+        <div class="bl-card"><h3>Your plan <span class="bl-status" id="bl-status"></span></h3><div id="bl-current"></div></div>
+        <div class="bl-card"><h3>Plans</h3><div class="bl-sub" style="margin-bottom:8px">Billed monthly in MWK. WhatsApp charges from Meta are not included. Paying online is coming soon.</div><div class="bl-plans" id="bl-plans"></div></div>
+        <div class="bl-card"><h3>Payment history</h3><div class="bl-scroll"><table class="bl-table" id="bl-payments"></table></div></div>
+      </div>
+    </div>
+  </div>
+  <script src="../js/nav.js?v=5"></script>
+  <script type="module" src="../js/billing.js?v=1"></script>
+</body>
+</html>

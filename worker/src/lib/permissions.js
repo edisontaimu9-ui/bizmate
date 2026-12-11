@@ -42,6 +42,7 @@ export const PERMISSIONS = [
   { id: "business.orders", group: "Business", label: "Orders, stock and order settings", owner: true, manager: true, agent: false },
   { id: "business.profile", group: "Business", label: "Business profile", owner: true, manager: false, agent: false },
   { id: "business.whatsapp", group: "Business", label: "WhatsApp connection and number health", owner: true, manager: false, agent: false },
+  { id: "billing.manage", group: "Business", label: "Plan, billing and payment history", owner: true, manager: false, agent: false },
 ];
 
 export function permissionLevel(role, id) {
