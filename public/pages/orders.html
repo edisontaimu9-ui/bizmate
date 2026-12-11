@@ -119,6 +119,12 @@
           <label for="s-follow-template">Approved Marketing template for these messages outside the 24 hours (two variables: {{1}} first name, {{2}} the message)</label>
           <input id="s-follow-template" type="text" maxlength="100" placeholder="follow_up_message" />
           <div class="item-meta">The thank you is the "Delivered" message above. Feedback and reorder messages go only to the customer's most recent delivered order, never to someone who asked to stop, and outside the 24 hours only to customers who opted in.</div>
+          <label><input id="s-stock-auto" type="checkbox" style="width:auto" /> Mark products unavailable at 0 stock, and available again when restocked</label>
+          <div class="item-meta">Only for products where you count stock. A product you mark unavailable yourself stays that way. A product you mark available while its stock is 0 is switched off again.</div>
+          <label for="s-low">Low stock alert: tell the owner and managers when a product is down to this many (0 for no alerts)</label>
+          <input id="s-low" type="number" min="0" max="100000" step="1" />
+          <label><input id="s-stock-notify" type="checkbox" style="width:auto" /> Let customers ask to be told when a sold out product is back</label>
+          <div class="item-meta">A sold out product page in chat gets "Tell me when it is back". The customer gets one message when it returns. Outside the 24 hours on WhatsApp it needs the template above. Someone who asked to stop is never messaged.</div>
           <label for="s-min">Smallest order total (0 for no minimum)</label>
           <input id="s-min" type="number" min="0" step="0.01" />
           <button type="button" id="s-save">Save settings</button>
@@ -177,7 +183,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/orders.js?v=9"></script>
+  <script type="module" src="../js/orders.js?v=10"></script>
   <script src="../js/nav.js?v=5"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>

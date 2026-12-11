@@ -327,6 +327,9 @@
         <label for="cat-brand">Brand name (optional, defaults to your business name)</label>
         <input id="cat-brand" type="text" maxlength="100" />
         <button type="button" id="cat-save">Save catalogue settings</button>
+        <label style="margin-top:10px"><input id="cat-auto" type="checkbox" style="width:auto" /> Keep the catalogue up to date by itself</label>
+        <div class="item-meta">Every few minutes BizMate sends products that changed (price, photo, stock) and removes products you turn off or delete. Needs your own Meta app number: on a shared number use the CSV file below.</div>
+        <div class="item-meta" id="cat-auto-status"></div>
         <button type="button" id="cat-sync" class="small-btn secondary-btn" style="margin-top:8px;width:100%">Sync products to WhatsApp catalogue</button>
         <button type="button" id="cat-csv" class="small-btn secondary-btn" style="margin-top:8px;width:100%">Download catalogue file (CSV) to upload by hand</button>
         <button type="button" id="cat-visible" class="small-btn secondary-btn" style="margin-top:8px;width:100%">Show catalogue on my profile</button>
@@ -356,7 +359,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/whatsapp.js?v=4"></script>
+  <script type="module" src="../js/whatsapp.js?v=5"></script>
   <script type="module" src="../js/number-health.js?v=2"></script>
   <script type="module" src="../js/whatsapp-numbers.js?v=1"></script>
   <script type="module" src="../js/embedded-signup.js?v=1"></script>

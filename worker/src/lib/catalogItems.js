@@ -17,7 +17,8 @@ export function buildItems(products, settings, businessName) {
       id: p.id,
       title: name.slice(0, 150),
       description: (String(p.description || "").trim() || name).slice(0, 5000),
-      availability: p.availability === "available" ? "in stock" : "out of stock",
+      // F10: a counted product with no stock left is out of stock in Meta too, even if nobody switched it off.
+      availability: p.availability === "available" && !(p.stock_qty != null && Number(p.stock_qty) <= 0) ? "in stock" : "out of stock",
       condition: "new",
       price: `${price.toFixed(2)} ${String(p.currency || "MWK").toUpperCase()}`,
       link: settings.website_url,

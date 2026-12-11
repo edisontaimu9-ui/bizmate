@@ -9,6 +9,8 @@ import { runHealthSweep } from "./numberHealth.js";
 import { runScheduledSends, tickBudget, CHUNK } from "./scheduler.js";
 import { runPaymentReminders } from "./payments.js";
 import { runFollowUps } from "./followups.js";
+import { runStockSweep } from "./stockSweep.js";
+import { runCatalogAutoSync } from "./catalogSync.js";
 import { loadVerifiedTemplates } from "../routes/templates.js";
 import { sendToCustomer, parseVariables, storedHeaderMedia } from "../routes/templateSend.js";
 
@@ -62,6 +64,15 @@ export async function runDueWork(env) {
       await runFollowUps(env);
     } catch (err) {
       console.error("follow-ups failed", msg(err));
+    }
+  }
+  // F10: availability follows stock, low stock alerts, back in stock messages, then the automatic Meta catalogue update (one business).
+  if (left > 0) {
+    try {
+      await runStockSweep(env);
+      await runCatalogAutoSync(env);
+    } catch (err) {
+      console.error("stock sweep failed", msg(err));
     }
   }
   // H3: chats with a person where nobody replied for a few minutes (a couple per tick, only when the send budget was not fully used).

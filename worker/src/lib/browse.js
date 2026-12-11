@@ -1,3 +1,4 @@
+import { subscribeBackInStock } from "./stockNotify.js";
 import { query, selectOne } from "./db.js";
 import { normalizeText, matchKeywordRule } from "./keywordReply.js";
 import { clip, money, listInteractive, buttonsInteractive } from "./chatFormat.js";
@@ -47,6 +48,7 @@ export function parseInput(text) {
   if (t === "menu" || t === "main menu" || t === "start over") return { kind: "word", word: "menu" };
   if (t === "back" || t === "go back") return { kind: "word", word: "back" };
   if (t === "more" || t === "next" || t === "more products") return { kind: "word", word: "more" };
+  if (t === "notify me" || t === "notify" || t === "tell me" || t === "remind me" || t === "tell me when it is back") return { kind: "word", word: "notify" }; // F10
   return null;
 }
 
@@ -92,7 +94,7 @@ function viewList(group, page, multi) {
 
 const IMG_RE = /^https:\/\/.+\.(jpe?g|png)(\?.*)?$/i;
 
-function viewDetail(p, fromState, canOrder = false) {
+function viewDetail(p, fromState, canOrder = false, canNotify = false) {
   const price = money(p.price, p.currency);
   const lines = [p.name];
   lines.push(price || "Ask us for the price");
@@ -106,12 +108,14 @@ function viewDetail(p, fromState, canOrder = false) {
   if (typeof p.image_url === "string" && IMG_RE.test(p.image_url)) media.push({ url: p.image_url, caption: clip(`${p.name}${price ? " - " + price : ""}`, 200) });
   // F3: with ordering in chat on, a product that can be bought gets "Order this" as option 1.
   const orderable = Boolean(canOrder) && !soldOut(p);
-  const opts = orderable ? ["Order this", "Back to the list", "Main menu"] : ["Back to the list", "Main menu"];
+  // F10: a sold out product can offer "Tell me when it is back" (when the owner turned that on).
+  const notifiable = Boolean(canNotify) && soldOut(p);
+  const opts = orderable ? ["Order this", "Back to the list", "Main menu"] : notifiable ? ["Tell me when it is back", "Back to the list", "Main menu"] : ["Back to the list", "Main menu"];
   return {
     text: `${body}\n\n${opts.map((o, i) => `${i + 1}. ${o}`).join("\n")}\n${HINT}`,
     interactive: buttonsInteractive(body, opts.map((o, i) => ({ id: i + 1, title: o }))),
     media,
-    state: { level: "detail", cats: null, cat: fromState.cat, page: fromState.page, shown: [p.id], orderable },
+    state: { level: "detail", cats: null, cat: fromState.cat, page: fromState.page, shown: [p.id], orderable, notifiable },
     metaSingle: p.id, // F2b
   };
 }
@@ -131,6 +135,7 @@ export function startView(products) {
 // not fit what was shown, or null when there is nothing to show (no products).
 export function stepBrowse(products, state, input, opts = {}) {
   const canOrder = Boolean(opts.canOrder);
+  const canNotify = Boolean(opts.canNotify);
   const { groups, multi } = groupProducts(products);
   if (!groups.length) return null;
   if (!state) return startView(products);
@@ -142,7 +147,7 @@ export function stepBrowse(products, state, input, opts = {}) {
     if (state.level === "cats") return viewCategories(groups);
     if (state.level === "list") return listOf(state.cat, state.page);
     const p = products.find((x) => x.id === (state.shown || [])[0]);
-    return p ? viewDetail(p, state, canOrder) : listOf(state.cat, state.page);
+    return p ? viewDetail(p, state, canOrder, canNotify) : listOf(state.cat, state.page);
   };
   if (!input) return null;
   if (input.kind === "word") {
@@ -151,6 +156,10 @@ export function stepBrowse(products, state, input, opts = {}) {
       if (state.level === "detail") return listOf(state.cat, state.page);
       if (state.level === "list" && multi) return viewCategories(groups);
       return current();
+    }
+    if (input.word === "notify") {
+      if (state.level === "detail" && state.notifiable && canNotify) return { notify: (state.shown || [])[0] }; // F10
+      return { invalid: true, view: current() };
     }
     if (input.word === "more") {
       if (state.level === "list" && state.extras && state.extras.more) return listOf(state.cat, state.page + 1);
@@ -168,7 +177,7 @@ export function stepBrowse(products, state, input, opts = {}) {
     if (n >= 1 && n <= shown.length) {
       const p = products.find((x) => x.id === shown[n - 1]);
       if (!p) return { gone: true, view: listOf(state.cat, state.page) };
-      return viewDetail(p, state, canOrder);
+      return viewDetail(p, state, canOrder, canNotify);
     }
     const ex = state.extras || {};
     if (ex.more && n === ex.more) return listOf(state.cat, state.page + 1);
@@ -178,6 +187,12 @@ export function stepBrowse(products, state, input, opts = {}) {
   // detail
   if (state.orderable && canOrder) {
     if (n === 1) return { order: (state.shown || [])[0] }; // F3: add this to the cart
+    if (n === 2) return listOf(state.cat, state.page);
+    if (n === 3) return startView(products);
+    return { invalid: true, view: current() };
+  }
+  if (state.notifiable && canNotify) {
+    if (n === 1) return { notify: (state.shown || [])[0] }; // F10: tell me when it is back
     if (n === 2) return listOf(state.cat, state.page);
     if (n === 3) return startView(products);
     return { invalid: true, view: current() };
@@ -248,7 +263,7 @@ export async function loadBrowseSettings(env, businessId, given) {
     const id = cat && String(cat.catalog_id || "").trim();
     if (id) meta = { catalogId: id, syncedAt: cat.last_synced_at || null };
   }
-  return { keywords: kw, meta, chatOrders: Boolean(row.enabled && row.chat_orders) };
+  return { keywords: kw, meta, chatOrders: Boolean(row.enabled && row.chat_orders), stockNotify: Boolean(row.enabled && row.stock_notify) };
 }
 
 async function saveState(env, businessId, conversationId, state) {
@@ -304,8 +319,14 @@ export async function handleBrowse(env, businessId, conversation, text, opts = {
       return null;
     }
     products = await loadProducts(env, businessId);
-    const out = stepBrowse(products, state, input, { canOrder: settings.chatOrders });
+    const out = stepBrowse(products, state, input, { canOrder: settings.chatOrders, canNotify: settings.stockNotify });
     if (!out) { await clearState(env, conversation.id); return null; }
+    if (out.notify) {
+      // F10: "Tell me when it is back": a waiting list entry, one message later, once.
+      await clearState(env, conversation.id);
+      const r = await subscribeBackInStock(env, businessId, conversation, out.notify);
+      return { reply: r.reply, interactive: null, media: [], meta: null };
+    }
     if (out.order) {
       // F3: "Order this". The menu closes and the cart takes over from here.
       await clearState(env, conversation.id);

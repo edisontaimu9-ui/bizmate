@@ -50,6 +50,7 @@ function settingsView(s) {
     cart_nudge_enabled: !!s.cart_nudge_enabled, cart_nudge_hours: Number(s.cart_nudge_hours) || 2, cart_nudge_text: s.cart_nudge_text || "",
     followup_enabled: !!s.followup_enabled, review_days: s.review_days == null ? 3 : Number(s.review_days), reorder_days: s.reorder_days == null ? 14 : Number(s.reorder_days),
     review_text: s.review_text || "", reorder_text: s.reorder_text || "", followup_template: s.followup_template || "",
+    stock_auto: !!s.stock_auto, low_stock_threshold: Number(s.low_stock_threshold) || 0, stock_notify: !!s.stock_notify,
     cod_confirm: !!s.cod_confirm, remind_enabled: !!s.remind_enabled, remind_hours: Array.isArray(s.remind_hours) && s.remind_hours.length ? s.remind_hours.map(Number) : COMMERCE_DEFAULTS.remind_hours,
     notify_customers: !!s.notify_customers, notify_statuses: Array.isArray(s.notify_statuses) ? s.notify_statuses : COMMERCE_DEFAULTS.notify_statuses, notify_template: String(s.notify_template || "") };
 }

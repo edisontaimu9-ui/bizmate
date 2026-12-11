@@ -132,7 +132,7 @@ export function checkMinimum(subtotal, settings) {
 
 export function cleanSettingsPatch(b) {
   const d = {};
-  for (const k of ["enabled", "require_address", "browse_enabled", "browse_meta", "chat_orders", "notify_customers", "cod_confirm", "remind_enabled"]) {
+  for (const k of ["enabled", "require_address", "browse_enabled", "browse_meta", "chat_orders", "notify_customers", "cod_confirm", "remind_enabled", "stock_auto", "stock_notify"]) {
     if (k in b) {
       if (typeof b[k] !== "boolean") throw new HttpError(`${k} must be true or false`, 422);
       d[k] = b[k];
@@ -161,6 +161,11 @@ export function cleanSettingsPatch(b) {
   // F7: hours after the order when each payment reminder goes out (1 to 3 of them).
   if ("remind_hours" in b) d.remind_hours = cleanRemindHours(b.remind_hours);
   Object.assign(d, cleanFollowupSettings(b)); // F8
+  if ("low_stock_threshold" in b) {
+    const n = Number(b.low_stock_threshold);
+    if (!Number.isInteger(n) || n < 0 || n > 100000) throw new HttpError("The low stock number must be a whole number from 0 (no alerts) up", 422);
+    d.low_stock_threshold = n; // F10
+  }
   if ("min_order" in b) {
     const n = Number(b.min_order);
     if (!Number.isFinite(n) || n < 0 || n > 100000000) throw new HttpError("The smallest order must be 0 or more", 422);

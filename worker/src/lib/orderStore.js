@@ -1,3 +1,4 @@
+import { syncStockStates } from "./stockSync.js";
 import { query, selectOne, insertOne, updateOne } from "./db.js";
 import { HttpError } from "./http.js";
 import { OPEN_STATUSES, canMove } from "./orders.js";
@@ -6,7 +7,7 @@ import { OPEN_STATUSES, canMove } from "./orders.js";
 // everything that must happen together (the order, its items, the stock, the
 // first history line) is a single statement with CTEs. Never split these.
 
-export const COMMERCE_DEFAULTS = { enabled: false, require_address: false, min_order: 0, browse_enabled: false, browse_meta: false, chat_orders: false, notify_customers: false, notify_statuses: ["placed", "confirmed", "out_for_delivery", "delivered", "cancelled"], notify_template: "", cod_confirm: false, remind_enabled: false, remind_hours: [24, 72], cart_nudge_enabled: false, cart_nudge_hours: 2, cart_nudge_text: "", followup_enabled: false, review_days: 3, reorder_days: 14, review_text: "", reorder_text: "", followup_template: "", browse_keywords: ["menu", "catalogue", "catalog", "products", "shop", "price list"] };
+export const COMMERCE_DEFAULTS = { enabled: false, require_address: false, min_order: 0, browse_enabled: false, browse_meta: false, chat_orders: false, notify_customers: false, notify_statuses: ["placed", "confirmed", "out_for_delivery", "delivered", "cancelled"], notify_template: "", stock_auto: false, low_stock_threshold: 0, stock_notify: false, cod_confirm: false, remind_enabled: false, remind_hours: [24, 72], cart_nudge_enabled: false, cart_nudge_hours: 2, cart_nudge_text: "", followup_enabled: false, review_days: 3, reorder_days: 14, review_text: "", reorder_text: "", followup_template: "", browse_keywords: ["menu", "catalogue", "catalog", "products", "shop", "price list"] };
 
 export async function loadCommerce(env, businessId) {
   const row = await selectOne(env, "commerce_settings", { business_id: businessId });
@@ -86,7 +87,10 @@ export async function insertOrder(env, o) {
     o.source || "staff", o.eventDetail || "Created by staff", o.assignedTo || null, o.paymentStatus === "cod" ? "cod" : "unpaid",
   ]);
   const r = rows[0] || {};
-  if (r.id) return { id: r.id, order_no: Number(r.order_no) };
+  if (r.id) {
+    await syncStockStates(env, o.businessId); // F10: a product that just hit 0 becomes unavailable now, not on the next tick
+    return { id: r.id, order_no: Number(r.order_no) };
+  }
   // Stock changed between the check and the write: put back whatever was taken, then say so.
   let taken = r.decremented;
   if (typeof taken === "string") { try { taken = JSON.parse(taken); } catch { taken = null; } }
@@ -135,6 +139,7 @@ export async function moveOrder(env, businessId, order, to, actorUid) {
   if (!canMove(order.status, to)) throw new HttpError(`An order that is ${order.status.replace(/_/g, " ")} cannot become ${to.replace(/_/g, " ")}`, 409);
   const rows = await query(env, MOVE_SQL, [order.id, businessId, to, order.status, actorUid]);
   if (!rows[0] || !rows[0].id) throw new HttpError("Someone else just changed this order. Reload and try again.", 409);
+  if (to === "cancelled") await syncStockStates(env, businessId); // F10: the stock came back, so a sold out product may be sellable again
 }
 
 export async function logOrderEvent(env, businessId, orderId, kind, { from = null, to = null, detail = "", actorUid = null } = {}) {

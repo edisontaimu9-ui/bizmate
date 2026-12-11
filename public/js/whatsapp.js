@@ -164,10 +164,25 @@ async function withBusy(btn, label, fn) {
     catVisible = !!s.visible;
     paintVisible();
     if (s.last_synced_at) catResult.textContent = `Last sync: ${new Date(s.last_synced_at).toLocaleString()}. ${s.last_sync_summary || ""}`;
+    document.getElementById("cat-auto").checked = !!s.auto_sync;
+    document.getElementById("cat-auto-status").textContent = s.auto_sync_error ? `Automatic update problem: ${s.auto_sync_error} Trying again soon.` : "";
   } catch (err) {
     catFail(err.message);
   }
 })();
+
+// F10: automatic catalogue updates. The server refuses it on a shared number or without a catalogue ID and website.
+document.getElementById("cat-auto").addEventListener("change", async (e) => {
+  const box = e.target;
+  try {
+    await saveCatalogSettings();
+    await apiFetch("/api/catalog-settings", { method: "PATCH", body: { auto_sync: box.checked } });
+    catResult.textContent = box.checked ? "Automatic updates are on." : "Automatic updates are off.";
+  } catch (err) {
+    box.checked = !box.checked;
+    catFail(err.message);
+  }
+});
 
 const catSaveBtn = document.getElementById("cat-save");
 async function saveCatalogSettings() {

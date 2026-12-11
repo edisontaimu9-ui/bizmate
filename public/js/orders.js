@@ -110,6 +110,9 @@ function renderSettings(s) {
   $("s-chat").checked = !!s.chat_orders;
   $("s-notify").checked = !!s.notify_customers;
   $("s-template").value = s.notify_template || "";
+  $("s-stock-auto").checked = !!s.stock_auto;
+  $("s-low").value = s.low_stock_threshold ?? 0;
+  $("s-stock-notify").checked = !!s.stock_notify;
   $("s-cart").checked = !!s.cart_nudge_enabled;
   $("s-cart-hours").value = s.cart_nudge_hours ?? 2;
   $("s-cart-text").value = s.cart_nudge_text || "";
@@ -153,7 +156,7 @@ async function saveSettings(patch, savedMsg) {
   }
 }
 $("turn-on").addEventListener("click", () => saveSettings({ enabled: true }));
-$("s-save").addEventListener("click", () => saveSettings({ require_address: $("s-address").checked, chat_orders: $("s-chat").checked, notify_customers: $("s-notify").checked, notify_template: $("s-template").value.trim(), cart_nudge_enabled: $("s-cart").checked, cart_nudge_hours: $("s-cart-hours").value, cart_nudge_text: $("s-cart-text").value, followup_enabled: $("s-follow").checked, review_days: $("s-review-days").value, reorder_days: $("s-reorder-days").value, review_text: $("s-review-text").value, reorder_text: $("s-reorder-text").value, followup_template: $("s-follow-template").value.trim(), cod_confirm: $("s-cod").checked, remind_enabled: $("s-remind").checked, ...($("s-remind-hours").value.trim() ? { remind_hours: $("s-remind-hours").value } : {}), notify_statuses: [...document.querySelectorAll("[data-notify]")].filter((c) => c.checked).map((c) => c.dataset.notify), min_order: Number($("s-min").value) || 0 }, true));
+$("s-save").addEventListener("click", () => saveSettings({ require_address: $("s-address").checked, chat_orders: $("s-chat").checked, notify_customers: $("s-notify").checked, notify_template: $("s-template").value.trim(), stock_auto: $("s-stock-auto").checked, low_stock_threshold: $("s-low").value, stock_notify: $("s-stock-notify").checked, cart_nudge_enabled: $("s-cart").checked, cart_nudge_hours: $("s-cart-hours").value, cart_nudge_text: $("s-cart-text").value, followup_enabled: $("s-follow").checked, review_days: $("s-review-days").value, reorder_days: $("s-reorder-days").value, review_text: $("s-review-text").value, reorder_text: $("s-reorder-text").value, followup_template: $("s-follow-template").value.trim(), cod_confirm: $("s-cod").checked, remind_enabled: $("s-remind").checked, ...($("s-remind-hours").value.trim() ? { remind_hours: $("s-remind-hours").value } : {}), notify_statuses: [...document.querySelectorAll("[data-notify]")].filter((c) => c.checked).map((c) => c.dataset.notify), min_order: Number($("s-min").value) || 0 }, true));
 $("s-off").addEventListener("click", () => {
   if (confirm("Turn orders off? Your existing orders are kept, you just cannot add new ones until you turn it on again.")) saveSettings({ enabled: false });
 });

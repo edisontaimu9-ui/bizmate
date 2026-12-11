@@ -28,7 +28,8 @@ const firstName = (n) => String(n || "").trim().split(/\s+/)[0] || "there";
 
 // Sends one message into the customer's chat. Returns { told, detail }. Never throws.
 // optIn "always": the customer must have opted in. optIn "template": opted out never, and a
-// template (outside the window) needs an opt in.
+// template (outside the window) needs an opt in. optIn "requested" (F10 back in stock: the customer
+// asked for this message): opted out never, and no opt in needed.
 export async function deliverText(env, businessId, conv, customer, text, { template = "", optIn = "template" } = {}) {
   try {
     if (!conv || !customer) return { told: false, detail: "no chat with this customer to send it in" };
@@ -42,7 +43,7 @@ export async function deliverText(env, businessId, conv, customer, text, { templ
       if (windowState(customer.last_message_at).open) {
         await getChannel(channel).sendText(env, { businessId, to: recipientFor(conv, customer), text, from: account.phone_number_id });
       } else {
-        if (customer.opt_in_status !== "opted_in") return { told: false, detail: "the 24 hour window is closed and the customer has not opted in" };
+        if (customer.opt_in_status !== "opted_in" && optIn !== "requested") return { told: false, detail: "the 24 hour window is closed and the customer has not opted in" };
         if (!template) return { told: false, detail: "the 24 hour window is closed and no follow-up template is set in Order settings" };
         let loaded;
         try {

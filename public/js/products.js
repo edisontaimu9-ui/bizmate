@@ -57,7 +57,7 @@ function renderList(products) {
         <div class="item-title">${escapeHtml(p.name)}
           <span class="badge ${p.enabled ? "" : "off"}">${p.enabled ? "Enabled" : "Disabled"}</span>
         </div>
-        <div class="item-meta">${escapeHtml(p.type)} · ${escapeHtml(p.availability)} · ${p.price ? `${escapeHtml(p.currency || "")} ${p.price}` : "No price set"}${p.category ? " · " + escapeHtml(p.category) : ""}${commerceOn && p.stock_qty != null ? " · " + escapeHtml(p.stock_qty) + " in stock" : ""}</div>
+        <div class="item-meta">${escapeHtml(p.type)} · ${escapeHtml(p.availability)} · ${p.price ? `${escapeHtml(p.currency || "")} ${p.price}` : "No price set"}${p.category ? " · " + escapeHtml(p.category) : ""}${commerceOn && p.stock_qty != null ? " · " + escapeHtml(p.stock_qty) + " in stock" : ""}${p.waiting ? " · " + escapeHtml(p.waiting) + " waiting to hear it is back" : ""}</div>
         ${p.description ? `<div class="item-desc">${escapeHtml(p.description)}</div>` : ""}
         <div class="item-actions">
           <button class="small-btn secondary-btn" data-action="edit">Edit</button>
