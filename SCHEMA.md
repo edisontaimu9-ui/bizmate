@@ -151,6 +151,8 @@ heartbeat every 10 s from the chat page. In the chat for 30 s after `seen_at`, r
 after `typing_at`; rows older than a day are deleted on about one beat in twenty. Nothing reads
 it except `POST /api/conversations/:id/presence` (`worker/src/lib/collab.js`).
 
+F13 WooCommerce product import: new table `woo_connections` (`business_id` primary key, `store_url`, `currency`, `keys_enc` = AES-GCM of key and secret with context `<business_id>:woo_keys`, `connected_at`, `last_import_at`, RLS on). Reuses `products.import_source` ('woocommerce') and `import_ref` (product or variation id). Same stock rule as F12.
+
 F12 Shopify product import: `products.import_source` (text, 'shopify') and `products.import_ref` (text, the
 Shopify variant id), unique per business through a partial index `products_import_ref_idx`; `import_ref` is null
 for every hand made product. New table `shopify_connections` (`business_id` primary key references

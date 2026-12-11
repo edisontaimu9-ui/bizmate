@@ -64,7 +64,7 @@ export async function shopifyGraphql(env, domain, token, text, variables = {}) {
   try {
     res = await fetch(`https://${domain}/admin/api/${apiVersion(env)}/graphql.json`, {
       method: "POST",
-      redirect: "error", // never forward the token to another host
+      redirect: "manual", // never forward the token to another host (Workers has no "error" mode)
       headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
       body: JSON.stringify({ query: text, variables }),
       signal: AbortSignal.timeout(20000),
@@ -72,6 +72,7 @@ export async function shopifyGraphql(env, domain, token, text, variables = {}) {
   } catch {
     throw new HttpError("Could not reach Shopify. Check the shop address and try again.", 502);
   }
+  if (res.status >= 300 && res.status < 400) throw new HttpError("Shopify redirected the request. Use the shop's own .myshopify.com address.", 502);
   if (res.status === 401) throw new HttpError("Shopify rejected the access token. Create a new one in your Shopify custom app and paste it again.", 502);
   if (res.status === 403) throw new HttpError("Shopify refused this token. In your custom app turn on read_products and read_inventory, install it, and paste the new token.", 502);
   if (res.status === 404 || res.status === 423) throw new HttpError("Shopify does not know this shop address, or the shop is not open.", 502);
@@ -157,24 +158,25 @@ export function mapProducts(nodes, currency) {
 // photo the owner uploaded in BizMate is kept. Unchanged rows are not touched
 // (updated_at stays, so the automatic Meta catalogue update has nothing to resend).
 const IMAGE_NEXT =
-  "case when products.image_url is null or products.image_url = '' or products.image_url like 'https://cdn.shopify.com/%' " +
+  "case when products.image_url is null or products.image_url = '' or exists (select 1 from jsonb_array_elements_text($4::jsonb) p where starts_with(products.image_url, p)) " +
   "then coalesce(excluded.image_url, products.image_url) else products.image_url end";
 
 export const UPSERT_SQL =
-  "with src as (select * from jsonb_to_recordset($3::jsonb) as x(ref text, name text, description text, category text, price numeric, currency text, image_url text, sku text, stock_qty integer)), " +
+  "with src as (select * from jsonb_to_recordset($3::jsonb) as x(ref text, name text, description text, category text, price numeric, currency text, image_url text, sku text, stock_qty integer, availability text)), " +
   "up as (insert into products (business_id, type, name, description, price, currency, category, availability, enabled, image_url, sku, stock_qty, import_source, import_ref) " +
-  "select $1::uuid, 'product', name, coalesce(description, ''), price, coalesce(currency, 'MWK'), coalesce(category, ''), 'available', true, image_url, coalesce(sku, ''), stock_qty, $2::text, ref from src " +
+  "select $1::uuid, 'product', name, coalesce(description, ''), price, coalesce(currency, 'MWK'), coalesce(category, ''), coalesce(availability, 'available'), true, image_url, coalesce(sku, ''), stock_qty, $2::text, ref from src " +
   "on conflict (business_id, import_source, import_ref) where import_ref is not null do update set " +
   "price = excluded.price, currency = excluded.currency, image_url = " + IMAGE_NEXT + ", updated_at = now() " +
   "where products.price is distinct from excluded.price or products.currency is distinct from excluded.currency or products.image_url is distinct from (" + IMAGE_NEXT + ") " +
   "returning (xmax = 0) as inserted) " +
   "select count(*) filter (where inserted)::int as created, count(*) filter (where not inserted)::int as updated from up";
 
-export async function upsertImported(env, businessId, source, rows) {
+// photoPrefixes: photos starting with one of these came from the shop and may be replaced.
+export async function upsertImported(env, businessId, source, rows, photoPrefixes = ["https://cdn.shopify.com/"]) {
   const seen = new Set();
   const unique = rows.filter((r) => (seen.has(r.ref) ? false : seen.add(r.ref)));
   if (!unique.length) return { created: 0, updated: 0, unchanged: 0 };
-  const [r] = await query(env, UPSERT_SQL, [businessId, source, JSON.stringify(unique)]);
+  const [r] = await query(env, UPSERT_SQL, [businessId, source, JSON.stringify(unique), JSON.stringify(photoPrefixes)]);
   const created = Number(r?.created || 0);
   const updated = Number(r?.updated || 0);
   return { created, updated, unchanged: Math.max(0, unique.length - created - updated) };

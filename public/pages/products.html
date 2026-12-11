@@ -51,6 +51,26 @@
         <div class="error-text" id="cat-error"></div>
       </div>
 
+      <div class="form-card" id="woo-card" style="display:none">
+        <h3>Import from WooCommerce</h3>
+        <div id="woo-connect">
+          <label for="woo-url">Shop address</label>
+          <input id="woo-url" type="url" autocomplete="off" placeholder="https://myshop.com" />
+          <label for="woo-key">Consumer key</label>
+          <input id="woo-key" type="password" autocomplete="off" placeholder="ck_..." />
+          <label for="woo-secret">Consumer secret</label>
+          <input id="woo-secret" type="password" autocomplete="off" placeholder="cs_..." />
+          <div class="item-meta">In WordPress: WooCommerce, Settings, Advanced, REST API, Add key, with Read permission. We save the keys encrypted and never show them again.</div>
+          <button type="button" id="woo-connect-btn">Connect</button>
+        </div>
+        <div id="woo-connected" style="display:none">
+          <div id="woo-info" class="item-meta"></div>
+          <button type="button" id="woo-import-btn">Import now</button>
+          <button type="button" id="woo-disconnect-btn" class="small-btn secondary-btn">Disconnect</button>
+        </div>
+        <div class="item-meta" id="woo-progress"></div>
+        <div class="error-text" id="woo-error"></div>
+      </div>
       <div class="form-card" id="shopify-card" style="display:none">
         <h3>Import from Shopify</h3>
         <div class="item-meta">The first import copies your products with their stock. After that BizMate owns stock: later imports update prices and photos and add new products, and never change your stock numbers.</div>
@@ -141,6 +161,7 @@
 
   <script type="module" src="../js/products.js?v=5"></script>
   <script type="module" src="../js/shopify-import.js?v=1"></script>
+  <script type="module" src="../js/woo-import.js?v=1"></script>
   <script src="../js/nav.js?v=5"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>

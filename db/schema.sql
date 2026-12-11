@@ -1019,3 +1019,7 @@ alter table products add column if not exists import_source text, add column if 
 create unique index if not exists products_import_ref_idx on products (business_id, import_source, import_ref) where import_ref is not null;
 create table if not exists shopify_connections (business_id uuid primary key references businesses(id) on delete cascade, shop_domain text not null, shop_name text not null default '', shop_currency text not null default '', token_enc text not null, connected_at timestamptz not null default now(), last_import_at timestamptz);
 alter table shopify_connections enable row level security;
+
+-- F13 WooCommerce product import (db/f13.sql).
+create table if not exists woo_connections (business_id uuid primary key references businesses(id) on delete cascade, store_url text not null, currency text not null default '', keys_enc text not null, connected_at timestamptz not null default now(), last_import_at timestamptz);
+alter table woo_connections enable row level security;

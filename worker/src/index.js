@@ -47,6 +47,7 @@ import { getCommerceSettings, patchCommerceSettings, listOrdersRoute, getOrderRo
 import { assist } from "./routes/assist.js";
 import { extractProducts } from "./routes/catalogue.js";
 import { getShopify, postShopifyConnect, deleteShopify, postShopifyImport } from "./routes/shopify.js";
+import { getWoo, postWooConnect, deleteWoo, postWooImport } from "./routes/woocommerce.js";
 import { importUrl, importText } from "./routes/knowledgeImport.js";
 import { getCatalogSettings, updateCatalogSettings, exportCatalog, syncCatalog, setCatalogVisibility } from "./routes/catalog.js";
 import { signUpload, uploadDirect } from "./routes/uploads.js";
@@ -99,6 +100,11 @@ const routes = [
   ["POST", "/api/shopify/connect", postShopifyConnect],
   ["DELETE", "/api/shopify", deleteShopify],
   ["POST", "/api/shopify/import", postShopifyImport],
+  // F13: WooCommerce product import (same rules as F12)
+  ["GET", "/api/woocommerce", getWoo],
+  ["POST", "/api/woocommerce/connect", postWooConnect],
+  ["DELETE", "/api/woocommerce", deleteWoo],
+  ["POST", "/api/woocommerce/import", postWooImport],
   ["PATCH", "/api/knowledge/:id", updateKnowledge],
   ["DELETE", "/api/knowledge/:id", deleteKnowledge],
 
