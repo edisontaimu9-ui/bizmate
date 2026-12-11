@@ -20,6 +20,7 @@ import { isKnowledgeGap, logKnowledgeGap } from "./knowledgeGaps.js";
 import { DEFAULT_CHANNEL, isKnownChannel } from "./channels/index.js";
 import { recordSource } from "./source.js";
 import { assistantEnabled } from "./channelSettings.js";
+import { withPurchaseHistory } from "./buyingInsights.js";
 
 const MAX_HISTORY_MESSAGES = 12;
 const MAX_LLM_MESSAGE_CHARS = 1500; // per history entry sent to the LLM (stored text is untouched)
@@ -367,7 +368,8 @@ export async function answerWithAssistant(env, businessId, conversation, custome
   }
 
   const context = await buildBusinessContext(env, businessId);
-  const systemPrompt = buildSystemPrompt(context);
+  // F11: only when the owner turned on history based recommendations: this one customer's own past items (never throws).
+  const systemPrompt = await withPurchaseHistory(env, businessId, conversation, buildSystemPrompt(context));
 
   const history = await selectMany(
     env,

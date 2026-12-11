@@ -1010,3 +1010,6 @@ alter table stock_subscriptions enable row level security;
 create table if not exists catalog_removals (business_id uuid not null references businesses(id) on delete cascade, product_id uuid not null, created_at timestamptz not null default now(), primary key (business_id, product_id));
 alter table catalog_removals enable row level security;
 alter table catalog_settings add column if not exists auto_sync boolean not null default false, add column if not exists auto_sync_error text not null default '', add column if not exists auto_sync_retry_at timestamptz;
+
+-- F11 buying behaviour insights (db/f11.sql).
+alter table commerce_settings add column if not exists history_recs boolean not null default false;

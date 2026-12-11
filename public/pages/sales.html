@@ -75,6 +75,15 @@
         <div class="sl-card"><h3>Products</h3><div class="sl-sub">Best sellers by revenue (top 20 shown, up to 50 in the CSV).</div><div class="sl-scroll"><table class="sl-table" id="sl-products"></table></div></div>
         <div class="sl-card"><h3>Categories</h3><div class="sl-scroll"><table class="sl-table" id="sl-cats"></table></div></div>
         <div class="sl-card"><h3>Where the orders came from</h3><div class="sl-sub">The channel the order came in on and where that customer first found you.</div><div class="sl-scroll"><table class="sl-table" id="sl-channels"></table></div><div class="sl-sub" style="margin-top:10px">How the orders were placed</div><div class="sl-scroll"><table class="sl-table" id="sl-placed"></table></div></div>
+        <div class="sl-card"><h3>Buying habits</h3><div class="sl-sub" id="by-sub">How often customers come back. Only placed orders that were not cancelled or refunded count.</div>
+          <div class="sl-bar"><select id="by-range"><option value="30">Last 30 days</option><option value="90" selected>Last 90 days</option><option value="365">Last 12 months</option></select></div>
+          <div class="sl-tiles" id="by-tiles"></div>
+          <div class="sl-sub">Best customers (by money spent)</div><div class="sl-scroll"><table class="sl-table" id="by-best"></table></div>
+          <div class="sl-sub" style="margin-top:10px">Most bought products</div><div class="sl-scroll"><table class="sl-table" id="by-top"></table></div>
+          <div class="sl-sub" style="margin-top:10px">Often bought together (same order, at least 2 orders)</div><div class="sl-scroll"><table class="sl-table" id="by-pairs"></table></div>
+          <div class="sl-sub" style="margin-top:10px"><label><input type="checkbox" id="by-recs" style="width:auto;margin:0 6px 0 0" />Let the assistant use each customer's own past purchases to suggest a reorder or an add-on</label></div>
+          <div class="sl-sub">Only that customer's last orders are used, never another customer's data. No prices, totals or order numbers go to the assistant.</div>
+        </div>
         <div class="sl-card"><h3>Download</h3>
           <div class="sl-bar"><button type="button" class="small-btn secondary-btn" id="sl-csv-days">Days (CSV)</button><button type="button" class="small-btn secondary-btn" id="sl-csv-products">Products (CSV)</button><button type="button" class="small-btn secondary-btn" id="sl-csv-orders">Every order (CSV)</button></div>
           <div class="sl-sub">What counts: a sale is an order that was placed and not cancelled or refunded. Carts never count. Money is for one currency at a time. Days are by the day the order was created.</div>
@@ -83,7 +92,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/sales.js?v=1"></script>
+  <script type="module" src="../js/sales.js?v=2"></script>
   <script src="../js/nav.js?v=5"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>

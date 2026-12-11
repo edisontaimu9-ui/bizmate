@@ -152,11 +152,61 @@ async function load(currency) {
     $("sl-main").style.display = "";
     data = d;
     render(d);
+    loadBuying();
   } catch (err) {
     $("sl-error").textContent = err.message;
     $("sl-error").classList.add("visible");
   }
 }
+
+
+// F11: buying habits (owner and manager). A failure here never hides the sales report above it.
+export function renderBuying(d) {
+  const cur = d.currency;
+  const t = d.totals;
+  const tiles = $("by-tiles");
+  tiles.replaceChildren();
+  for (const [v, l] of [
+    [num(t.buyers, 0), "customers who bought"],
+    [dash(t.repeatRate, (x) => x + "%"), `came back (${t.repeatBuyers})`],
+    [dash(t.ordersPerBuyer, (x) => num(x, 1)), "orders per customer"],
+    [dash(t.avgDaysBetween, (x) => num(x, 1) + " days"), "between two orders"],
+  ]) {
+    const tile = el("div", null, "sl-tile");
+    tile.append(el("b", v), el("span", l));
+    tiles.append(tile);
+  }
+  table("by-best", ["Customer", "Orders", "Spent", "Last order"], d.bestCustomers.map((c) => [c.label, c.orders, money(c.spent, cur), c.lastOrderAt ? String(c.lastOrderAt).slice(0, 10) : "n/a"]));
+  table("by-top", ["Product", "Units", "Customers", "Bought again"], d.topProducts.map((p) => [p.name, p.units, p.buyers, p.repeatBuyers]));
+  table("by-pairs", ["Together", "Orders"], d.boughtTogether.map((p) => [`${p.a} + ${p.b}`, p.orders]));
+  $("by-recs").checked = !!d.history_recs;
+  $("by-sub").textContent = `${d.from} to ${d.to}, ${cur}. Only placed orders that were not cancelled or refunded count.`;
+}
+
+async function loadBuying() {
+  try {
+    const qs = new URLSearchParams({ days: $("by-range").value });
+    if (data && data.currency) qs.set("currency", data.currency);
+    const d = await apiFetch(`/api/reports/buying?${qs}`);
+    if (d.enabled) renderBuying(d);
+  } catch (err) {
+    $("by-sub").textContent = "Buying habits could not load: " + err.message;
+  }
+}
+$("by-range").addEventListener("change", loadBuying);
+$("by-recs").addEventListener("change", async () => {
+  const box = $("by-recs");
+  const want = box.checked;
+  box.disabled = true;
+  try {
+    await apiFetch("/api/commerce-settings", { method: "PATCH", body: { history_recs: want } });
+  } catch (err) {
+    box.checked = !want;
+    $("sl-error").textContent = err.message;
+    $("sl-error").classList.add("visible");
+  }
+  box.disabled = false;
+});
 
 const file = (what) => `bizmate-sales-${what}-${data.from}-to-${data.to}-${data.currency}.csv`;
 $("sl-range").addEventListener("change", () => load(""));

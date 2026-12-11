@@ -132,7 +132,7 @@ export function checkMinimum(subtotal, settings) {
 
 export function cleanSettingsPatch(b) {
   const d = {};
-  for (const k of ["enabled", "require_address", "browse_enabled", "browse_meta", "chat_orders", "notify_customers", "cod_confirm", "remind_enabled", "stock_auto", "stock_notify"]) {
+  for (const k of ["enabled", "require_address", "browse_enabled", "browse_meta", "chat_orders", "notify_customers", "cod_confirm", "remind_enabled", "stock_auto", "stock_notify", "history_recs"]) {
     if (k in b) {
       if (typeof b[k] !== "boolean") throw new HttpError(`${k} must be true or false`, 422);
       d[k] = b[k];
