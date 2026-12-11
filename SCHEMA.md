@@ -150,3 +150,10 @@ opens the chat. New table `conversation_presence` (`business_id`, `conversation_
 heartbeat every 10 s from the chat page. In the chat for 30 s after `seen_at`, replying for 12 s
 after `typing_at`; rows older than a day are deleted on about one beat in twenty. Nothing reads
 it except `POST /api/conversations/:id/presence` (`worker/src/lib/collab.js`).
+
+F12 Shopify product import: `products.import_source` (text, 'shopify') and `products.import_ref` (text, the
+Shopify variant id), unique per business through a partial index `products_import_ref_idx`; `import_ref` is null
+for every hand made product. New table `shopify_connections` (`business_id` primary key references
+`businesses(id)` on delete cascade, `shop_domain`, `shop_name`, `shop_currency`, `token_enc` AES-GCM with context
+`<business_id>:shopify_token`, `connected_at`, `last_import_at`, RLS on, no policies). The token is never returned by any route.
+Stock rule: `products.stock_qty` is written from Shopify only when the row is created; later imports never write it.

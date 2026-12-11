@@ -46,6 +46,7 @@ import { listLeads } from "./routes/leads.js";
 import { getCommerceSettings, patchCommerceSettings, listOrdersRoute, getOrderRoute, createOrderRoute, patchOrderRoute, searchOrderCustomers, waitingOrdersRoute, reorderRoute } from "./routes/orders.js";
 import { assist } from "./routes/assist.js";
 import { extractProducts } from "./routes/catalogue.js";
+import { getShopify, postShopifyConnect, deleteShopify, postShopifyImport } from "./routes/shopify.js";
 import { importUrl, importText } from "./routes/knowledgeImport.js";
 import { getCatalogSettings, updateCatalogSettings, exportCatalog, syncCatalog, setCatalogVisibility } from "./routes/catalog.js";
 import { signUpload, uploadDirect } from "./routes/uploads.js";
@@ -93,6 +94,11 @@ const routes = [
   ["POST", "/api/knowledge/import-url", importUrl],
   ["POST", "/api/knowledge/import-text", importText],
   ["POST", "/api/products/extract", extractProducts],
+  // F12: Shopify product import (stock copied once, then BizMate owns it)
+  ["GET", "/api/shopify", getShopify],
+  ["POST", "/api/shopify/connect", postShopifyConnect],
+  ["DELETE", "/api/shopify", deleteShopify],
+  ["POST", "/api/shopify/import", postShopifyImport],
   ["PATCH", "/api/knowledge/:id", updateKnowledge],
   ["DELETE", "/api/knowledge/:id", deleteKnowledge],
 

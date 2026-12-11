@@ -51,6 +51,26 @@
         <div class="error-text" id="cat-error"></div>
       </div>
 
+      <div class="form-card" id="shopify-card" style="display:none">
+        <h3>Import from Shopify</h3>
+        <div class="item-meta">The first import copies your products with their stock. After that BizMate owns stock: later imports update prices and photos and add new products, and never change your stock numbers.</div>
+        <div id="shopify-connect">
+          <label for="shopify-domain">Shop address</label>
+          <input id="shopify-domain" type="text" autocomplete="off" placeholder="my-shop.myshopify.com" />
+          <label for="shopify-token">Admin API access token</label>
+          <input id="shopify-token" type="password" autocomplete="off" placeholder="shpat_..." />
+          <div class="item-meta">In Shopify admin: Settings, Apps and sales channels, Develop apps, create an app, give it the read_products and read_inventory permissions, install it, then copy the Admin API access token. We save it encrypted and never show it again.</div>
+          <button type="button" id="shopify-connect-btn">Connect</button>
+        </div>
+        <div id="shopify-connected" style="display:none">
+          <div id="shopify-info" class="item-meta"></div>
+          <button type="button" id="shopify-import-btn">Import now</button>
+          <button type="button" id="shopify-disconnect-btn" class="small-btn secondary-btn">Disconnect</button>
+        </div>
+        <div class="item-meta" id="shopify-progress"></div>
+        <div class="error-text" id="shopify-error"></div>
+      </div>
+
       <div class="form-card">
         <h3 id="form-title">Add a product or service</h3>
         <form id="product-form">
@@ -120,6 +140,7 @@
   </div>
 
   <script type="module" src="../js/products.js?v=5"></script>
+  <script type="module" src="../js/shopify-import.js?v=1"></script>
   <script src="../js/nav.js?v=5"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>
