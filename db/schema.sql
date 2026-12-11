@@ -1034,3 +1034,4 @@ create table if not exists subscription_payments (id uuid primary key default ge
 create index if not exists subscription_payments_business_idx on subscription_payments (business_id, created_at desc);
 alter table subscription_payments enable row level security;
 insert into subscriptions (business_id, plan_id, status, trial_used, started_at, current_period_start, current_period_end) select b.id, p.id, 'trial', true, now(), now(), now() + interval '30 days' from businesses b cross join subscription_plans p where p.code = 'business' on conflict (business_id) do nothing;
+create unique index if not exists subscription_payments_one_pending on subscription_payments (business_id) where status = 'pending';
