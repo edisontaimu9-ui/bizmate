@@ -55,6 +55,7 @@ async function start() {
     role = s.role || "";
     if (role === "agent") renderAgent(s);
     else {
+      $("export-card").style.display = "block";
       renderSettings(s);
       if (s.enabled) applyReorderFromUrl();
     }
@@ -508,3 +509,27 @@ function renderDetail(el, o) {
   }
   el.querySelector('[data-role="save-track"]').addEventListener("click", () => send({ tracking_note: el.querySelector('[data-role="track"]').value }));
 }
+
+// I5b: CSV downloads. The server builds the file, the BOM is added here for Excel.
+async function downloadExport(what, button) {
+  const out = $("export-status");
+  button.disabled = true;
+  out.textContent = "Preparing...";
+  try {
+    const d = await apiFetch(`/api/orders/export?what=${what}`);
+    const url = URL.createObjectURL(new Blob(["\uFEFF", d.csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = d.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    out.textContent = `Downloaded ${d.count} ${what === "lines" ? "order lines" : "orders"}.${d.truncated ? " Only the newest are included." : ""}`;
+  } catch (err) {
+    out.textContent = err.message;
+  }
+  button.disabled = false;
+}
+$("export-orders").addEventListener("click", (e) => downloadExport("orders", e.currentTarget));
+$("export-lines").addEventListener("click", (e) => downloadExport("lines", e.currentTarget));

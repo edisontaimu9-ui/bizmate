@@ -531,6 +531,7 @@ function sentence(a) {
     case "hook_created": return `${who} created an inbound hook${d.name ? " named " + d.name : ""}.`;
     case "hook_revoked": return `${who} removed an inbound hook.`;
     case "contacts_exported": return `${who} downloaded the contacts file (${d.count} contacts).`;
+    case "orders_exported": return `${who} downloaded the ${d.what === "lines" ? "order lines" : "orders"} file (${d.count} ${d.what === "lines" ? "lines" : "orders"}).`;
     case "online_pay_set": return `${who} turned online payment ${d.enabled ? "on" : "off"}.`;
     case "handoff_set": return `${who} changed the handoff settings: the assistant ${d.step_in_enabled ? `steps in after ${d.step_in_minutes} minutes` : "does not step in"}, and a quiet chat ${d.auto_return_enabled ? `goes back to it after ${d.auto_return_minutes} minutes` : "is not handed back"}.`;
     case "order_assigned": return d.to ? `${who} assigned order #${d.order_no} to ${to}.` : `${who} took order #${d.order_no} off ${to}.`;

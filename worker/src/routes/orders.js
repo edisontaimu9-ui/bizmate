@@ -4,6 +4,7 @@ import { requireMember, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { selectOne, insertOne, updateOne } from "../lib/db.js";
 import { json, HttpError } from "../lib/http.js";
 import { recordActivity } from "../lib/activity.js";
+import { ordersCsvFile, orderLinesCsvFile } from "../lib/orderExport.js";
 import { notifyOrder } from "../lib/orderNotify.js";
 import { pushToBusiness } from "../lib/webpush.js";
 import { emitEvent, orderData } from "../lib/webhooks.js";
@@ -271,4 +272,14 @@ export async function patchOrderRoute(request, env, params) {
 
   const o = await orderDetail(env, a.businessId, order.id);
   return json({ ...o, next_statuses: nextFor(a, o.status), notice: notice ? notice.detail : null });
+}
+
+// GET /api/orders/export?what=orders|lines  (I5b): owner and manager only, written to the activity log.
+export async function exportOrdersRoute(request, env) {
+  const a = await actor(request, env);
+  const what = new URL(request.url).searchParams.get("what") === "lines" ? "lines" : "orders";
+  const out = await (what === "lines" ? orderLinesCsvFile : ordersCsvFile)(env, a.businessId);
+  await recordActivity(env, a.businessId, a.uid, "orders_exported", { detail: { what, count: out.count } });
+  const day = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Blantyre" });
+  return json({ ...out, filename: `bizmate-${what === "lines" ? "order-lines" : "orders"}-${day}.csv` }, 200, { "Cache-Control": "no-store" });
 }

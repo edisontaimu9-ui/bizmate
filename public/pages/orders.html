@@ -83,6 +83,14 @@
         <div class="item-meta" id="b-saved" style="display:none">Saved.</div>
       </details>
 
+      <details class="form-card" id="export-card" style="display:none">
+        <summary><strong>Download orders</strong></summary>
+        <div class="item-meta">CSV files of all your orders (carts left out). "Orders" has one row per order, "Order lines" one row per item. They hold customer names, numbers and addresses, so keep them safe.</div>
+        <button type="button" id="export-orders">Download orders CSV</button>
+        <button type="button" id="export-lines" style="margin-top:8px">Download order lines CSV</button>
+        <div class="item-meta" id="export-status"></div>
+      </details>
+
       <div id="on-area" style="display:none">
         <details class="form-card" id="settings-card">
           <summary><strong>Order settings</strong></summary>
@@ -183,7 +191,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/orders.js?v=11"></script>
+  <script type="module" src="../js/orders.js?v=12"></script>
   <script src="../js/nav.js?v=5"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>
