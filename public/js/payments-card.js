@@ -9,6 +9,8 @@ const $ = (id) => document.getElementById(id);
 const day = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Blantyre" });
 const BACK = { connected: "PayChangu connected.", cancelled: "Connection cancelled.", failed: "PayChangu was not connected. Try again." };
 const PATH = "/api/payments/paychangu";
+const TEST_KEY = "bizmate-test-tx"; // G6a: the last test payment on this phone
+const lastTest = () => { try { return localStorage.getItem(TEST_KEY) || ""; } catch { return ""; } };
 
 function show(d) {
   const a = d.account;
@@ -21,6 +23,8 @@ function show(d) {
   $("pay-connect").textContent = a ? "Reconnect" : "Connect";
   $("pay-check").hidden = !a;
   $("pay-off").hidden = !a;
+  $("pay-test").hidden = !(ok && d.test_mode);
+  $("pay-verify").hidden = !(ok && d.test_mode && lastTest());
 }
 
 async function run(fn) {
@@ -38,6 +42,14 @@ $("pay-check").addEventListener("click", () => run(async () => {
   show(d);
   $("pay-msg").textContent = d.result === "ok" ? "The connection works." : d.result === "refused" ? "PayChangu refused it." : "Could not check right now.";
 }));
+$("pay-test").addEventListener("click", () => run(async () => {
+  const d = await apiFetch(`${PATH}/test`, { method: "POST" });
+  try { localStorage.setItem(TEST_KEY, d.tx_ref); } catch {}
+  location.href = d.url;
+}));
+$("pay-verify").addEventListener("click", () => run(async () => {
+  $("pay-msg").textContent = (await apiFetch(`${PATH}/test/verify`, { method: "POST", body: { tx_ref: lastTest() } })).message;
+}));
 let armed = false;
 $("pay-off").addEventListener("click", () => run(async () => {
   if (!armed) {
@@ -51,6 +63,8 @@ $("pay-off").addEventListener("click", () => run(async () => {
   $("pay-msg").textContent = "Disconnected. Also tap Revoke Access in PayChangu: Settings, Developer, Connect, Connected Apps.";
 }));
 
+// PayChangu may add its own query after ours, so only the start is compared.
+if ((new URLSearchParams(location.search).get("paytest") || "").startsWith("back")) $("pay-msg").textContent = "Back from PayChangu. Tap Check test payment.";
 const back = new URLSearchParams(location.search).get("paychangu");
 if (BACK[back]) $("pay-msg").textContent = BACK[back];
 // Fails for staff (403): the card stays hidden for them by data-owner-only.

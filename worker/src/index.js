@@ -1,4 +1,4 @@
-import { getConnect, postConnect, postConnectCheck, deleteConnect, connectCallback, connectConfirmPage, connectConfirm, connectWebhook } from "./routes/paychanguConnect.js";
+import { getConnect, postConnect, postConnectCheck, postTestPayment, postTestVerify, deleteConnect, connectCallback, connectConfirmPage, connectConfirm, connectWebhook } from "./routes/paychanguConnect.js";
 import { listContacts, createContact, updateContact, importContacts } from "./routes/contacts.js";
 import { listTemplates } from "./routes/templates.js";
 import { sendTemplate } from "./routes/templateSend.js";
@@ -296,6 +296,8 @@ const routes = [
   ["POST", "/api/payments/paychangu/connect", postConnect],
   ["POST", "/api/payments/paychangu/check", postConnectCheck],
   ["DELETE", "/api/payments/paychangu", deleteConnect],
+  ["POST", "/api/payments/paychangu/test", postTestPayment],
+  ["POST", "/api/payments/paychangu/test/verify", postTestVerify],
   ["GET", "/connect/paychangu/callback", connectCallback],
   ["GET", "/connect/paychangu/confirm", connectConfirmPage],
   ["POST", "/connect/paychangu/confirm", connectConfirm],

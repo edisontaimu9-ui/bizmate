@@ -1,7 +1,7 @@
 import { query, selectOne } from "./db.js";
 import { HttpError } from "./http.js";
 import { encryptSecret, decryptSecret } from "./credentials.js";
-import { PAYCHANGU_HOST, paychanguRequest } from "./paychangu.js";
+import { PAYCHANGU_HOST, paychanguRequest, toAmount } from "./paychangu.js";
 
 // G5: a tenant connects their OWN PayChangu account. BizMate's own key is never used here.
 // Found with the G5a probe (test mode): authorize-link needs no key, the answer is { url },
@@ -144,4 +144,46 @@ export async function checkConnect(env, businessId) {
 export async function disconnect(env, businessId) {
   await query(env, "delete from payment_accounts where business_id = $1", [businessId]);
   await query(env, "delete from payment_connect_states where business_id = $1", [businessId]);
+}
+
+// G6a: TEMPORARY owner test. Can a tenant token create a payment and verify it? Test mode only,
+// nothing is stored. Uses the tenant's token only, never BizMate's key.
+const TEST_REF_RE = /^bz-test-[0-9a-f]{24}$/;
+
+async function testToken(env, businessId) {
+  if (connectMode(env) !== "test") throw new HttpError("Test payments work in test mode only", 409);
+  const a = await selectOne(env, "payment_accounts", { business_id: businessId });
+  if (!a || a.status !== "connected" || a.mode !== "test") throw new HttpError("Connect PayChangu first", 409);
+  return decryptSecret(env, a.access_token_enc, tokenCtx(businessId));
+}
+
+const why = (r) => `${r.status} ${typeof r.data?.message === "string" ? r.data.message.slice(0, 120) : ""}`.trim();
+
+export async function startTestPayment(env, { businessId, email, returnUrl }) {
+  if (!email) throw new HttpError("Your account has no email address", 422);
+  const token = await testToken(env, businessId);
+  const txRef = `bz-test-${randomHex(12)}`;
+  const r = await paychanguRequest(token, "POST", "/payment", {
+    amount: "100", currency: "MWK", tx_ref: txRef, email, first_name: "BizMate", last_name: "Test",
+    callback_url: returnUrl, return_url: returnUrl,
+    customization: { title: "BizMate test", description: "Connected account test payment" },
+  }, { raw: true });
+  if (!r.ok) throw new HttpError(`PayChangu refused the payment: ${why(r)}`, 502);
+  let u = null;
+  try { u = new URL(String(r.data?.data?.checkout_url)); } catch {}
+  if (!u || u.protocol !== "https:" || !(u.hostname === "paychangu.com" || u.hostname.endsWith(".paychangu.com"))) {
+    throw new HttpError("PayChangu gave no payment page", 502);
+  }
+  return { tx_ref: txRef, url: u.toString() };
+}
+
+export async function verifyTestPayment(env, businessId, txRef) {
+  if (!TEST_REF_RE.test(String(txRef || ""))) throw new HttpError("No test payment to check", 400);
+  const token = await testToken(env, businessId);
+  const r = await paychanguRequest(token, "GET", `/verify-payment/${txRef}`, undefined, { raw: true });
+  if (!r.ok) return { message: `PayChangu could not verify it: ${why(r)}` };
+  const d = r.data?.data || {};
+  const matches = d.tx_ref === txRef && String(d.currency).toUpperCase() === "MWK" && toAmount(d.amount) >= 100;
+  const status = String(d.status || "unknown").slice(0, 20);
+  return { message: `Verified with your token: status ${status}, ${matches ? "amount and reference match" : "amount or reference do NOT match"}.` };
 }

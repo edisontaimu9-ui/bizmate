@@ -2,7 +2,7 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness, OWNER } from "../middleware/requireBusiness.js";
 import { json, HttpError } from "../lib/http.js";
 import { apiOrigin, appOrigin } from "./billing.js";
-import { startConnect, holdToken, pendingConnect, confirmConnect, cancelConnect, connectStatus, checkConnect, disconnect } from "../lib/paychanguConnect.js";
+import { startConnect, holdToken, pendingConnect, confirmConnect, cancelConnect, connectStatus, checkConnect, disconnect, startTestPayment, verifyTestPayment } from "../lib/paychanguConnect.js";
 
 async function owner(request, env) {
   const { uid } = await requireAuth(request, env);
@@ -27,6 +27,19 @@ export async function postConnect(request, env) {
 export async function postConnectCheck(request, env) {
   const { businessId } = await owner(request, env);
   return json({ result: await checkConnect(env, businessId), ...(await connectStatus(env, businessId)) });
+}
+
+// G6a: temporary test payment with the connected token.
+export async function postTestPayment(request, env) {
+  const { uid, email } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid, { roles: OWNER });
+  return json(await startTestPayment(env, { businessId, email, returnUrl: `${appOrigin(env)}/pages/settings.html?paytest=back` }));
+}
+
+export async function postTestVerify(request, env) {
+  const { businessId } = await owner(request, env);
+  const body = await request.json().catch(() => ({}));
+  return json(await verifyTestPayment(env, businessId, body?.tx_ref));
 }
 
 export async function deleteConnect(request, env) {
