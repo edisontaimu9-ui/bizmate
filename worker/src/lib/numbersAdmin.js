@@ -1,6 +1,7 @@
 import { query, selectOne, insertOne, updateOne } from "./db.js";
 import { encryptSecret, tokenContext, secretContext } from "./credentials.js";
 import { numberByPhoneId } from "./numberLookup.js";
+import { assertCanAdd } from "./planLimits.js";
 
 // D1c-2: several WhatsApp numbers per business.
 // whatsapp_accounts keeps describing the DEFAULT number (the rest of the app still reads
@@ -116,6 +117,12 @@ export async function addNumber(env, businessId, input, deps) {
   const count = await query(env, "SELECT count(*)::int AS n FROM whatsapp_numbers WHERE business_id = $1", [businessId]);
   if ((count[0] && count[0].n) >= MAX_NUMBERS) {
     throw new NumbersError(`You can connect up to ${MAX_NUMBERS} numbers.`, 409);
+  }
+  try {
+    await assertCanAdd(env, businessId, "numbers"); // G4b-1: plan limit
+  } catch (err) {
+    if (err && err.status === 409) throw new NumbersError(err.message, 409);
+    throw err;
   }
 
   const check = await deps.check(accessToken, phoneNumberId);

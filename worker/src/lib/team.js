@@ -1,6 +1,7 @@
 import { query, selectOne, insertOne, deleteOne } from "./db.js";
 import { HttpError } from "./http.js";
 import { agentCoverage, coverageClause } from "./numberAccess.js";
+import { assertCanAdd } from "./planLimits.js";
 
 export const INVITE_DAYS = 7;
 export const MAX_OPEN_INVITES = 20;
@@ -89,6 +90,7 @@ export async function createInvite(env, businessId, actor, role) {
   const [{ n: members }] = await query(env, `SELECT count(*)::int AS n FROM business_members WHERE business_id = $1`, [businessId]);
   if (open >= MAX_OPEN_INVITES) throw new HttpError(`At most ${MAX_OPEN_INVITES} open invites. Cancel one first.`, 409);
   if (members + open >= MAX_MEMBERS) throw new HttpError(`A team can have at most ${MAX_MEMBERS} people.`, 409);
+  await assertCanAdd(env, businessId, "staff"); // G4b-1: plan limit (owner, team and open invites)
   const code = generateCode();
   const row = await insertOne(env, "team_invites", {
     business_id: businessId,
@@ -131,6 +133,12 @@ export async function joinWithCode(env, uid, rawCode) {
   );
   if (!claimed.length) throw bad();
   const { business_id, role } = claimed[0];
+  try {
+    await assertCanAdd(env, business_id, "staff", { countInvites: false }); // G4b-1: plan changed since the invite was made
+  } catch (err) {
+    await query(env, `UPDATE team_invites SET used_at = NULL, used_by = NULL WHERE code_hash = $1`, [hash]);
+    throw err;
+  }
   try {
     await insertOne(env, "business_members", { business_id, uid, role });
   } catch (err) {

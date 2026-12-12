@@ -204,7 +204,8 @@ export async function sendOwnerNotice(env, businessId, who, text) {
         console.error("Owner notice free-form failed, trying template:", err instanceof Error ? err.message : String(err));
       }
     }
-    await sendTemplateToOwner(env, account, ownerNumber, clean(who, 100), clean(text, MAX_TEMPLATE_PARAM_CHARS));
+    // the approved template adds its own full stop after the text, so drop ours (no "kept..")
+    await sendTemplateToOwner(env, account, ownerNumber, clean(who, 100), clean(text, MAX_TEMPLATE_PARAM_CHARS).replace(/[.\s]+$/, ""));
     return true;
   } catch (err) {
     console.error("Owner notice failed:", err instanceof Error ? err.message : String(err));

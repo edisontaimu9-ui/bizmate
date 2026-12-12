@@ -1,6 +1,7 @@
 import { query, selectOne } from "./db.js";
 import { encryptSecret, decryptSecret } from "./credentials.js";
 import { HttpError } from "./http.js";
+import { roomFor } from "./planLimits.js";
 
 // F12 Shopify product import, slice 1.
 //
@@ -176,10 +177,22 @@ export async function upsertImported(env, businessId, source, rows, photoPrefixe
   const seen = new Set();
   const unique = rows.filter((r) => (seen.has(r.ref) ? false : seen.add(r.ref)));
   if (!unique.length) return { created: 0, updated: 0, unchanged: 0 };
-  const [r] = await query(env, UPSERT_SQL, [businessId, source, JSON.stringify(unique), JSON.stringify(photoPrefixes)]);
+  // G4b-1: plan limit. Items already imported are still updated; new ones stop at the room left.
+  let list = unique;
+  let blocked = 0;
+  const { limit, room } = await roomFor(env, businessId, "products");
+  if (limit !== null) {
+    const have = await query(env, "select import_ref from products where business_id = $1::uuid and import_source = $2::text and import_ref = any($3::text[])", [businessId, source, unique.map((r) => String(r.ref))]);
+    const known = new Set(have.map((h) => String(h.import_ref)));
+    let left = room;
+    list = unique.filter((r) => known.has(String(r.ref)) || (left > 0 ? (left--, true) : false));
+    blocked = unique.length - list.length;
+  }
+  if (!list.length) return { created: 0, updated: 0, unchanged: 0, blocked };
+  const [r] = await query(env, UPSERT_SQL, [businessId, source, JSON.stringify(list), JSON.stringify(photoPrefixes)]);
   const created = Number(r?.created || 0);
   const updated = Number(r?.updated || 0);
-  return { created, updated, unchanged: Math.max(0, unique.length - created - updated) };
+  return { created, updated, unchanged: Math.max(0, list.length - created - updated), blocked };
 }
 
 export async function shopifyStatus(env, businessId) {

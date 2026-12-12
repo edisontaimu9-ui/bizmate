@@ -5,6 +5,7 @@ import { syncStockStates } from "../lib/stockSync.js";
 import { deleteObject, pathFromPublicUrl, isOwnedFileUrl } from "../lib/storage.js";
 import { json, HttpError } from "../lib/http.js";
 import { cleanStockFields } from "../lib/orders.js";
+import { assertCanAdd } from "../lib/planLimits.js";
 
 const WRITABLE_FIELDS = [
   "type", "name", "description", "price", "currency",
@@ -50,6 +51,7 @@ export async function createProduct(request, env) {
 
   if ("image_url" in data) assertOwnImageUrl(env, businessId, data.image_url);
 
+  await assertCanAdd(env, businessId, "products"); // G4b-1: plan limit on catalogue items
   const product = await insertOne(env, "products", data);
   return json(product, 201);
 }
