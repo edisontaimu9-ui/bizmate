@@ -265,6 +265,7 @@ replyForm.addEventListener("submit", async (e) => {
     replyInput.value = "";
     loadConversation();
   } catch (err) {
+    if (err.queued) replyInput.value = ""; // saved for later: clearing avoids a double send
     showError(err.message);
   }
 });

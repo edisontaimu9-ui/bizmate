@@ -1,5 +1,5 @@
 // BizMate service worker. Bump VERSION to force an update.
-const VERSION = "bizmate-20261212-212343";
+const VERSION = "bizmate-20261212-213109";
 const SHELL = ["/offline.html", "/css/style.css", "/css/responsive.css", "/css/landing.css", "/css/home.css?v=1", "/icons/icon-192.png", "/icons/brand/icon-morning.png", "/icons/brand/icon-day.png", "/icons/brand/icon-evening.png", "/icons/brand/icon-night.png", "/js/brand.js?v=1"];
 
 self.addEventListener("install", (e) => {
@@ -86,8 +86,12 @@ const SYNC_TAG = "bizmate-check";
 
 function kvOpen() {
   return new Promise((resolve, reject) => {
-    const r = indexedDB.open("bizmate-sync", 1);
-    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    const r = indexedDB.open("bizmate-sync", 2); // same upgrade code lives in bg-sync.js
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
+      if (!db.objectStoreNames.contains("outbox")) db.createObjectStore("outbox", { autoIncrement: true });
+    };
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);
   });
@@ -186,4 +190,90 @@ async function runPeriodicCheck() {
 
 self.addEventListener("periodicsync", (e) => {
   if (e.tag === SYNC_TAG) e.waitUntil(runPeriodicCheck().catch(() => {}));
+});
+
+// ---- Background Sync: send changes that were saved while offline ----
+// The page (bg-sync.js) stores safe edits in the "outbox" when the phone has no connection. Chrome fires
+// "sync" when the connection is back, even if the app is closed. Each item is replayed in order.
+const OUTBOX_TAG = "bizmate-outbox";
+
+async function outboxAll() {
+  const db = await kvOpen();
+  return new Promise((resolve, reject) => {
+    const out = [];
+    const req = db.transaction("outbox").objectStore("outbox").openCursor();
+    req.onsuccess = () => {
+      const c = req.result;
+      if (c) { out.push({ key: c.key, value: c.value }); c.continue(); }
+      else { db.close(); resolve(out); }
+    };
+    req.onerror = () => { db.close(); reject(req.error); };
+  });
+}
+async function outboxDelete(key) {
+  const db = await kvOpen();
+  return new Promise((resolve) => {
+    const tx = db.transaction("outbox", "readwrite");
+    tx.objectStore("outbox").delete(key);
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = () => { db.close(); resolve(); };
+  });
+}
+
+let flushing = null;
+function flushOutbox() {
+  // One run at a time: a sync event and an "online" message can arrive together.
+  if (!flushing) flushing = runOutbox().finally(() => { flushing = null; });
+  return flushing;
+}
+
+async function runOutbox() {
+  const items = await outboxAll();
+  if (!items.length) return;
+  const creds = await kvGet("creds");
+  if (!creds) { for (const it of items) await outboxDelete(it.key); return; } // signed out: nothing may be sent
+  const token = await syncToken(creds);
+  if (!token) { for (const it of items) await outboxDelete(it.key); return; }
+
+  let sent = 0;
+  let dropped = 0;
+  for (const it of items) {
+    const v = it.value;
+    if (Date.now() - v.at > v.maxAge) { await outboxDelete(it.key); dropped++; continue; } // too old to still be right
+    const res = await fetch(creds.apiBase + v.path, {
+      method: v.method,
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: v.body || undefined,
+    }); // a network failure throws here, which makes Chrome retry the sync later
+    if (res.ok) { await outboxDelete(it.key); sent++; continue; }
+    if (res.status >= 500 || res.status === 401 || res.status === 408 || res.status === 429) {
+      throw new Error("retry " + res.status); // the server is busy: keep it and try again
+    }
+    await outboxDelete(it.key); // the server refused it for good (gone, not allowed): do not retry forever
+    dropped++;
+  }
+  if (!sent && !dropped) return;
+
+  const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  clients.forEach((c) => c.postMessage({ type: "outbox", sent, dropped }));
+  const visible = clients.some((c) => c.visibilityState === "visible");
+  if (!visible && self.Notification && Notification.permission === "granted") {
+    const body = (sent ? (sent === 1 ? "1 saved change was sent." : sent + " saved changes were sent.") : "") +
+      (dropped ? (sent ? " " : "") + (dropped === 1 ? "1 could not be sent." : dropped + " could not be sent.") : "");
+    await self.registration.showNotification("BizMate", {
+      body,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/badge-96.png",
+      tag: "outbox",
+      data: { url: "/pages/conversations.html" },
+    });
+  }
+}
+
+self.addEventListener("sync", (e) => {
+  if (e.tag === OUTBOX_TAG) e.waitUntil(flushOutbox()); // a rejection tells Chrome to retry
+});
+
+self.addEventListener("message", (e) => {
+  if (e.data && e.data.type === "flush-outbox") e.waitUntil(flushOutbox().catch(() => {}));
 });
