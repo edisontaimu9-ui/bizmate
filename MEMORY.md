@@ -28,6 +28,7 @@ Legend: [x] done and verified live, [~] code deployed but not verified live,
 - Delivery format, every change: Claude sends one zip named after the change, full-tree (paths match the repo, MEMORY.md and any sw.js bump inside). User saves it to ~/storage/downloads/<name>.zip, then runs: unzip -o ~/storage/downloads/<name>.zip -d ~/bizmate && cd ~/bizmate && git add -A && git commit -m "<message>" && git --no-pager push origin main. Worker auto-deploys on push; no wrangler, no local build.
 - Handoff: at about 90 percent of a chat's quota, write a concise handoff prompt
   and make sure this file is current first.
+- Dark theme: any page-level card, tile or pill that sets its own light background in a page <style> block needs a matching html[data-theme="dark"] rule in public/css/theme.css (see the block added 2026-12-12). Otherwise dark mode shows light text on white. Check new pages in dark mode.
 
 ## Architecture (short)
 - Public pages: index.html (landing, no auth), login.html and register.html (Firebase Auth, both use js/auth.js). Every protected page sends a logged-out visitor to login.html.
@@ -697,6 +698,7 @@ Not in this plan on purpose: automatic recurring card billing, proration, refund
   page.
 
 ## Change log (newest first)
+- 2026-12-12: Dark mode fix, CSS only (public/css/theme.css, sw.js bump). Cards and pills that hardcoded a light background had no dark rule, so text was pale on white. Fixed in one block: Billing cards and plan cards, the Dashboard channel report card (.cs), Sales cards, tiles and bars, Orders status and payment pills, the Me error text, and dim inline grey text. Audit of every page and css file found no other uncovered class except the landing page (css/home.css, its phone mock and light buttons are meant to be light). Contrast of the new pairs checked, all above 4.5. Not checked on a phone yet.
 - 2026-12-12: G1 verified live (db/g1.sql clean, Billing page ok). G2 built (subscription checkout: db/g2.sql, lib/paychangu.js, POST /api/billing/checkout, /billing/callback and /billing/return redirect only, Choose and Renew buttons, checkout flag in GET /api/billing). Fixed the Billing page crash on an empty payment history. Not verified live, nothing activates a plan yet. Next: owner runs the G2 check, then G3 (webhook, verify-payment, idempotent activation).
 - 2026-12-11: G1 built (plans and subscriptions foundation: db/g1.sql, GET /api/billing owner only, Billing page from Settings, everyone on a 30 day Business trial, nothing enforced). Not verified live. Next: owner runs db/g1.sql and checks the page, then G2 subscription checkout (needs BizMate's PayChangu test secret key).
 - 2026-12-11: G0 done: trial, drop to Free, grace, limits, feature levels and PayChangu checkout, webhook and verify facts recorded under Build plan G. MEMORY.md only. Next: G1 plans and subscriptions foundation (no PayChangu key needed yet).
