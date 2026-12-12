@@ -1,7 +1,8 @@
 # BizMate outgoing webhooks
 
 BizMate calls your server when something happens in your business. Needs the Growth or Business plan.
-Set up in the API for now (owner login), the Settings card comes in the next step.
+Set up in Settings, Developer (webhooks) (owner only): add an address, copy the secret once, choose events, Send test, read the delivery log, switch off or remove.
+The owner routes below are what that card calls.
 Up to 5 addresses per business.
 
 ## What is sent

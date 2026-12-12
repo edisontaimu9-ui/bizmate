@@ -102,6 +102,28 @@
         <div class="set-msg" id="dev-msg"></div>
       </div>
 
+      <div class="form-card set-card" id="wh-card" data-owner-only style="display:none">
+        <h3>Developer (webhooks)</h3>
+        <p class="set-hint" id="wh-sub">Checking...</p>
+        <ul class="set-list" id="wh-list" style="padding-left:18px"></ul>
+        <div id="wh-form" hidden>
+          <label for="wh-url">Address (https)</label>
+          <input type="url" id="wh-url" maxlength="500" placeholder="https://example.com/bizmate-hook" />
+          <label for="wh-desc">Name (optional)</label>
+          <input type="text" id="wh-desc" maxlength="80" placeholder="Google Sheets, my server..." />
+          <label>Events to send</label>
+          <div id="wh-events"></div>
+          <button type="button" class="tool-btn" id="wh-create">Add address</button>
+        </div>
+        <div id="wh-new" hidden>
+          <p class="set-hint"><strong>Copy this secret now.</strong> It is shown once and cannot be seen again. Your server uses it to check the BizMate-Signature header.</p>
+          <input type="text" id="wh-secret" readonly />
+          <button type="button" class="tool-btn secondary-btn" id="wh-copy">Copy</button>
+          <button type="button" class="tool-btn secondary-btn" id="wh-done">I saved it</button>
+        </div>
+        <div class="set-msg" id="wh-msg"></div>
+      </div>
+
       <div class="form-card set-card">
         <h3>Appearance</h3>
         <p class="set-hint">System follows your phone's setting.</p>
@@ -212,6 +234,7 @@
   <script type="module" src="../js/push-ui.js?v=2"></script>
   <script type="module" src="../js/payments-card.js?v=4"></script>
   <script type="module" src="../js/developer-card.js?v=1"></script>
+  <script type="module" src="../js/webhooks-card.js?v=1"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>
 </html>
