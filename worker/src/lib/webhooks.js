@@ -98,7 +98,19 @@ async function sign(secret, t, body) {
   return hex(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${t}.${body}`))));
 }
 
-// One attempt. Never throws. Redirects are not followed (a 3xx counts as a failure), 10 second limit, the answer body is never read.
+// I7: a Google Apps Script web app runs the script and then answers a POST with a 302 to
+// script.googleusercontent.com. That one hand-off counts as delivered, and only for an address on
+// script.google.com whose Location points at Google. It is never followed. Every other 3xx fails.
+export function isAppsScriptHandoff(addressUrl, status, location) {
+  if (![301, 302, 303, 307].includes(status)) return false;
+  try {
+    if (new URL(addressUrl).hostname !== "script.google.com") return false;
+    const to = new URL(String(location || ""));
+    return to.protocol === "https:" && (to.hostname === "script.googleusercontent.com" || to.hostname === "script.google.com");
+  } catch { return false; }
+}
+
+// One attempt. Never throws. Redirects are not followed (a 3xx counts as a failure, except the Apps Script hand-off above), 10 second limit, the answer body is never read.
 export async function attempt(env, ep, deliveryId, payload) {
   try {
     const secret = await decryptSecret(env, ep.secret_enc, secretContext(ep.business_id, ep.id));
@@ -116,6 +128,7 @@ export async function attempt(env, ep, deliveryId, payload) {
     });
     try { await res.body?.cancel(); } catch { /* nothing to free */ }
     if (res.status >= 200 && res.status < 300) return { ok: true, status: res.status, error: null };
+    if (isAppsScriptHandoff(ep.url, res.status, res.headers.get("Location"))) return { ok: true, status: res.status, error: null };
     return { ok: false, status: res.status, error: res.status >= 300 && res.status < 400 ? `Redirect (${res.status}) not followed` : `Answered ${res.status}` };
   } catch (err) {
     const timeout = err && (err.name === "TimeoutError" || err.name === "AbortError");

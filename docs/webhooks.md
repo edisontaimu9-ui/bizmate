@@ -54,7 +54,7 @@ function valid(secret, header, rawBody) {
 
 ## Delivery, retries, timing
 
-- Answer with any 2xx within 10 seconds. Anything else counts as failed. Redirects are not followed.
+- Answer with any 2xx within 10 seconds. Anything else counts as failed. Redirects are not followed. One exception: an address on `script.google.com` (a Google Apps Script web app) may answer with the 302 hand-off to `script.googleusercontent.com`; that counts as delivered and is still not followed. See docs/google-sheets.md.
 - Deliveries go out from BizMate's 5 minute schedule, so an event reaches you within about 5 minutes, not instantly.
 - A failed delivery is tried again after 5 minutes, 30 minutes, 2 hours and 12 hours: 5 tries over about 14 hours, then it is marked failed.
 - 20 failed attempts in a row switch the address off (the owner gets a notification). Fix your server, then switch it on again. A success resets the count.
