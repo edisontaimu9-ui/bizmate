@@ -186,6 +186,32 @@ export async function forwardToOwner(env, account, { conversation, whatsappNumbe
   }
 }
 
+// G4: a plain notice (a billing reminder) to the owner's WhatsApp. There is no chat behind it, so nothing is
+// stored for swipe-reply. Same window rule as the relay: free-form inside the owner's 23 hour window,
+// otherwise the approved utility template (who, message). Returns true when a send was accepted. Never throws.
+export async function sendOwnerNotice(env, businessId, who, text) {
+  try {
+    const account = await defaultNumberForBusiness(env, businessId);
+    if (!account || account.status !== "connected") return false;
+    const { number: ownerNumber, lastAt } = await getOwnerInfo(env, businessId);
+    if (!ownerNumber) return false;
+    const clean = (v, max) => String(v || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+    if (ownerWindowOpen(lastAt)) {
+      try {
+        await sendToOwner(env, account, ownerNumber, `${clean(who, 100)}:\n${clean(text, 1000)}`);
+        return true;
+      } catch (err) {
+        console.error("Owner notice free-form failed, trying template:", err instanceof Error ? err.message : String(err));
+      }
+    }
+    await sendTemplateToOwner(env, account, ownerNumber, clean(who, 100), clean(text, MAX_TEMPLATE_PARAM_CHARS));
+    return true;
+  } catch (err) {
+    console.error("Owner notice failed:", err instanceof Error ? err.message : String(err));
+    return false;
+  }
+}
+
 // A customer on a channel with no phone number (Telegram, web chat) written to the owner's
 // WhatsApp the same way. Needs a connected WhatsApp number to send from; without one it does
 // nothing (the push alert still goes out). The owner's swipe-reply then works as for WhatsApp

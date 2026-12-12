@@ -25,7 +25,18 @@ export function currentText(s, now = Date.now()) {
   if (s.status === "active") return `${s.plan.name}, ${price(s.plan)}. Paid until ${day(s.current_period_end)}.`;
   if (s.status === "grace") return `${s.plan.name}. Payment was due on ${day(s.current_period_end)}. Pay by ${day(s.grace_period_end)} to keep it.`;
   if (s.status === "suspended") return "This business is suspended. Contact BizMate support.";
-  return "Free plan.";
+  return s.current_period_end ? `Free plan. Your last plan ended on ${day(s.current_period_end)}.` : "Free plan.";
+}
+
+// A short line under the current plan: act soon (7 days or less left), or how to come back from Free.
+export function renewHint(s, now = Date.now()) {
+  if (!s || !s.current_period_end) return "";
+  const end = new Date(s.current_period_end).getTime();
+  if ((s.status === "trial" || s.status === "active") && end > now && end - now <= 7 * 86400000) {
+    return s.status === "trial" ? `Choose a plan before ${day(s.current_period_end)} so your features stay on.` : `Renew before ${day(s.current_period_end)} so your features stay on.`;
+  }
+  if (s.status === "free") return "Choose a plan below to switch your features back on.";
+  return "";
 }
 
 // A paid plan can be bought only when online payment is switched on and the business is not suspended.
@@ -71,6 +82,8 @@ export function render(d) {
   $("bl-intro").textContent = introText(d);
   $("bl-status").textContent = s ? STATUS[s.status] || s.status : "";
   $("bl-current").replaceChildren(el("div", currentText(s), "bl-sub"));
+  const hint = renewHint(s);
+  if (hint) $("bl-current").append(el("div", hint, "bl-sub"));
   if (hasPending(d)) {
     const cb = el("button", "Check payment", "bl-pay bl-check");
     cb.type = "button";

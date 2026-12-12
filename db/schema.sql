@@ -1035,3 +1035,5 @@ create index if not exists subscription_payments_business_idx on subscription_pa
 alter table subscription_payments enable row level security;
 insert into subscriptions (business_id, plan_id, status, trial_used, started_at, current_period_start, current_period_end) select b.id, p.id, 'trial', true, now(), now(), now() + interval '30 days' from businesses b cross join subscription_plans p where p.code = 'business' on conflict (business_id) do nothing;
 create unique index if not exists subscription_payments_one_pending on subscription_payments (business_id) where status = 'pending';
+create table if not exists subscription_notices (id uuid primary key default gen_random_uuid(), business_id uuid not null references businesses(id) on delete cascade, kind text not null check (kind in ('r7','r3','r1','grace','dropped')), period_end timestamptz not null, created_at timestamptz not null default now(), unique (business_id, kind, period_end));
+alter table subscription_notices enable row level security;

@@ -12,6 +12,7 @@ import { runFollowUps } from "./followups.js";
 import { runStockSweep } from "./stockSweep.js";
 import { runCatalogAutoSync } from "./catalogSync.js";
 import { sweepSubscriptionPayments } from "./billing.js";
+import { runBillingSweep } from "./billingLifecycle.js";
 import { loadVerifiedTemplates } from "../routes/templates.js";
 import { sendToCustomer, parseVariables, storedHeaderMedia } from "../routes/templateSend.js";
 
@@ -81,6 +82,8 @@ export async function runDueWork(env) {
     await runHumanStepIn(env); // never throws
     await runAutoReturn(env); // H4: quiet chats go back to the assistant, never throws
   }
+  // G4: plans whose period ended move to grace or Free (always, it is a few cheap statements); the owner reminders only with spare budget. Never throws.
+  await runBillingSweep(env, { notices: left > 0 });
   // G3: plan payments still pending after 10 minutes (a lost or late webhook): at most 2 per tick, only when the send budget was not fully used.
   if (left > 0) {
     try {

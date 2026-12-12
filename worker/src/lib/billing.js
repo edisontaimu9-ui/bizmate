@@ -195,7 +195,7 @@ export const ACTIVATE_SQL = `WITH claimed AS (
 )
 SELECT (SELECT count(*) FROM claimed) AS claimed, (SELECT count(*) FROM ext) AS extended`;
 
-async function ownerNote(env, businessId, body, tag) {
+export async function ownerNote(env, businessId, body, tag) {
   try {
     const b = await selectOne(env, "businesses", { id: businessId });
     if (!b || !b.owner_uid) return;
@@ -306,8 +306,39 @@ export async function sweepSubscriptionPayments(env, limit = 2) {
   return rows.length;
 }
 
-// Owner only (the alerts route decides): failed plan payments from the last 7 days.
+// Owner only (the alerts route decides): the plan is about to end, is in grace, or just dropped to Free (derived from the
+// subscription row, nothing stored; "at" is a fixed date so clearing the bell keeps it cleared), then failed plan payments.
 export async function billingAlerts(env, businessId) {
+  const out = [];
+  try {
+    const sub = (await query(
+      env,
+      `SELECT s.status, s.current_period_end AS period_end, s.grace_period_end, p.name AS plan_name,
+         to_char((s.current_period_end - interval '7 days') AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS soon_at,
+         to_char(s.current_period_end AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS end_at,
+         to_char(coalesce(s.grace_period_end, s.current_period_end) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS dropped_at
+       FROM subscriptions s JOIN subscription_plans p ON p.id = s.plan_id WHERE s.business_id = $1`,
+      [businessId]
+    ))[0];
+    if (sub && sub.period_end) {
+      const end = new Date(sub.period_end).getTime();
+      const now = Date.now();
+      if ((sub.status === "trial" || sub.status === "active") && end > now && end - now <= 7 * 86400000) {
+        out.push({ kind: "billing", title: `${sub.plan_name} ${sub.status === "trial" ? "free trial" : "plan"} ends ${day(sub.period_end)}`, detail: "Open Plan and billing to " + (sub.status === "trial" ? "choose a plan." : "renew."), at: sub.soon_at, href: "billing.html" });
+      } else if (sub.status === "grace") {
+        out.push({ kind: "billing", title: "Plan payment overdue", detail: `Pay by ${day(sub.grace_period_end)} to keep ${sub.plan_name}. After that the business moves to Free.`, at: sub.end_at, href: "billing.html" });
+      } else if (sub.status === "free" && now - end < 14 * 86400000) {
+        out.push({ kind: "billing", title: "Your business moved to the Free plan", detail: "Your data is kept. Choose a plan to switch features back on.", at: sub.dropped_at, href: "billing.html" });
+      }
+    }
+  } catch (err) {
+    console.error("billing alert failed", err instanceof Error ? err.message : String(err));
+  }
+  const failed = await billingFailedAlerts(env, businessId);
+  return out.concat(failed);
+}
+
+async function billingFailedAlerts(env, businessId) {
   const rows = await query(
     env,
     `SELECT sp.reason, p.name AS plan_name, to_char(sp.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at
