@@ -1,4 +1,4 @@
-import { connectProbe } from "./routes/connectProbe.js";
+import { getConnect, postConnect, postConnectCheck, deleteConnect, connectCallback, connectConfirmPage, connectConfirm, connectWebhook } from "./routes/paychanguConnect.js";
 import { listContacts, createContact, updateContact, importContacts } from "./routes/contacts.js";
 import { listTemplates } from "./routes/templates.js";
 import { sendTemplate } from "./routes/templateSend.js";
@@ -291,9 +291,15 @@ const routes = [
   // G3: BizMate's own PayChangu webhook (plan payments only; tenants' customer payments use a separate path later).
   ["POST", "/webhooks/paychangu/billing", paychanguBillingWebhook],
   // G2: PayChangu sends the customer's browser back here. Redirect only, never activates a plan.
-  // G5a: temporary PayChangu Connect probe (shows parameter names only).
-  ["GET", "/connect/paychangu/callback", connectProbe],
-  ["POST", "/connect/paychangu/callback", connectProbe],
+  // G5: tenant's own PayChangu (Connect). Callback and confirm are browser redirects, no bearer.
+  ["GET", "/api/payments/paychangu", getConnect],
+  ["POST", "/api/payments/paychangu/connect", postConnect],
+  ["POST", "/api/payments/paychangu/check", postConnectCheck],
+  ["DELETE", "/api/payments/paychangu", deleteConnect],
+  ["GET", "/connect/paychangu/callback", connectCallback],
+  ["GET", "/connect/paychangu/confirm", connectConfirmPage],
+  ["POST", "/connect/paychangu/confirm", connectConfirm],
+  ["POST", "/webhooks/paychangu/connect/:key", connectWebhook],
   ["GET", "/billing/callback", billingCallback],
   ["POST", "/billing/callback", billingCallback],
   ["GET", "/billing/return", billingReturn],

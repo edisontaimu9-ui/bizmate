@@ -1,0 +1,6 @@
+-- G5 PayChangu Connect. One statement per line. Run each as its own call:
+-- grep -v '^--' ~/bizmate/db/g5.sql | while IFS= read -r l; do [ -n "$l" ] && python ~/sql.py "$l"; done
+create table if not exists payment_accounts (id uuid primary key default gen_random_uuid(), business_id uuid not null references businesses(id) on delete cascade, provider text not null default 'paychangu', access_token_enc text not null, wh_key text not null, wh_secret_enc text not null, mode text not null check (mode in ('test','live')), status text not null default 'connected' check (status in ('connected','revoked')), business_ref text, expires_at timestamptz, connected_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique (business_id, provider), unique (wh_key));
+create table if not exists payment_connect_states (state_hash text primary key, business_id uuid not null references businesses(id) on delete cascade, uid text not null, wh_key text not null, wh_secret_enc text not null, mode text not null, expires_at timestamptz not null, used_at timestamptz, confirm_hash text unique, access_token_enc text, business_ref text, token_expires_at timestamptz, created_at timestamptz not null default now());
+alter table payment_accounts enable row level security;
+alter table payment_connect_states enable row level security;

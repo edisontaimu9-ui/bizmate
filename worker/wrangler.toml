@@ -53,11 +53,13 @@ simple = { limit = 30, period = 60 }
 [observability.logs]
 enabled = true
 head_sampling_rate = 1
-invocation_logs = true
+# Off on purpose: invocation logs and traces record full URLs, and PayChangu Connect
+# sends the tenant token in the URL. console.log and console.error are still kept.
+invocation_logs = false
 persist = true
 
 [observability.traces]
-enabled = true
+enabled = false
 head_sampling_rate = 1
 persist = true
 

@@ -1,0 +1,82 @@
+import { requireAuth } from "../middleware/requireAuth.js";
+import { requireBusiness, OWNER } from "../middleware/requireBusiness.js";
+import { json, HttpError } from "../lib/http.js";
+import { apiOrigin, appOrigin } from "./billing.js";
+import { startConnect, holdToken, pendingConnect, confirmConnect, cancelConnect, connectStatus, checkConnect, disconnect } from "../lib/paychanguConnect.js";
+
+async function owner(request, env) {
+  const { uid } = await requireAuth(request, env);
+  return { uid, businessId: await requireBusiness(env, uid, { roles: OWNER }) };
+}
+
+export async function getConnect(request, env) {
+  const { businessId } = await owner(request, env);
+  try {
+    return json(await connectStatus(env, businessId));
+  } catch (err) {
+    console.error("connect status failed", err instanceof Error ? err.message : String(err));
+    throw new HttpError("Payments connection is not set up yet", 503);
+  }
+}
+
+export async function postConnect(request, env) {
+  const { uid, businessId } = await owner(request, env);
+  return json({ url: await startConnect(env, { businessId, uid, apiOrigin: apiOrigin(env) }) });
+}
+
+export async function postConnectCheck(request, env) {
+  const { businessId } = await owner(request, env);
+  return json({ result: await checkConnect(env, businessId), ...(await connectStatus(env, businessId)) });
+}
+
+export async function deleteConnect(request, env) {
+  const { businessId } = await owner(request, env);
+  await disconnect(env, businessId);
+  return json(await connectStatus(env, businessId));
+}
+
+const SAFE = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
+const redirect = (to) => new Response(null, { status: 303, headers: { Location: to, ...SAFE } });
+const back = (env, result) => redirect(`${appOrigin(env)}/pages/settings.html?paychangu=${result}`);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// PayChangu sends the browser here with the token in the URL. Read it once, then leave the URL.
+export async function connectCallback(request, env) {
+  try {
+    const code = await holdToken(env, new URL(request.url).searchParams);
+    return code ? redirect(`${apiOrigin(env)}/connect/paychangu/confirm?c=${code}`) : back(env, "failed");
+  } catch (err) {
+    console.error("connect callback failed", err instanceof Error ? err.name : "error");
+    return back(env, "failed");
+  }
+}
+
+// The person sees which business gets the access before anything is saved, so a link
+// started by someone else cannot silently attach their wallet to another business.
+export async function connectConfirmPage(request, env) {
+  const code = new URL(request.url).searchParams.get("c") || "";
+  const p = await pendingConnect(env, code);
+  if (!p) return back(env, "failed");
+  const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>Confirm PayChangu</title>
+<style>body{font-family:system-ui,sans-serif;max-width:420px;margin:0 auto;padding:24px}button{width:100%;padding:14px;margin-top:12px;font-size:16px;border-radius:10px}</style>
+<h2>Connect PayChangu</h2>
+<p>Allow the BizMate business <b>${esc(p.name)}</b> to take payments into your PayChangu account${p.business_ref ? ` (${esc(p.business_ref)})` : ""}${p.mode === "test" ? ", test mode" : ""}?</p>
+<p>If that is not your business, tap Cancel.</p>
+<form method="post" action="/connect/paychangu/confirm"><input type="hidden" name="c" value="${esc(code)}">
+<button name="do" value="yes">Connect</button><button name="do" value="no">Cancel</button></form>`;
+  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Frame-Options": "DENY", ...SAFE } });
+}
+
+export async function connectConfirm(request, env) {
+  const form = new URLSearchParams((await request.text()).slice(0, 500));
+  if (form.get("do") !== "yes") {
+    await cancelConnect(env, form.get("c"));
+    return back(env, "cancelled");
+  }
+  return back(env, (await confirmConnect(env, form.get("c"))) ? "connected" : "failed");
+}
+
+// G6 will verify and use these. Until then they are accepted and ignored.
+export async function connectWebhook() {
+  return json({ ok: true });
+}

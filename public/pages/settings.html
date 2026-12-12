@@ -74,6 +74,15 @@
         </div>
       </div>
 
+      <div class="form-card set-card" id="pay-card" data-owner-only style="display:none">
+        <h3>Payments (PayChangu)</h3>
+        <p class="set-hint" id="pay-sub">Checking...</p>
+        <button type="button" class="tool-btn" id="pay-connect" hidden>Connect</button>
+        <button type="button" class="tool-btn secondary-btn" id="pay-check" hidden>Check connection</button>
+        <button type="button" class="tool-btn secondary-btn" id="pay-off" hidden>Disconnect</button>
+        <div class="set-msg" id="pay-msg"></div>
+      </div>
+
       <div class="form-card set-card">
         <h3>Appearance</h3>
         <p class="set-hint">System follows your phone's setting.</p>
@@ -182,6 +191,7 @@
   </script>
   <script src="../js/nav.js?v=5"></script>
   <script type="module" src="../js/push-ui.js?v=2"></script>
+  <script type="module" src="../js/payments-card.js?v=1"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>
 </html>
