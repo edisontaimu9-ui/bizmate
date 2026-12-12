@@ -84,6 +84,13 @@
         <div class="set-msg" id="pay-msg"></div>
       </div>
 
+      <div class="form-card set-card" id="data-card" data-owner-only style="display:none">
+        <h3>Download your data</h3>
+        <p class="set-hint">One ZIP with your business details, contacts, orders, order lines, chats summary, products and knowledge as CSV files. It has no message text, and photos and attachments are links. It holds customers' personal details, so keep it safe.</p>
+        <button type="button" class="tool-btn" id="data-download">Download all data</button>
+        <p class="set-hint" id="data-status"></p>
+      </div>
+
       <div class="form-card set-card" id="dev-card" data-owner-only style="display:none">
         <h3>Developer (API keys)</h3>
         <p class="set-hint" id="dev-sub">Checking...</p>
@@ -253,6 +260,7 @@
   <script type="module" src="../js/push-ui.js?v=2"></script>
   <script type="module" src="../js/payments-card.js?v=4"></script>
   <script type="module" src="../js/developer-card.js?v=1"></script>
+  <script type="module" src="../js/data-download.js?v=1"></script>
   <script type="module" src="../js/webhooks-card.js?v=1"></script>
   <script type="module" src="../js/hooks-card.js?v=3"></script>
   <script type="module" src="../js/bell.js?v=4"></script>

@@ -4,6 +4,7 @@ import { getWebhooks, postWebhook, patchWebhook, removeWebhook, testWebhook, web
 import { getHooks, postHook, deleteHook, receiveHook } from "./routes/inboundHooks.js";
 import { getConnect, patchConnect, postConnect, postConnectCheck, deleteConnect, connectCallback, connectConfirmPage, connectConfirm, connectWebhook, payReturn } from "./routes/paychanguConnect.js";
 import { listContacts, createContact, updateContact, importContacts, exportContacts, exportChats } from "./routes/contacts.js";
+import { exportBusiness } from "./routes/businessExport.js";
 import { listTemplates } from "./routes/templates.js";
 import { sendTemplate } from "./routes/templateSend.js";
 import { createTemplate } from "./routes/templateCreate.js";
@@ -155,6 +156,7 @@ const routes = [
 
   ["POST", "/api/assistant/test-chat", testChat],
 
+  ["GET", "/api/business-export", exportBusiness],
   ["GET", "/api/contacts", listContacts],
   ["GET", "/api/contacts/export", exportContacts],
   ["GET", "/api/contacts/chats-export", exportChats],
