@@ -1,0 +1,218 @@
+{
+  "info": {
+    "name": "BizMate API v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Set the collection variables: base (https://api.trybizmate.online), key (a bzk_ key, write scope for POST) and hook (an inbound hook address). Never commit real values."
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "https://api.trybizmate.online"
+    },
+    {
+      "key": "key",
+      "value": ""
+    },
+    {
+      "key": "hook",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Ping",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{key}}"
+          }
+        ],
+        "url": "{{base}}/api/v1/ping"
+      }
+    },
+    {
+      "name": "OpenAPI (no key)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/v1/openapi.json"
+      }
+    },
+    {
+      "name": "List customers",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{key}}"
+          }
+        ],
+        "url": "{{base}}/api/v1/customers"
+      }
+    },
+    {
+      "name": "Create or update customer",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{key}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "postman-{{$guid}}"
+          }
+        ],
+        "url": "{{base}}/api/v1/customers",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": \"265881234567\",\n  \"name\": \"Ann\",\n  \"tags\": [\n    \"postman\"\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "List orders",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{key}}"
+          }
+        ],
+        "url": "{{base}}/api/v1/orders"
+      }
+    },
+    {
+      "name": "One order (id or order number)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{key}}"
+          }
+        ],
+        "url": "{{base}}/api/v1/orders/1004"
+      }
+    },
+    {
+      "name": "List products",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{key}}"
+          }
+        ],
+        "url": "{{base}}/api/v1/products"
+      }
+    },
+    {
+      "name": "Create product",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{key}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "postman-{{$guid}}"
+          }
+        ],
+        "url": "{{base}}/api/v1/products",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Test item\",\n  \"type\": \"product\",\n  \"price\": 1000,\n  \"currency\": \"MWK\"\n}"
+        }
+      }
+    },
+    {
+      "name": "List conversations",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{key}}"
+          }
+        ],
+        "url": "{{base}}/api/v1/conversations"
+      }
+    },
+    {
+      "name": "Send text (24 hour window)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{key}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "postman-{{$guid}}"
+          }
+        ],
+        "url": "{{base}}/api/v1/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": \"265881234567\",\n  \"text\": \"Hello from Postman\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Inbound hook: send text",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{hook}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": \"265881234567\",\n  \"text\": \"Hello from a hook\",\n  \"idempotency_key\": \"postman-hook-0001\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Inbound hook: record external order",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{hook}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event\": \"external.order\",\n  \"phone\": \"265881234567\",\n  \"reference\": \"WEB-1\",\n  \"amount\": 15000,\n  \"status\": \"placed\",\n  \"idempotency_key\": \"postman-ext-0001\"\n}"
+        }
+      }
+    }
+  ]
+}
