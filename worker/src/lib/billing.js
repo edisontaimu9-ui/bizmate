@@ -2,6 +2,7 @@ import { query, selectOne } from "./db.js";
 import { HttpError } from "./http.js";
 import { createCheckout, verifyPayment, paychanguConfigured, paychanguTestMode } from "./paychangu.js";
 import { pushToBusiness } from "./webpush.js";
+import { aiLimitBellAlert } from "./aiUsage.js";
 
 // G1: BizMate's own plans and each business's subscription (BizMate is the merchant here).
 // Read only in G1: nothing is charged and no limit is enforced yet (G2 to G4b).
@@ -335,7 +336,7 @@ export async function billingAlerts(env, businessId) {
     console.error("billing alert failed", err instanceof Error ? err.message : String(err));
   }
   const failed = await billingFailedAlerts(env, businessId);
-  return out.concat(failed);
+  return out.concat(await aiLimitBellAlert(env, businessId), failed); // G4b-3
 }
 
 async function billingFailedAlerts(env, businessId) {

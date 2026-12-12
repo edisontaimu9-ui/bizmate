@@ -1037,3 +1037,7 @@ insert into subscriptions (business_id, plan_id, status, trial_used, started_at,
 create unique index if not exists subscription_payments_one_pending on subscription_payments (business_id) where status = 'pending';
 create table if not exists subscription_notices (id uuid primary key default gen_random_uuid(), business_id uuid not null references businesses(id) on delete cascade, kind text not null check (kind in ('r7','r3','r1','grace','dropped')), period_end timestamptz not null, created_at timestamptz not null default now(), unique (business_id, kind, period_end));
 alter table subscription_notices enable row level security;
+
+-- G4b-3 AI replies counted per business per month (also in db/g4b3.sql)
+create table if not exists ai_usage (business_id uuid not null references businesses(id) on delete cascade, month date not null, replies integer not null default 0 check (replies >= 0), limit_alerted_at timestamptz, updated_at timestamptz not null default now(), primary key (business_id, month));
+alter table ai_usage enable row level security;

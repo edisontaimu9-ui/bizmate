@@ -21,6 +21,7 @@ import { DEFAULT_CHANNEL, isKnownChannel } from "./channels/index.js";
 import { recordSource } from "./source.js";
 import { assistantEnabled } from "./channelSettings.js";
 import { withPurchaseHistory } from "./buyingInsights.js";
+import { aiQuota, countAiReply, alertLimitReached, LIMIT_REPLY } from "./aiUsage.js";
 
 const MAX_HISTORY_MESSAGES = 12;
 const MAX_LLM_MESSAGE_CHARS = 1500; // per history entry sent to the LLM (stored text is untouched)
@@ -367,27 +368,39 @@ export async function answerWithAssistant(env, businessId, conversation, custome
     return { conversation, customerMessage, assistantMessage: null, rateLimited: true };
   }
 
-  const context = await buildBusinessContext(env, businessId);
-  // F11: only when the owner turned on history based recommendations: this one customer's own past items (never throws).
-  const systemPrompt = await withPurchaseHistory(env, businessId, conversation, buildSystemPrompt(context));
+  // G4b-3: the plan's AI replies for this month. At the limit the owner is told (once a month) and the chat goes to a
+  // person; while a person already has the chat (whileWaiting, step-in) the assistant just stays silent. Fails open.
+  const quota = await aiQuota(env, businessId);
+  let context = null;
+  let result;
+  if (quota.limited) {
+    await alertLimitReached(env, businessId, quota); // never throws
+    if (whileWaiting || onlyIfAnswered) return { conversation, customerMessage, assistantMessage: null, aiLimited: true };
+    result = { reply: LIMIT_REPLY, needsHuman: true, failed: true, limited: true };
+  } else {
+    context = await buildBusinessContext(env, businessId);
+    // F11: only when the owner turned on history based recommendations: this one customer's own past items (never throws).
+    const systemPrompt = await withPurchaseHistory(env, businessId, conversation, buildSystemPrompt(context));
 
-  const history = await selectMany(
-    env,
-    "messages",
-    { conversation_id: conversation.id },
-    { order: "created_at.asc" }
-  );
-  const chatMessages = history.slice(-MAX_HISTORY_MESSAGES).map((m) => ({
-    role: m.sender === "customer" ? "user" : "assistant",
-    content: String(m.text ?? "").slice(0, MAX_LLM_MESSAGE_CHARS),
-  }));
+    const history = await selectMany(
+      env,
+      "messages",
+      { conversation_id: conversation.id },
+      { order: "created_at.asc" }
+    );
+    const chatMessages = history.slice(-MAX_HISTORY_MESSAGES).map((m) => ({
+      role: m.sender === "customer" ? "user" : "assistant",
+      content: String(m.text ?? "").slice(0, MAX_LLM_MESSAGE_CHARS),
+    }));
 
-  const result = await generateAssistantReply(env, { systemPrompt, messages: chatMessages });
+    result = await generateAssistantReply(env, { systemPrompt, messages: chatMessages });
+  }
   // H6: a question the assistant could not answer is written down for the owner (never a model outage, complaint, payment or request for a person).
   if (result.needsHuman && !result.failed && customerMessage && isKnowledgeGap({ text: customerMessage.text, intent: result.intent })) {
     await logKnowledgeGap(env, businessId, { text: customerMessage.text, conversationId: conversation.id }); // never throws
   }
   if (onlyIfAnswered && result.needsHuman) return { conversation, customerMessage, assistantMessage: null, unanswered: true };
+  if (!result.failed) await countAiReply(env, businessId); // G4b-3: a real model answer that is sent (never throws)
 
   // H2: the first time a chat goes to a person from here, the customer is told the team was alerted.
   // H3: not while the assistant is only helping a chat that is already with a person (whileWaiting).
