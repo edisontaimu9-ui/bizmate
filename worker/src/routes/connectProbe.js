@@ -3,6 +3,22 @@
 // lengths and whether our two test markers came back. G5b replaces this route.
 const MAX_BODY = 20000;
 
+// The part after # never reaches the Worker, so the browser reads it. Names and lengths only,
+// nothing is sent anywhere, and the address bar is cleared so a screenshot is safe.
+const SCRIPT = `
+const h = new URLSearchParams(location.hash.slice(1));
+const out = ["After the # sign: " + ([...h.keys()].length ? "" : "nothing")];
+for (const k of [...h.keys()].slice(0, 30)) out.push("  " + k.slice(0, 40) + " (" + String(h.get(k)).length + " characters)");
+out.push("state came back after #: " + (h.get("state") === "bzstate1" ? "yes" : "no"));
+document.getElementById("hash").textContent = out.join("\\n");
+history.replaceState(null, "", location.pathname);
+`;
+
+function page(text) {
+  const safe = text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Connect test</title><pre style="white-space:pre-wrap">${safe}</pre><pre id="hash" style="white-space:pre-wrap">Reading the part after #...</pre><script>${SCRIPT}</script>`;
+}
+
 export async function connectProbe(request) {
   const url = new URL(request.url);
   const lines = [`PayChangu Connect test. Method: ${request.method}`];
@@ -23,7 +39,7 @@ export async function connectProbe(request) {
   }
   lines.push(`state came back: ${url.searchParams.get("state") === "bzstate1" ? "yes" : "no"}`);
   lines.push(`bz came back: ${url.searchParams.get("bz") === "ref1" ? "yes" : "no"}`);
-  return new Response(lines.join("\n") + "\n", {
-    headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+  return new Response(page(lines.join("\n") + "\n"), {
+    headers: { "Content-Type": "text/html; charset=utf-8", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
   });
 }
