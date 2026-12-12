@@ -1,3 +1,4 @@
+import { connectProbe } from "./routes/connectProbe.js";
 import { listContacts, createContact, updateContact, importContacts } from "./routes/contacts.js";
 import { listTemplates } from "./routes/templates.js";
 import { sendTemplate } from "./routes/templateSend.js";
@@ -290,6 +291,9 @@ const routes = [
   // G3: BizMate's own PayChangu webhook (plan payments only; tenants' customer payments use a separate path later).
   ["POST", "/webhooks/paychangu/billing", paychanguBillingWebhook],
   // G2: PayChangu sends the customer's browser back here. Redirect only, never activates a plan.
+  // G5a: temporary PayChangu Connect probe (shows parameter names only).
+  ["GET", "/connect/paychangu/callback", connectProbe],
+  ["POST", "/connect/paychangu/callback", connectProbe],
   ["GET", "/billing/callback", billingCallback],
   ["POST", "/billing/callback", billingCallback],
   ["GET", "/billing/return", billingReturn],

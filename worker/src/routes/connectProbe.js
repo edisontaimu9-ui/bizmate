@@ -1,0 +1,29 @@
+// G5a: TEMPORARY probe to see what PayChangu Connect sends back to the redirect URL.
+// Stores nothing, logs nothing and never shows a value: only the parameter names, their
+// lengths and whether our two test markers came back. G5b replaces this route.
+const MAX_BODY = 20000;
+
+export async function connectProbe(request) {
+  const url = new URL(request.url);
+  const lines = [`PayChangu Connect test. Method: ${request.method}`];
+  const describe = (where, params) => {
+    const names = [...params.keys()].slice(0, 30);
+    lines.push(`${where}: ${names.length ? "" : "nothing"}`);
+    for (const k of names) lines.push(`  ${k.slice(0, 40)} (${String(params.get(k)).length} characters)`);
+  };
+  describe("In the address", url.searchParams);
+  if (request.method === "POST") {
+    const text = (await request.text()).slice(0, MAX_BODY);
+    let params = new URLSearchParams(text);
+    try {
+      const j = JSON.parse(text);
+      if (j && typeof j === "object") params = new URLSearchParams(Object.entries(j).map(([k, v]) => [k, String(v)]));
+    } catch {}
+    describe("In the body", params);
+  }
+  lines.push(`state came back: ${url.searchParams.get("state") === "bzstate1" ? "yes" : "no"}`);
+  lines.push(`bz came back: ${url.searchParams.get("bz") === "ref1" ? "yes" : "no"}`);
+  return new Response(lines.join("\n") + "\n", {
+    headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+  });
+}
