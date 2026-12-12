@@ -8,7 +8,7 @@ import {
   signInWithPopup,
   onAuthStateChanged,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { apiFetch } from "./api.js";
+import { apiFetch, NETWORK_MSG } from "./api.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -122,7 +122,7 @@ onAuthStateChanged(auth, async (user) => {
     });
   } catch (err) {
     clearTimeout(watchdog);
-    showError(`Couldn't set up your account: ${err.message}`);
+    showError(err.isNetwork ? err.message : `Couldn't set up your account: ${err.message}`);
     resetButtons();
     hideLoader();
     return;
@@ -159,5 +159,12 @@ function friendlyError(err) {
   if (code.includes("user-not-found")) return "No account found with this email.";
   if (code.includes("popup-closed-by-user") || code.includes("cancelled-popup-request")) return "";
   if (code.includes("popup-blocked")) return "Your browser blocked the sign-in popup. Please allow popups for this site and try again.";
-  return err.message || "Something went wrong. Please try again.";
+  if (code.includes("network-request-failed")) return NETWORK_MSG;
+  if (code.includes("too-many-requests")) return "Too many attempts. Wait a few minutes and try again.";
+  if (code.includes("invalid-email")) return "That email address does not look right.";
+  if (code.includes("user-disabled")) return "This account has been disabled. Contact support.";
+  // Never show raw Firebase text to people.
+  const m = err.message || "";
+  if (!m || /firebase|auth\//i.test(m)) return "Something went wrong. Please try again.";
+  return m;
 }
