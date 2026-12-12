@@ -7,7 +7,8 @@ if (getApps().length === 0) initializeApp(firebaseConfig);
 
 const $ = (id) => document.getElementById(id);
 const WHEN = { "customer.created": "a new customer is added", "message.received": "a message arrives", "handoff.requested": "a chat needs a person", "lead.captured": "a lead is captured", "order.created": "an order is placed", "order.status_changed": "an order status changes", "order.paid": "an order is paid" };
-const DO = { add_tag: "add tag", remove_tag: "remove tag", set_field: "set field" };
+const DO = { add_tag: "add tag", remove_tag: "remove tag", set_field: "set field", assign: "assign the chat to" };
+let names = {};
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 
 async function run(fn) {
@@ -21,12 +22,16 @@ function button(text, fn) {
   return b;
 }
 async function load() {
-  const { allowed, rules } = await apiFetch("/api/automations");
+  const { allowed, rules, runs, people } = await apiFetch("/api/automations");
+  names = Object.fromEntries(people.map((p) => [p.uid, p.name]));
+  $("au-who").replaceChildren(...people.map((p) => new Option(p.name, p.uid)));
+  const did = (r) => `${DO[r.action]} ${r.action === "assign" ? names[r.value] || "a removed person" : r.value}`;
+  $("au-runs").replaceChildren(...(runs.length ? runs.map((r) => el("div", `${new Date(r.created_at).toLocaleString("en-GB")}: ${did(r)}, ${r.customer || "customer"}. ${r.result}.`, "au-card")) : [el("p", "No runs yet.", "set-hint")]));
   $("au-form").hidden = !allowed;
   $("au-plan").hidden = allowed;
   $("au-list").replaceChildren(...rules.map((r) => {
     const row = el("div", null, "au-card");
-    const what = r.action === "set_field" ? `${DO[r.action]} ${r.field_key} = ${r.value}` : `${DO[r.action]} ${r.value}`;
+    const what = r.action === "set_field" ? `${DO[r.action]} ${r.field_key} = ${r.value}` : did(r);
     row.append(
       el("div", `When ${WHEN[r.event]}${r.match_text ? ` containing "${r.match_text}"` : ""}, ${what}. Ran ${r.runs} times.${r.enabled ? "" : " Off."}`),
       button(r.enabled ? "Turn off" : "Turn on", () => apiFetch(`/api/automations/${r.id}`, { method: "PATCH", body: { enabled: !r.enabled } })),
@@ -38,13 +43,15 @@ async function load() {
 function shape() {
   $("au-match").hidden = $("au-event").value !== "message.received";
   $("au-key").hidden = $("au-action").value !== "set_field";
+  $("au-who").hidden = $("au-action").value !== "assign";
+  $("au-value").hidden = !$("au-who").hidden;
 }
 for (const [v, t] of Object.entries(WHEN)) $("au-event").add(new Option("When " + t, v));
 for (const [v, t] of Object.entries(DO)) $("au-action").add(new Option(t, v));
 $("au-event").onchange = $("au-action").onchange = shape;
 shape();
 $("au-add").onclick = () => run(async () => {
-  await apiFetch("/api/automations", { method: "POST", body: { event: $("au-event").value, action: $("au-action").value, value: $("au-value").value, field_key: $("au-key").value, match_text: $("au-match").value } });
+  await apiFetch("/api/automations", { method: "POST", body: { event: $("au-event").value, action: $("au-action").value, value: $("au-action").value === "assign" ? $("au-who").value : $("au-value").value, field_key: $("au-key").value, match_text: $("au-match").value } });
   $("au-value").value = $("au-key").value = $("au-match").value = "";
   await load();
 });

@@ -2,7 +2,9 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { requireMember, MANAGER_UP } from "../middleware/requireBusiness.js";
 import { json, HttpError } from "../lib/http.js";
 import { query } from "../lib/db.js";
-import { listRules, createRule, hasRules } from "../lib/automations.js";
+import { listTeam } from "../lib/team.js";
+import { personName } from "../lib/assignment.js";
+import { listRules, createRule, hasRules, listRuns } from "../lib/automations.js";
 
 // I9a: owner and manager only.
 async function business(request, env) {
@@ -16,7 +18,8 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 export async function getAutomations(request, env) {
   const id = await business(request, env);
-  return json({ allowed: await hasRules(env, id), rules: await listRules(env, id) });
+  const people = (await listTeam(env, id)).members.map((m) => ({ uid: m.uid, name: personName(m.display_name, m.email) }));
+  return json({ allowed: await hasRules(env, id), rules: await listRules(env, id), runs: await listRuns(env, id), people });
 }
 export async function postAutomation(request, env) {
   const id = await business(request, env);
