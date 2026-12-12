@@ -111,5 +111,11 @@
       },
       "launch_type": "single-client"
     }
+  ],
+  "protocol_handlers": [
+    {
+      "protocol": "web+bizmate",
+      "url": "/pages/open.html?link=%s"
+    }
   ]
 }
