@@ -425,3 +425,26 @@ window.addEventListener("unhandledrejection", (e) => {
   importStatusEl.textContent = `Error: ${e.reason && e.reason.message ? e.reason.message : e.reason}`;
 });
 importStatusEl.textContent = "Import ready. Choose a file, then tap Read file.";
+
+// I5a: the whole contact list as a CSV file. The server builds it, the BOM is added here for Excel.
+const exportBtn = document.getElementById("export-csv");
+const exportStatus = document.getElementById("export-status");
+exportBtn.addEventListener("click", async () => {
+  exportBtn.disabled = true;
+  exportStatus.textContent = "Preparing...";
+  try {
+    const d = await apiFetch("/api/contacts/export");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", d.csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = d.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    exportStatus.textContent = `Downloaded ${d.count} contacts.${d.truncated ? " Only the newest 5000 are included." : ""}`;
+  } catch (err) {
+    exportStatus.textContent = err.message;
+  }
+  exportBtn.disabled = false;
+});

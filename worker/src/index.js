@@ -3,7 +3,7 @@ import { V1_ROUTES, v1Openapi } from "./routes/apiV1.js";
 import { getWebhooks, postWebhook, patchWebhook, removeWebhook, testWebhook, webhookDeliveries } from "./routes/webhooks.js";
 import { getHooks, postHook, deleteHook, receiveHook } from "./routes/inboundHooks.js";
 import { getConnect, patchConnect, postConnect, postConnectCheck, deleteConnect, connectCallback, connectConfirmPage, connectConfirm, connectWebhook, payReturn } from "./routes/paychanguConnect.js";
-import { listContacts, createContact, updateContact, importContacts } from "./routes/contacts.js";
+import { listContacts, createContact, updateContact, importContacts, exportContacts } from "./routes/contacts.js";
 import { listTemplates } from "./routes/templates.js";
 import { sendTemplate } from "./routes/templateSend.js";
 import { createTemplate } from "./routes/templateCreate.js";
@@ -155,6 +155,7 @@ const routes = [
   ["POST", "/api/assistant/test-chat", testChat],
 
   ["GET", "/api/contacts", listContacts],
+  ["GET", "/api/contacts/export", exportContacts],
   ["POST", "/api/contacts", createContact],
   ["POST", "/api/contacts/import", importContacts],
   ["PATCH", "/api/contacts/:id", updateContact],

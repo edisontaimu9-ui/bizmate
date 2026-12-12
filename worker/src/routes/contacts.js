@@ -6,6 +6,8 @@ import { normalizePhone } from "../lib/phone.js";
 import { loadCommerce } from "../lib/orderStore.js";
 import { purchaseStatsMap } from "../lib/purchases.js";
 import { emitEvent, customerData } from "../lib/webhooks.js";
+import { contactsCsv } from "../lib/contactExport.js";
+import { recordActivity } from "../lib/activity.js";
 
 const MAX_CONTACTS = 5000;
 const MAX_TAGS = 20;
@@ -92,6 +94,16 @@ export async function listContacts(request, env) {
     }
   }
   return json(rows);
+}
+
+// GET /api/contacts/export  (I5a): owner and manager only, written to the activity log.
+export async function exportContacts(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid);
+  const out = await contactsCsv(env, businessId);
+  await recordActivity(env, businessId, uid, "contacts_exported", { detail: { count: out.count } });
+  const day = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Blantyre" });
+  return json({ ...out, filename: `bizmate-contacts-${day}.csv` }, 200, { "Cache-Control": "no-store" });
 }
 
 // POST /api/contacts   { whatsappNumber, name?, tags?, hasConsent? }
