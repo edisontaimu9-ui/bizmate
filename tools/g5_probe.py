@@ -21,7 +21,8 @@ def call(client_id, redirect_uri, extra, key):
         with urllib.request.build_opener(NoRedirect).open(req, timeout=20) as r:
             return r.status, r.read(2000).decode(errors="replace")
     except urllib.error.HTTPError as e:
-        return e.code, e.read(2000).decode(errors="replace")
+        loc = e.headers.get("Location")
+        return e.code, ("Location: " + loc + "\n" if loc else "") + e.read(2000).decode(errors="replace")
     except urllib.error.URLError as e:
         return 0, str(e.reason)
 
