@@ -1094,3 +1094,7 @@ create table if not exists external_events (id uuid primary key default gen_rand
 create index if not exists external_events_customer_idx on external_events (business_id, customer_id, created_at);
 alter table external_events enable row level security;
 alter table hook_counts add column if not exists recorded integer not null default 0;
+
+-- I10: ids of a customer in other systems (CRM, Sheets, shop). One id per system per customer, one customer per id.
+create table if not exists customer_external_ids (id uuid primary key default gen_random_uuid(), business_id uuid not null references businesses(id) on delete cascade, customer_id uuid not null references customers(id) on delete cascade, system text not null, external_id text not null, synced_at timestamptz not null default now(), unique (business_id, system, external_id), unique (customer_id, system));
+alter table customer_external_ids enable row level security;

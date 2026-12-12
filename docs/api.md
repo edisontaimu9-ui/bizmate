@@ -67,6 +67,20 @@ Browsers are not supported (no CORS for this API). Use a server, Apps Script, Za
 - Limits: name 120 characters, 20 tags of 40, 20 custom fields (key 40, value 200).
 - Unknown fields are refused with 422.
 
+### External ids (sync with a CRM or other system)
+
+Send `external_ids` to link the customer to its id in another system. Customers show them as `external_ids`.
+
+```json
+{ "phone": "0881234567", "name": "Ann Banda", "external_ids": { "hubspot": "5012", "sheets": "row-17" } }
+```
+
+- System names use a to z, 0 to 9, - and _ (up to 30). Ids are up to 100 characters. Up to 5 systems per call.
+- Find a customer by id: `GET /api/v1/customers?external_system=hubspot&external_id=5012`.
+- Matching: the phone first. If no customer has that phone, an id BizMate already holds finds the customer instead.
+- Who owns what: BizMate owns the phone and the opt in, so a call that matches by id never changes the phone. The other system owns name and `custom_fields` (values you send replace). An `opted_in` still only moves `unknown`, and `opted_out` always applies.
+- One id per system per customer (a new id for the same system replaces the old one). An id that already belongs to a different customer gives 409 `external_id_conflict` and nothing is changed.
+
 ## Orders (read only)
 
 `GET /api/v1/orders` (newest first, with `items`) filters: `status`, `payment_status`, `customer_id`.

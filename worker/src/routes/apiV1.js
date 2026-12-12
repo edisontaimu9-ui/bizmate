@@ -9,15 +9,16 @@ import { apiErr, reader, writer, decodeCursor, pageLimit, listBody, oneOf, uuidP
 import { buildOpenApi } from "../lib/openapi.js";
 import { sendExternalMessage } from "../lib/externalSend.js";
 import { emitEvent, customerData } from "../lib/webhooks.js";
+import { cleanExternalIds, idsFor, findByExternal, assertFree, linkIds } from "../lib/externalIds.js";
 
 // I2: public API v1. Business always comes from the API key (requireApiKey), never from the request.
 const num = (v) => (v === null || v === undefined ? v : Number(v));
 
 // ---------------- customers ----------------
-const customerView = (r) => ({
+const customerView = (r, ext) => ({
   id: r.id, phone: r.whatsapp_number || null, name: r.name || null, tags: r.tags || [], custom_fields: r.custom_fields || {},
   opt_in_status: r.opt_in_status, opt_in_at: r.opt_in_at || null, opt_in_source: r.opt_in_source || null, opted_out_at: r.opted_out_at || null,
-  first_seen_at: r.first_seen_at, last_message_at: r.last_message_at || null,
+  first_seen_at: r.first_seen_at, last_message_at: r.last_message_at || null, external_ids: ext || {},
 });
 const OPT = ["unknown", "opted_in", "opted_out"];
 
@@ -37,17 +38,25 @@ const listCustomers = reader(async ({ env, k, url }) => {
     args.push(cur.t, cur.id);
     where.push(`(c.first_seen_at, c.id) < ($${args.length - 1}::timestamptz, $${args.length}::uuid)`);
   }
+  const extSystem = url.searchParams.get("external_system");
+  const extId = url.searchParams.get("external_id");
+  if (extSystem || extId) {
+    if (!extSystem || !extId) throw apiErr("Send external_system and external_id together", 400);
+    args.push(extSystem.trim().toLowerCase(), extId);
+    where.push(`exists (select 1 from customer_external_ids x where x.customer_id = c.id and x.system = $${args.length - 1} and x.external_id = $${args.length})`);
+  }
   const rows = await query(env, `select c.*, c.first_seen_at::text as _cur from customers c where ${where.join(" and ")} order by c.first_seen_at desc, c.id desc limit ${limit + 1}`, args);
-  return listBody(rows, limit, (r) => ({ t: r._cur, id: r.id }), customerView);
+  const ext = await idsFor(env, k.businessId, rows.slice(0, limit).map((r) => r.id));
+  return listBody(rows, limit, (r) => ({ t: r._cur, id: r.id }), (r) => customerView(r, ext.get(r.id)));
 });
 
 const getCustomer = reader(async ({ env, k, params }) => {
   const row = await selectOne(env, "customers", { id: uuidParam(params.id), business_id: k.businessId });
   if (!row || row.merged_into) throw apiErr("Customer not found", 404);
-  return { data: customerView(row) };
+  return { data: customerView(row, (await idsFor(env, k.businessId, [row.id])).get(row.id)) };
 });
 
-const CUSTOMER_FIELDS = ["phone", "name", "tags", "custom_fields", "opt_in_status", "opt_in_source"];
+const CUSTOMER_FIELDS = ["phone", "name", "tags", "custom_fields", "opt_in_status", "opt_in_source", "external_ids"];
 
 const upsertCustomer = writer(async ({ env, k, body }) => {
   rejectUnknown(body, CUSTOMER_FIELDS);
@@ -58,6 +67,7 @@ const upsertCustomer = writer(async ({ env, k, body }) => {
   const fields = "custom_fields" in body ? cleanFields(body.custom_fields) : null;
   const opt = "opt_in_status" in body ? oneOf(body.opt_in_status, OPT, "opt_in_status") : "unknown";
   const optSource = clip(body.opt_in_source, 60) || "api";
+  const ext = "external_ids" in body ? cleanExternalIds(body.external_ids) : {};
   const now = new Date().toISOString();
   const filters = { business_id: k.businessId, whatsapp_number: number };
 
@@ -71,19 +81,30 @@ const upsertCustomer = writer(async ({ env, k, body }) => {
     if (name !== undefined && name) patch.name = name;
     if (opt === "opted_out" && row.opt_in_status !== "opted_out") Object.assign(patch, { opt_in_status: "opted_out", opted_out_at: now });
     if (opt === "opted_in" && row.opt_in_status === "unknown") Object.assign(patch, { opt_in_status: "opted_in", opt_in_at: now, opt_in_source: optSource }); // never overrides an opt out
+    await assertFree(env, k.businessId, ext, row.id); // refuses before anything is written
     const updated = await updateOne(env, "customers", { id: row.id, business_id: k.businessId }, patch);
-    return { status: 200, body: { data: { ...customerView(updated), created: false } } };
+    await linkIds(env, k.businessId, row.id, ext);
+    return { status: 200, body: { data: { ...customerView(updated, (await idsFor(env, k.businessId, [row.id])).get(row.id)), created: false } } };
   };
 
-  const existing = await selectOne(env, "customers", filters);
+  // Phone first. With no phone match, an id we already hold finds the customer: BizMate owns the phone, so a different phone is ignored.
+  let existing = await selectOne(env, "customers", filters);
+  if (!existing) {
+    for (const [system, id] of Object.entries(ext)) {
+      const cid = await findByExternal(env, k.businessId, system, id);
+      if (cid) { existing = await selectOne(env, "customers", { id: cid, business_id: k.businessId }); break; }
+    }
+  }
   if (existing) return apply(existing);
+  await assertFree(env, k.businessId, ext, null);
   const data = { ...filters, name: name || null, tags, custom_fields: fields || {} };
   if (opt === "opted_in") Object.assign(data, { opt_in_status: "opted_in", opt_in_at: now, opt_in_source: optSource });
   if (opt === "opted_out") Object.assign(data, { opt_in_status: "opted_out", opted_out_at: now });
   try {
     const created = await insertOne(env, "customers", data);
+    await linkIds(env, k.businessId, created.id, ext);
     await emitEvent(env, k.businessId, "customer.created", customerData(created, "api")); // never throws
-    return { status: 201, body: { data: { ...customerView(created), created: true } } };
+    return { status: 201, body: { data: { ...customerView(created, ext), created: true } } };
   } catch (err) {
     const raced = await selectOne(env, "customers", filters);
     if (raced) return apply(raced);
