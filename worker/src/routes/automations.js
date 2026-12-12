@@ -5,26 +5,33 @@ import { query } from "../lib/db.js";
 import { listTeam } from "../lib/team.js";
 import { personName } from "../lib/assignment.js";
 import { listRules, createRule, hasRules, listRuns } from "../lib/automations.js";
+import { listEndpoints } from "../lib/webhooks.js";
 
 // I9a: owner and manager only.
-async function business(request, env) {
+async function member(request, env) {
   const { uid } = await requireAuth(request, env);
-  return (await requireMember(env, uid, MANAGER_UP)).businessId;
+  return requireMember(env, uid, MANAGER_UP);
 }
+const business = async (request, env) => (await member(request, env)).businessId;
+// I9d: webhook addresses are the owner's. Only a name leaves here, never the full address (it can hold a secret).
+const hookName = (e) => e.description || new URL(e.url).hostname;
 const needPlan = async (env, id) => {
   if (!(await hasRules(env, id))) throw new HttpError("Automation rules are on the Business plan", 409);
 };
 const UUID = /^[0-9a-f-]{36}$/i;
 
 export async function getAutomations(request, env) {
-  const id = await business(request, env);
+  const { businessId: id, role } = await member(request, env);
+  const hooks = (await listEndpoints(env, id).catch(() => [])).map((e) => ({ id: e.id, name: hookName(e) }));
   const people = (await listTeam(env, id)).members.map((m) => ({ uid: m.uid, name: personName(m.display_name, m.email) }));
-  return json({ allowed: await hasRules(env, id), rules: await listRules(env, id), runs: await listRuns(env, id), people });
+  return json({ allowed: await hasRules(env, id), rules: await listRules(env, id), runs: await listRuns(env, id), people, hooks, can_call: role === "owner" });
 }
 export async function postAutomation(request, env) {
-  const id = await business(request, env);
+  const { businessId: id, role } = await member(request, env);
   await needPlan(env, id);
-  return json(await createRule(env, id, await request.json().catch(() => null)), 201);
+  const body = await request.json().catch(() => null);
+  if (body?.action === "call_webhook" && role !== "owner") throw new HttpError("Only the owner can add a webhook rule", 403);
+  return json(await createRule(env, id, body), 201);
 }
 export async function patchAutomation(request, env, params) {
   const id = await business(request, env);

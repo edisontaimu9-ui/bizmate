@@ -59,7 +59,7 @@
     </nav>
     <div class="content">
       <h1 class="page-title">Automation rules</h1>
-      <div class="page-subtitle">When something happens, tag the customer, save a detail, assign the chat or send a message (at most one per customer per rule in 24 hours). If automatic assignment is on, it may take a chat first.</div>
+      <div class="page-subtitle">When something happens, tag the customer, save a detail, assign the chat, send a message (at most one per customer per rule in 24 hours) or call your webhook (sent within about 5 minutes, not instantly). If automatic assignment is on, it may take a chat first.</div>
       <div class="error-text" id="au-error"></div>
       <p class="set-hint" id="au-plan" hidden>Automation rules are on the Business plan.</p>
       <div id="au-form" hidden>
@@ -69,6 +69,7 @@
         <input id="au-key" maxlength="40" placeholder="Field name">
         <input id="au-value" maxlength="40" placeholder="Tag or value">
         <select id="au-who"></select>
+        <select id="au-hook"></select>
         <button type="button" class="small-btn" id="au-add">Add rule</button>
       </div>
       <div id="au-list"></div>
@@ -77,7 +78,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/automations.js?v=3"></script>
+  <script type="module" src="../js/automations.js?v=4"></script>
   <script src="../js/nav.js?v=6"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>

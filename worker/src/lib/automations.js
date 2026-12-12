@@ -7,10 +7,10 @@ import { parseConsentKeyword } from "./inboundMessage.js";
 
 // I9a: "when this event happens, change the customer". No messages are sent.
 export const TRIGGERS = ["customer.created", "message.received", "handoff.requested", "lead.captured", "order.created", "order.status_changed", "order.paid"];
-export const ACTIONS = ["add_tag", "remove_tag", "set_field", "assign", "send_text", "send_template"];
+export const ACTIONS = ["add_tag", "remove_tag", "set_field", "assign", "send_text", "send_template", "call_webhook"];
 const MAX_RULES = 20;
 const DAILY_SENDS = 200;
-const VALUE_MAX = { assign: 128, send_text: 1000, send_template: 100 };
+const VALUE_MAX = { call_webhook: 36, assign: 128, send_text: 1000, send_template: 100 };
 const sends = (a) => a === "send_text" || a === "send_template";
 const SQL = {
   add_tag: "update customers set tags = array_append(tags, $3::text) where business_id = $1::uuid and id = $2::uuid and not ($3::text = any(tags)) and cardinality(tags) < 30 returning id",
@@ -23,7 +23,7 @@ export function cleanRule(b) {
   const r = { event: b?.event, action: b?.action, value: short(b?.value, VALUE_MAX[b?.action] || 40), field_key: short(b?.field_key, b?.action === "send_template" ? 300 : 40), match_text: short(b?.match_text, 100) };
   if (!TRIGGERS.includes(r.event)) throw new HttpError("Choose when the rule runs", 422);
   if (!ACTIONS.includes(r.action)) throw new HttpError("Choose what the rule does", 422);
-  if (!r.value) throw new HttpError(r.action === "set_field" ? "Enter a value" : r.action === "assign" ? "Choose a person" : r.action === "send_text" ? "Enter the message" : r.action === "send_template" ? "Enter the template name" : "Enter a tag", 422);
+  if (!r.value) throw new HttpError(r.action === "set_field" ? "Enter a value" : r.action === "assign" ? "Choose a person" : r.action === "call_webhook" ? "Choose a webhook address" : r.action === "send_text" ? "Enter the message" : r.action === "send_template" ? "Enter the template name" : "Enter a tag", 422);
   if (r.action === "set_field" && !r.field_key) throw new HttpError("Enter a field name", 422);
   if (r.action === "send_template" && !/^[a-z0-9_]+$/.test(r.value)) throw new HttpError("Template names use small letters, numbers and _", 422);
   if (r.event !== "message.received") r.match_text = "";
@@ -42,6 +42,10 @@ export async function listRules(env, businessId) {
 export async function createRule(env, businessId, body) {
   const r = cleanRule(body);
   if (r.action === "assign" && !(await isMember(env, businessId, r.value))) throw new HttpError("That person is not on your team", 422);
+  if (r.action === "call_webhook") {
+    const [ep] = /^[0-9a-f-]{36}$/i.test(r.value) ? await query(env, "select id from webhook_endpoints where id = $1::uuid and business_id = $2::uuid", [r.value, businessId]) : [];
+    if (!ep) throw new HttpError("That webhook address was not found", 422);
+  }
   const [made] = await query(env,
     "insert into automation_rules (business_id, event, action, value, field_key, match_text) select $1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text " +
     `where (select count(*) from automation_rules where business_id = $1::uuid) < ${MAX_RULES} returning id`,
@@ -98,6 +102,10 @@ async function sendMessage(env, businessId, r, body, customerId) {
 }
 
 async function applyRule(env, businessId, r, body, customerId) {
+  if (r.action === "call_webhook") {
+    const { queueForEndpoint } = await import("./webhooks.js");
+    return queueForEndpoint(env, businessId, r.value, "automation.triggered", { rule_id: r.id, trigger: r.event, customer_id: customerId, event: body });
+  }
   if (sends(r.action)) return sendMessage(env, businessId, r, body, customerId);
   if (r.action === "assign") return assignChat(env, businessId, r.value, body, customerId);
   const params = r.action === "set_field" ? [businessId, customerId, r.field_key, r.value] : [businessId, customerId, r.value];

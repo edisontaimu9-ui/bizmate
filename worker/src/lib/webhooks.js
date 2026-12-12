@@ -176,6 +176,21 @@ export async function emitEvent(env, businessId, type, data) {
   }
 }
 
+// I9d: a rule's "call webhook" action. One address, sent by the tick like any other delivery.
+export async function queueForEndpoint(env, businessId, endpointId, type, data) {
+  const [ep] = await query(env, "select id, enabled from webhook_endpoints where id = $1::uuid and business_id = $2::uuid", [endpointId, businessId]);
+  if (!ep) return "Skipped: webhook address was removed";
+  if (!ep.enabled) return "Skipped: webhook address is switched off";
+  if (!(await apiAllowed(env, businessId))) return "Skipped: your plan does not include webhooks";
+  const eventId = crypto.randomUUID();
+  const payload = { id: eventId, type, created_at: new Date().toISOString(), data };
+  const rows = await query(env,
+    "insert into webhook_deliveries (business_id, endpoint_id, event_id, event_type, payload) select $1::uuid, $2::uuid, $3::uuid, $4::text, $5::jsonb " +
+    `where (select count(*) from webhook_deliveries where endpoint_id = $2::uuid and status = 'pending') < ${PENDING_CAP} returning id`,
+    [businessId, endpointId, eventId, type, payload]);
+  return rows.length ? "Done" : "Skipped: too many deliveries are waiting";
+}
+
 // ---------- the tick ----------
 export async function runWebhookDeliveries(env, limit = TICK_BATCH) {
   try {

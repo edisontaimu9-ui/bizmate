@@ -71,3 +71,7 @@ function valid(secret, header, rawBody) {
 | `DELETE /api/developer/webhooks/{id}` | Remove, with its log |
 | `POST /api/developer/webhooks/{id}/test` | Send a signed `webhook.test` now. Not retried, not counted toward switching off |
 | `GET /api/developer/webhooks/{id}/deliveries` | Last 25 deliveries (type, status, attempts, last answer) |
+
+## Automation rules: call webhook
+
+The owner can add a rule on the Automation rules page that calls one saved address when something happens (Business plan). The event type is `automation.triggered`, signed like every other event, sent within about 5 minutes, with the same retries. `data` holds `rule_id`, `trigger` (the event name), `customer_id` and `event` (that event's data). It works even if the address is not subscribed to the trigger event. An address that is subscribed too gets both.
