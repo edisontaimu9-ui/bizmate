@@ -88,5 +88,14 @@
       "navigate-existing",
       "auto"
     ]
+  },
+  "share_target": {
+    "action": "/pages/share.html",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
   }
 }

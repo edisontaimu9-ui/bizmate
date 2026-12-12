@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Save to BizMate</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/button-feedback.js?v=1"></script>
+</head>
+<body>
+  <div class="shell">
+    <div class="content">
+      <div class="page-title">Save to Knowledge</div>
+      <div class="page-subtitle">Shared from another app. Check it, edit it, then save it as an instruction your assistant can use.</div>
+
+      <div class="form-card">
+        <p id="share-status">Reading what you shared…</p>
+        <div id="share-edit" style="display:none">
+          <label for="share-text">What your assistant will know</label>
+          <textarea id="share-text" rows="12"></textarea>
+          <p id="share-src" class="page-subtitle" style="margin:8px 0 0"></p>
+          <button type="button" id="share-save" style="margin-top:12px">Save to Knowledge</button>
+        </div>
+        <div id="share-signin" style="display:none">
+          <a href="../login.html" class="secondary-btn" style="display:inline-block;padding:10px 16px;text-decoration:none">Sign in</a>
+        </div>
+        <div id="share-done" style="display:none">
+          <a href="knowledge.html">Open Knowledge</a>
+        </div>
+        <p id="share-error" class="error-text"></p>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="../js/share.js?v=1"></script>
+</body>
+</html>
