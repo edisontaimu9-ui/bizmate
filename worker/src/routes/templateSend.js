@@ -1,3 +1,4 @@
+import { assertFeature } from "../lib/planFeatures.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectOne, selectMany, insertOne, updateOne } from "../lib/db.js";
@@ -267,6 +268,7 @@ export async function sendTemplate(request, env) {
 
   const ids = Array.isArray(body.contactIds) ? [...new Set(body.contactIds.map(String))] : [];
   if (ids.length === 0) throw new HttpError("Choose at least one contact", 422);
+  if (ids.length > 1) await assertFeature(env, businessId, "campaigns"); // G4b-4: one contact at a time stays open
   if (ids.length > MAX_PER_REQUEST) throw new HttpError(`At most ${MAX_PER_REQUEST} contacts per request`, 422);
   if (!ids.every((id) => UUID_RE.test(id))) throw new HttpError("Invalid contact id", 422);
 

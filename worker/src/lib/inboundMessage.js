@@ -1,3 +1,4 @@
+import { gateCommerce, hasFeature } from "./planFeatures.js";
 import { selectOne, selectMany, insertOne, updateOne } from "./db.js";
 import { findOrCreateCustomer, findOrCreateCustomerByIdentity, findOrCreateActiveConversation } from "./conversationHelpers.js";
 import { buildBusinessContext, buildSystemPrompt } from "./assistantContext.js";
@@ -157,7 +158,8 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
   }
 
   // The commerce settings, read once for everything below (ordering in chat, the product menu).
-  const commerceRow = await selectOne(env, "commerce_settings", { business_id: businessId }).catch(() => null);
+  const storedCommerce = await selectOne(env, "commerce_settings", { business_id: businessId }).catch(() => null);
+  const commerceRow = await gateCommerce(env, businessId, storedCommerce); // G4b-4: no orders in the plan, no ordering or menu
 
   // F3: a catalogue cart becomes a cart and the checkout questions (when ordering in chat is on).
   if (catalogCart && catalogCart.length && commerceRow && commerceRow.chat_orders && (await assistantEnabled(env, businessId, channel))) {
@@ -234,10 +236,12 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
       return { conversation: { ...conversation, ...updates }, customerMessage, assistantMessage, bookingRequested: bookingResult.requested || null };
     }
 
+    const automations = await hasFeature(env, businessId, "automations"); // G4b-4: flows and keyword rules
+
     // Information-collection flows take priority over single keyword replies.
     let flowResult = null;
     try {
-      if (!forceMenu) flowResult = await handleFlow(env, businessId, conversation, text);
+      if (!forceMenu && automations) flowResult = await handleFlow(env, businessId, conversation, text);
     } catch (err) {
       console.error("flow failed", err instanceof Error ? err.message : String(err));
     }
@@ -258,7 +262,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
 
     let rule = null;
     try {
-      if (!forceMenu) rule = await findKeywordRule(env, businessId, text);
+      if (!forceMenu && automations) rule = await findKeywordRule(env, businessId, text);
     } catch (err) {
       console.error("keyword lookup failed", err instanceof Error ? err.message : String(err));
     }

@@ -1,3 +1,4 @@
+import { assertFeature } from "./planFeatures.js";
 import { query, selectOne, insertOne, deleteOne } from "./db.js";
 import { HttpError } from "./http.js";
 import { agentCoverage, coverageClause } from "./numberAccess.js";
@@ -90,6 +91,7 @@ export async function createInvite(env, businessId, actor, role) {
   const [{ n: members }] = await query(env, `SELECT count(*)::int AS n FROM business_members WHERE business_id = $1`, [businessId]);
   if (open >= MAX_OPEN_INVITES) throw new HttpError(`At most ${MAX_OPEN_INVITES} open invites. Cancel one first.`, 409);
   if (members + open >= MAX_MEMBERS) throw new HttpError(`A team can have at most ${MAX_MEMBERS} people.`, 409);
+  if (role === "manager") await assertFeature(env, businessId, "manager_role"); // G4b-4
   await assertCanAdd(env, businessId, "staff"); // G4b-1: plan limit (owner, team and open invites)
   const code = generateCode();
   const row = await insertOne(env, "team_invites", {
@@ -158,6 +160,7 @@ async function targetMember(env, businessId, uid) {
 export async function changeRole(env, businessId, actor, targetUid, newRole) {
   if (actor.role !== "owner") throw new HttpError("Only the owner can change roles", 403);
   if (newRole !== "manager" && newRole !== "agent") throw new HttpError("Role must be manager or agent", 422);
+  if (newRole === "manager") await assertFeature(env, businessId, "manager_role"); // G4b-4
   const m = await targetMember(env, businessId, targetUid);
   if (m.role === "owner") throw new HttpError("The owner's role cannot be changed", 403);
   const rows = await query(

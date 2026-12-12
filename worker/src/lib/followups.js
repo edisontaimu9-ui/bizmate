@@ -1,3 +1,4 @@
+import { planAllowsSql } from "./planFeatures.js";
 import { query, selectOne, insertOne, updateOne } from "./db.js";
 import { normalizeText } from "./keywordReply.js";
 import { windowState } from "./freeMessage.js";
@@ -80,7 +81,7 @@ export async function deliverText(env, businessId, conv, customer, text, { templ
 const CART_CLAIM =
   "update order_sessions s set nudges_sent = s.nudges_sent + 1, last_nudge_at = now() where s.conversation_id in (" +
   "select s2.conversation_id from order_sessions s2 " +
-  "join commerce_settings c on c.business_id = s2.business_id and c.enabled and c.cart_nudge_enabled " +
+  "join commerce_settings c on c.business_id = s2.business_id and c.enabled and c.cart_nudge_enabled and " + planAllowsSql("s2.business_id", "followups") + " " +
   "join conversations v on v.id = s2.conversation_id " +
   "join customers u on u.id = v.customer_id " +
   "left join lateral (select max(m.created_at) as at from messages m where m.conversation_id = s2.conversation_id and m.sender = 'customer') lm on true " +
@@ -123,7 +124,7 @@ async function sendCartNudge(env, row, cache) {
 const POST_CLAIM = (col, daysCol, newer) =>
   `update orders o set ${col} = now() where o.id in (` +
   "select o2.id from orders o2 " +
-  `join commerce_settings c on c.business_id = o2.business_id and c.enabled and c.followup_enabled and c.${daysCol} > 0 ` +
+  `join commerce_settings c on c.business_id = o2.business_id and c.enabled and c.followup_enabled and c.${daysCol} > 0 and ${planAllowsSql("o2.business_id", "followups")} ` +
   "join lateral (select max(e.created_at) as at from order_events e where e.order_id = o2.id and e.kind = 'status' and e.to_value = 'delivered') d on d.at is not null " +
   `where o2.status = 'delivered' and o2.${col} is null and o2.customer_id is not null ` +
   `and d.at <= now() - (c.${daysCol} * interval '1 day') and d.at > now() - interval '60 days' ` +

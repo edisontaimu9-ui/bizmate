@@ -1,3 +1,4 @@
+import { assertFeature, assertSettingsAllowed } from "../lib/planFeatures.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireMember, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { selectOne, insertOne, updateOne } from "../lib/db.js";
@@ -69,6 +70,7 @@ export async function patchCommerceSettings(request, env) {
   const a = await actor(request, env);
   const data = cleanSettingsPatch(await request.json().catch(() => ({})));
   const existing = await selectOne(env, "commerce_settings", { business_id: a.businessId });
+  await assertSettingsAllowed(env, a.businessId, data, existing);
   const row = existing
     ? await updateOne(env, "commerce_settings", { business_id: a.businessId }, { ...data, updated_at: new Date().toISOString() })
     : await insertOne(env, "commerce_settings", { business_id: a.businessId, ...data });
@@ -130,6 +132,7 @@ export async function reorderRoute(request, env) {
 // POST /api/orders { customer_id, items: [{ product_id, qty }], payment_method?, delivery_address?, note? }
 export async function createOrderRoute(request, env) {
   const a = await actor(request, env);
+  await assertFeature(env, a.businessId, "orders");
   const settings = await requireOn(env, a.businessId);
   const body = await request.json().catch(() => ({}));
 

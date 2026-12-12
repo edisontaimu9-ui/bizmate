@@ -1,3 +1,4 @@
+import { hasFeature } from "./planFeatures.js";
 import { query, updateOne } from "./db.js";
 import { noteFailure, pushFailures } from "./webpush.js";
 import { recoverStuck } from "./recover.js";
@@ -175,6 +176,8 @@ async function processEnrollment(env, row, seqMap, steps, replied, cache) {
     if (!isTrue(seq.active)) return { status: "stopped", detail: "Sequence was deleted" };
     if (isTrue(seq.stop_on_reply) && replied.has(row.id)) return { status: "stopped", detail: "Contact replied" };
 
+    if (!(await campaignsAllowed(env, row.business_id, cache))) return { status: "stopped", detail: "Your plan does not include campaigns" }; // G4b-4
+
     const mine = steps.filter((s) => s.sequence_id === row.sequence_id);
     const step = mine.find((s) => Number(s.position) === pos);
     if (!step) return { status: "failed", detail: `Step ${pos} is missing` };
@@ -220,4 +223,11 @@ async function processEnrollment(env, row, seqMap, steps, replied, cache) {
     console.error("drip enrollment error", msg(err));
     return { status: "failed", detail: "Unexpected error" };
   }
+}
+
+// G4b-4: one plan lookup per business per tick.
+async function campaignsAllowed(env, businessId, cache) {
+  const key = "plan:" + businessId;
+  if (!cache.has(key)) cache.set(key, await hasFeature(env, businessId, "campaigns"));
+  return cache.get(key);
 }

@@ -1,3 +1,4 @@
+import { hasFeature } from "./planFeatures.js";
 import { query } from "./db.js";
 import { rangeOf } from "./agentReport.js";
 import { COUNTED, rootOf } from "./purchases.js";
@@ -181,6 +182,7 @@ export async function withPurchaseHistory(env, businessId, conversation, systemP
     if (!conversation || !conversation.customer_id) return systemPrompt;
     const rows = await query(env, "select enabled, history_recs from commerce_settings where business_id = $1::uuid", [businessId]);
     if (!rows[0] || !rows[0].enabled || !rows[0].history_recs) return systemPrompt;
+    if (!(await hasFeature(env, conversation.business_id, "advanced"))) return systemPrompt; // G4b-4
     return addPurchaseHistory(systemPrompt, await purchaseLines(env, businessId, conversation.customer_id));
   } catch (err) {
     console.error("purchase history read failed", err && err.message ? err.message : err);

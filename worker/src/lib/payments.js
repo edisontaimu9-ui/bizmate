@@ -1,3 +1,4 @@
+import { planAllowsSql } from "./planFeatures.js";
 import { query, selectOne, updateOne } from "./db.js";
 import { HttpError } from "./http.js";
 import { normalizeText } from "./keywordReply.js";
@@ -73,7 +74,7 @@ export async function runPaymentReminders(env, limit = REMINDERS_PER_TICK) {
     rows = await query(
       env,
       "update orders set reminders_sent = reminders_sent + 1, last_reminder_at = now() where id in (" +
-        "select o.id from orders o join commerce_settings c on c.business_id = o.business_id and c.enabled and c.remind_enabled " +
+        "select o.id from orders o join commerce_settings c on c.business_id = o.business_id and c.enabled and c.remind_enabled and " + planAllowsSql("o.business_id", "payment_reminders") + " " +
         "where o.payment_status = 'unpaid' and o.status in ('placed', 'confirmed', 'packed', 'out_for_delivery', 'delivered') " +
         "and o.reminders_sent < coalesce(array_length(c.remind_hours, 1), 0) " +
         "and o.created_at <= now() - (c.remind_hours[o.reminders_sent + 1] * interval '1 hour') " +

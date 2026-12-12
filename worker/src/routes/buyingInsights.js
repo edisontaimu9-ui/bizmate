@@ -1,3 +1,4 @@
+import { assertFeature } from "../lib/planFeatures.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireMember, MANAGER_UP } from "../middleware/requireBusiness.js";
 import { json, HttpError } from "../lib/http.js";
@@ -9,6 +10,7 @@ import { buildBuyingInsights, BUYING_RANGES } from "../lib/buyingInsights.js";
 export async function buyingInsights(request, env) {
   const { uid } = await requireAuth(request, env);
   const m = await requireMember(env, uid, MANAGER_UP);
+  await assertFeature(env, m.businessId, "advanced");
   const url = new URL(request.url);
   const raw = url.searchParams.get("days");
   const days = raw === null || raw === "" ? 90 : Number(raw);

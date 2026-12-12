@@ -1,3 +1,4 @@
+import { assertFeature } from "../lib/planFeatures.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { chatCompletion } from "../lib/llm.js";
@@ -49,6 +50,7 @@ export function cleanItems(raw) {
 export async function extractProducts(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
+  await assertFeature(env, businessId, "catalogue_import");
   await enforceRateLimit(env, "RL_LLM", businessId);
 
   const body = await request.json().catch(() => ({}));

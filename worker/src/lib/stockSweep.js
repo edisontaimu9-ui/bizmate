@@ -1,3 +1,4 @@
+import { planAllowsSql } from "./planFeatures.js";
 import { query, selectOne } from "./db.js";
 import { pushToBusiness } from "./webpush.js";
 import { syncStockStates } from "./stockSync.js";
@@ -16,7 +17,7 @@ export const STOCK_NOTIFY_PER_TICK = 2;
 const ALERT_SQL =
   "with cand as (select p.id, p.business_id, p.stock_alert as old, " +
   "case when p.stock_qty = 0 then 2 when p.stock_qty <= c.low_stock_threshold then 1 else 0 end as level " +
-  "from products p join commerce_settings c on c.business_id = p.business_id and c.enabled and c.low_stock_threshold > 0 " +
+  "from products p join commerce_settings c on c.business_id = p.business_id and c.enabled and c.low_stock_threshold > 0 and " + planAllowsSql("p.business_id", "stock") + " " +
   "where p.enabled and p.stock_qty is not null and p.stock_alert <> case when p.stock_qty = 0 then 2 when p.stock_qty <= c.low_stock_threshold then 1 else 0 end " +
   "order by p.updated_at limit 40 for update of p skip locked), " +
   "upd as (update products p set stock_alert = cand.level from cand where p.id = cand.id returning p.id) " +
@@ -54,7 +55,7 @@ async function sendAlerts(env) {
 const BACK_CLAIM =
   "update stock_subscriptions s set notified_at = now() where s.id in (" +
   "select s2.id from stock_subscriptions s2 join products p on p.id = s2.product_id " +
-  "join commerce_settings c on c.business_id = s2.business_id and c.enabled and c.stock_notify " +
+  "join commerce_settings c on c.business_id = s2.business_id and c.enabled and c.stock_notify and " + planAllowsSql("s2.business_id", "stock") + " " +
   "where s2.notified_at is null and s2.created_at > now() - interval '90 days' " +
   "and p.enabled and p.availability = 'available' and p.price > 0 and (p.stock_qty is null or p.stock_qty > 0) " +
   "order by s2.created_at limit $1::int for update of s2 skip locked) returning s.id, s.business_id, s.product_id, s.customer_id, s.conversation_id";

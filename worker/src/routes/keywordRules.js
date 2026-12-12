@@ -1,3 +1,4 @@
+import { assertFeature } from "../lib/planFeatures.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectMany, selectOne, insertOne, updateOne, deleteOne } from "../lib/db.js";
@@ -50,6 +51,7 @@ export async function listKeywordRules(request, env) {
 export async function createKeywordRule(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
+  await assertFeature(env, businessId, "automations");
   const body = await request.json().catch(() => ({}));
   const data = validate(body, false);
   const existing = await selectMany(env, "keyword_rules", { business_id: businessId });
@@ -65,6 +67,7 @@ export async function updateKeywordRule(request, env, params) {
   if (!existing) throw new HttpError("Rule not found", 404);
   const body = await request.json().catch(() => ({}));
   const data = validate(body, true);
+  if (!(Object.keys(data).length === 1 && data.enabled === false)) await assertFeature(env, businessId, "automations"); // switching off is always allowed
   const updated = await updateOne(env, "keyword_rules", { id: params.id, business_id: businessId }, { ...data, updated_at: new Date().toISOString() });
   return json(updated);
 }

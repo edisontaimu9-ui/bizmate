@@ -1,3 +1,4 @@
+import { assertFeature } from "../lib/planFeatures.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { query } from "../lib/db.js";
@@ -59,6 +60,7 @@ async function insertSteps(env, businessId, sequenceId, steps) {
 export async function createSequence(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
+  await assertFeature(env, businessId, "campaigns");
   const body = await request.json().catch(() => ({}));
 
   const name = String(body.name || "").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -164,6 +166,7 @@ export async function listSequences(request, env) {
 export async function enrollContacts(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
+  await assertFeature(env, businessId, "campaigns");
   const body = await request.json().catch(() => ({}));
   const sequenceId = String(body.sequenceId || "");
   if (!UUID_RE.test(sequenceId)) throw new HttpError("Invalid sequence id", 422);
@@ -226,6 +229,7 @@ export async function stopSequence(request, env) {
 export async function updateSequence(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
+  await assertFeature(env, businessId, "campaigns");
   const body = await request.json().catch(() => ({}));
   const sequenceId = String(body.sequenceId || "");
   if (!UUID_RE.test(sequenceId)) throw new HttpError("Invalid sequence id", 422);

@@ -1,3 +1,4 @@
+import { assertFeature } from "../lib/planFeatures.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { query } from "../lib/db.js";
@@ -66,6 +67,7 @@ function rates(a) {
 export async function engagementReport(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
+  await assertFeature(env, businessId, "advanced");
   const days = daysOf(request);
 
   const [rows, everyone, segRows] = await Promise.all([

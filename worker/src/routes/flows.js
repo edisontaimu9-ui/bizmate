@@ -1,3 +1,4 @@
+import { assertFeature } from "../lib/planFeatures.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { selectMany, selectOne, insertOne, updateOne, deleteOne } from "../lib/db.js";
@@ -106,6 +107,7 @@ export async function listFlows(request, env) {
 export async function createFlow(request, env) {
   const { uid } = await requireAuth(request, env);
   const businessId = await requireBusiness(env, uid);
+  await assertFeature(env, businessId, "automations");
   const body = await request.json().catch(() => ({}));
   const data = validate(body, false);
   const existing = await selectMany(env, "flows", { business_id: businessId });
@@ -120,6 +122,7 @@ export async function updateFlow(request, env, params) {
   if (!existing) throw new HttpError("Flow not found", 404);
   const body = await request.json().catch(() => ({}));
   const data = validate(body, true);
+  if (!(Object.keys(data).length === 1 && data.enabled === false)) await assertFeature(env, businessId, "automations"); // switching off is always allowed
   return json(await updateOne(env, "flows", { id: params.id, business_id: businessId }, { ...data, updated_at: new Date().toISOString() }));
 }
 

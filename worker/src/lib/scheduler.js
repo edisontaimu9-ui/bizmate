@@ -1,3 +1,4 @@
+import { hasFeature } from "./planFeatures.js";
 import { query, updateOne } from "./db.js";
 import { noteFailure, pushFailures } from "./webpush.js";
 import { loadVerifiedTemplates } from "../routes/templates.js";
@@ -36,6 +37,7 @@ function msg(err) {
 
 async function processRow(env, row, cache) {
   try {
+    if (!(await campaignsAllowed(env, row.business_id, cache))) return { status: "skipped", detail: "Your plan does not include campaigns" }; // G4b-4
     // D5: one template load per business AND number (empty number = the default).
     const key = row.business_id + ":" + (row.number_id || "");
     let info = cache.get(key);
@@ -107,4 +109,11 @@ export async function runScheduledSends(env, budget = DEFAULT_BUDGET, deadline =
   }
   await pushFailures(env, failed, "sched", "Scheduled", "/pages/templates.html"); // never throws
   return used;
+}
+
+// G4b-4: one plan lookup per business per tick.
+async function campaignsAllowed(env, businessId, cache) {
+  const key = "plan:" + businessId;
+  if (!cache.has(key)) cache.set(key, await hasFeature(env, businessId, "campaigns"));
+  return cache.get(key);
 }
