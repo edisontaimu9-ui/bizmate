@@ -1,5 +1,5 @@
 // BizMate service worker. Bump VERSION to force an update.
-const VERSION = "bizmate-20261212-214419";
+const VERSION = "bizmate-20261212-214632";
 const SHELL = ["/offline.html", "/css/style.css", "/css/responsive.css", "/css/landing.css", "/css/home.css?v=1", "/icons/icon-192.png", "/icons/brand/icon-morning.png", "/icons/brand/icon-day.png", "/icons/brand/icon-evening.png", "/icons/brand/icon-night.png", "/js/brand.js?v=1"];
 
 self.addEventListener("install", (e) => {
@@ -189,7 +189,8 @@ async function runPeriodicCheck() {
 }
 
 self.addEventListener("periodicsync", (e) => {
-  if (e.tag === SYNC_TAG) e.waitUntil(runPeriodicCheck().catch(() => {}));
+  if (e.tag === SYNC_TAG) e.waitUntil(Promise.all([runPeriodicCheck().catch(() => {}), updateWidgets().catch(() => {})]));
+  if (e.tag === WIDGET_TAG) e.waitUntil(updateWidgets().catch(() => {}));
 });
 
 // ---- Background Sync: send changes that were saved while offline ----
@@ -277,3 +278,78 @@ self.addEventListener("sync", (e) => {
 self.addEventListener("message", (e) => {
   if (e.data && e.data.type === "flush-outbox") e.waitUntil(flushOutbox().catch(() => {}));
 });
+
+// ---- Windows widget (Edge on Windows 11: PWA-driven widgets) ----
+// The widget board shows an Adaptive Card (widgets/waiting-card.json) filled with chats that need a person and
+// new orders. The data is built here with the same sign-in token as the background check. No widget support
+// elsewhere: "self.widgets" is missing, so every function below just returns.
+const WIDGET_TAG = "bizmate-waiting";
+
+async function widgetData() {
+  const signedOut = { title: "BizMate", summary: "Open BizMate and sign in to see your chats.", rows: [] };
+  const creds = await kvGet("creds");
+  if (!creds) return signedOut;
+  const token = await syncToken(creds);
+  if (!token) return signedOut;
+
+  const list = await syncGet(creds.apiBase, "/api/conversations", token);
+  let orders = [];
+  try {
+    const w = await syncGet(creds.apiBase, "/api/orders/waiting", token);
+    orders = w && Array.isArray(w.orders) ? w.orders : [];
+  } catch (e) {}
+
+  const human = (Array.isArray(list) ? list : []).filter((c) => c.status === "human");
+  const parts = [];
+  if (human.length) parts.push(human.length === 1 ? "1 chat needs you" : human.length + " chats need you");
+  if (orders.length) parts.push(orders.length === 1 ? "1 new order" : orders.length + " new orders");
+  return {
+    title: "BizMate",
+    summary: parts.length ? parts.join(" · ") : "Nothing is waiting for you.",
+    rows: human.slice(0, 3).map((c) => ({
+      name: (c.customer && (c.customer.name || c.customer.whatsapp_number)) || "Unknown customer",
+      preview: c.last_message_preview || "",
+    })),
+  };
+}
+
+async function updateWidgets() {
+  if (!self.widgets) return;
+  const w = await self.widgets.getByTag(WIDGET_TAG);
+  if (!w) return; // not pinned on the board
+  const template = await (await fetch("/widgets/waiting-card.json")).text();
+  let data;
+  try {
+    data = await widgetData();
+  } catch (e) {
+    return; // offline or the server is busy: leave what the widget already shows
+  }
+  await self.widgets.updateByTag(WIDGET_TAG, { template, data: JSON.stringify(data) });
+}
+
+if (self.widgets) {
+  self.addEventListener("widgetinstall", (e) => {
+    e.waitUntil((async () => {
+      try {
+        if (self.registration.periodicSync) {
+          const every = (e.widget && e.widget.definition && e.widget.definition.update) || 900;
+          await self.registration.periodicSync.register(WIDGET_TAG, { minInterval: every * 1000 });
+        }
+      } catch (err) {}
+      await updateWidgets().catch(() => {});
+    })());
+  });
+  self.addEventListener("widgetresume", (e) => e.waitUntil(updateWidgets().catch(() => {})));
+  self.addEventListener("widgetuninstall", (e) => {
+    e.waitUntil((async () => {
+      try {
+        const w = await self.widgets.getByTag(WIDGET_TAG);
+        if (!w && self.registration.periodicSync) await self.registration.periodicSync.unregister(WIDGET_TAG);
+      } catch (err) {}
+    })());
+  });
+  self.addEventListener("widgetclick", (e) => {
+    const url = e.action === "open-orders" ? "/pages/orders.html" : "/pages/conversations.html";
+    e.waitUntil(self.clients.openWindow(url));
+  });
+}

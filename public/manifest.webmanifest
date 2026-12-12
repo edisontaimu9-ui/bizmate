@@ -117,5 +117,31 @@
       "protocol": "web+bizmate",
       "url": "/pages/open.html?link=%s"
     }
+  ],
+  "widgets": [
+    {
+      "name": "Chats and orders waiting",
+      "short_name": "Waiting",
+      "description": "Shows chats that need a person and new orders.",
+      "tag": "bizmate-waiting",
+      "ms_ac_template": "/widgets/waiting-card.json",
+      "data": "/widgets/waiting-data.json",
+      "type": "application/json",
+      "screenshots": [
+        {
+          "src": "/widgets/waiting-screenshot.png",
+          "sizes": "600x400",
+          "label": "Chats and orders waiting for you"
+        }
+      ],
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ],
+      "auth": false,
+      "update": 900
+    }
   ]
 }
