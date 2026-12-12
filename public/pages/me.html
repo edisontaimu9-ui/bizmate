@@ -389,6 +389,7 @@
     // ---------- Sign out + startup ----------
     $("signout-btn").addEventListener("click", async () => {
       try {
+        try { await (await import("../js/bg-sync.js")).clearSyncCreds(); } catch (e) {}
         await signOut(auth);
       } finally {
         window.location.href = "../login.html";

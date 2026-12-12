@@ -1,5 +1,6 @@
 // Notification bell in the top nav: chats waiting for the owner, plus "new version ready".
 import { apiFetch } from "./api.js";
+import { reportSeen } from "./bg-sync.js";
 
 (function () {
   const nav = document.querySelector(".topnav");
@@ -99,6 +100,10 @@ import { apiFetch } from "./api.js";
 
   function render() {
     const n = waiting.length + visibleAlerts().length + newOrders.count;
+    if (loadedAt) {
+      // Everything on screen now is "known" to the background check, which only announces new things.
+      reportSeen(human.map((c) => "c:" + c.id + ":" + stamp(c)).concat(newOrders.orders.map((o) => "o:" + o.id)), n);
+    }
     badge.hidden = n === 0;
     badge.textContent = n > 99 ? "99+" : String(n);
     dot.hidden = !updateReady;

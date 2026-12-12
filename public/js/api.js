@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "./firebase-config.js";
+import { saveSyncCreds } from "./bg-sync.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
 export const NETWORK_MSG = "No internet connection. Check your network and try again.";
@@ -28,6 +29,8 @@ export async function apiFetch(path, { method = "GET", body } = {}) {
     if (code.includes("network-request-failed")) throw networkError();
     throw new Error(SESSION_MSG);
   }
+
+  saveSyncCreds(user); // lets the service worker check in the background (Periodic Sync)
 
   let res;
   try {
