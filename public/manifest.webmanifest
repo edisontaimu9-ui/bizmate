@@ -143,5 +143,8 @@
       "auth": false,
       "update": 900
     }
-  ]
+  ],
+  "edge_side_panel": {
+    "preferred_width": 420
+  }
 }
