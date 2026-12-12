@@ -1,6 +1,7 @@
 import { getKeys, postKey, deleteKey, v1Ping } from "./routes/apiKeys.js";
 import { V1_ROUTES, v1Openapi } from "./routes/apiV1.js";
 import { getWebhooks, postWebhook, patchWebhook, removeWebhook, testWebhook, webhookDeliveries } from "./routes/webhooks.js";
+import { getHooks, postHook, deleteHook, receiveHook } from "./routes/inboundHooks.js";
 import { getConnect, patchConnect, postConnect, postConnectCheck, deleteConnect, connectCallback, connectConfirmPage, connectConfirm, connectWebhook, payReturn } from "./routes/paychanguConnect.js";
 import { listContacts, createContact, updateContact, importContacts } from "./routes/contacts.js";
 import { listTemplates } from "./routes/templates.js";
@@ -310,6 +311,11 @@ const routes = [
   ["DELETE", "/api/developer/webhooks/:id", removeWebhook],
   ["POST", "/api/developer/webhooks/:id/test", testWebhook],
   ["GET", "/api/developer/webhooks/:id/deliveries", webhookDeliveries],
+  // I4: inbound hooks. Owner routes (Firebase login) and the public receiver (the key in the address is the secret).
+  ["GET", "/api/developer/hooks", getHooks],
+  ["POST", "/api/developer/hooks", postHook],
+  ["DELETE", "/api/developer/hooks/:id", deleteHook],
+  ["POST", "/hooks/in/:key", receiveHook],
   ...V1_ROUTES.map(([m, p, h]) => [m, p, h]),
   ["GET", "/api/payments/paychangu", getConnect],
   ["POST", "/api/payments/paychangu/connect", postConnect],

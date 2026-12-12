@@ -124,6 +124,24 @@
         <div class="set-msg" id="wh-msg"></div>
       </div>
 
+      <div class="form-card set-card" id="hk-card" data-owner-only style="display:none">
+        <h3>Developer (inbound hooks)</h3>
+        <p class="set-hint" id="hk-sub">Checking...</p>
+        <ul class="set-list" id="hk-list" style="padding-left:18px"></ul>
+        <div id="hk-form" hidden>
+          <label for="hk-name">Hook name</label>
+          <input type="text" id="hk-name" maxlength="40" placeholder="Order form, Zapier..." />
+          <button type="button" class="tool-btn" id="hk-create">Create hook</button>
+        </div>
+        <div id="hk-new" hidden>
+          <p class="set-hint"><strong>Copy this address now.</strong> It is shown once and cannot be seen again. Anyone with it can make BizMate message your customers.</p>
+          <input type="text" id="hk-url" readonly />
+          <button type="button" class="tool-btn secondary-btn" id="hk-copy">Copy</button>
+          <button type="button" class="tool-btn secondary-btn" id="hk-done">I saved it</button>
+        </div>
+        <div class="set-msg" id="hk-msg"></div>
+      </div>
+
       <div class="form-card set-card">
         <h3>Appearance</h3>
         <p class="set-hint">System follows your phone's setting.</p>
@@ -235,6 +253,7 @@
   <script type="module" src="../js/payments-card.js?v=4"></script>
   <script type="module" src="../js/developer-card.js?v=1"></script>
   <script type="module" src="../js/webhooks-card.js?v=1"></script>
+  <script type="module" src="../js/hooks-card.js?v=1"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>
 </html>
