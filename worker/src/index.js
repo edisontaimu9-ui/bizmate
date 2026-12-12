@@ -6,6 +6,7 @@ import { getConnect, patchConnect, postConnect, postConnectCheck, deleteConnect,
 import { listContacts, createContact, updateContact, importContacts, exportContacts, exportChats } from "./routes/contacts.js";
 import { exportBusiness } from "./routes/businessExport.js";
 import { getIntegrations } from "./routes/integrations.js";
+import { getAutomations, postAutomation, patchAutomation, deleteAutomation } from "./routes/automations.js";
 import { listTemplates } from "./routes/templates.js";
 import { sendTemplate } from "./routes/templateSend.js";
 import { createTemplate } from "./routes/templateCreate.js";
@@ -159,6 +160,10 @@ const routes = [
 
   ["GET", "/api/business-export", exportBusiness],
   ["GET", "/api/integrations", getIntegrations],
+  ["GET", "/api/automations", getAutomations],
+  ["POST", "/api/automations", postAutomation],
+  ["PATCH", "/api/automations/:id", patchAutomation],
+  ["DELETE", "/api/automations/:id", deleteAutomation],
   ["GET", "/api/contacts", listContacts],
   ["GET", "/api/contacts/export", exportContacts],
   ["GET", "/api/contacts/chats-export", exportChats],

@@ -1,3 +1,4 @@
+import { runAutomations } from "./automations.js";
 import { query } from "./db.js";
 import { HttpError } from "./http.js";
 import { encryptSecret, decryptSecret } from "./credentials.js";
@@ -154,6 +155,7 @@ let offUntil = 0; // the tables are missing (SQL not run yet): do not try again 
 
 // Never throws. data is an object or an async function giving one (only run when someone is listening).
 export async function emitEvent(env, businessId, type, data) {
+  await runAutomations(env, businessId, type, data); // I9a, never throws
   try {
     if (Date.now() < offUntil || !businessId) return;
     const [one] = await query(env, "select 1 as x from webhook_endpoints where business_id = $1::uuid and enabled and $2::text = any(events) limit 1", [businessId, type]);

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Automation rules</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f7a6e">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script src="/js/pwa.js" defer></script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="/js/theme.js"></script>
+  <script src="/js/button-feedback.js?v=1"></script>
+  
+  <style>
+    .ig-group{font-size:13px;font-weight:600;color:var(--muted);margin:18px 0 6px}
+    .ig-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin:8px 0;display:flex;gap:10px;align-items:center;justify-content:space-between}
+    .ig-main{min-width:0}
+    .ig-main b{display:block;font-size:15px}
+    .ig-sum{font-size:13px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+    .ig-when{font-size:12px;color:var(--muted);margin-top:2px}
+    .ig-side{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:none}
+    .ig-tag{font-size:11.5px;padding:2px 8px;border-radius:10px;background:#f3f3f3;color:var(--muted);white-space:nowrap}
+    .ig-tag.connected{background:#e3f4ef;color:#0b5d53}
+    .ig-tag.attention{background:#fdecc8;color:#7a4b00}
+    .ig-tag.locked{background:#eceaf6;color:#4a3f8f}
+    html[data-theme="dark"] .ig-card{background:var(--surface)}
+    html[data-theme="dark"] .ig-tag{background:#25322f}
+    html[data-theme="dark"] .ig-tag.connected{background:#1d3a35;color:#6fd8c8}
+    html[data-theme="dark"] .ig-tag.attention{background:#4a3a14;color:#f2c66d}
+    html[data-theme="dark"] .ig-tag.locked{background:#2b2745;color:#b9b0f0}
+  </style>
+<style>.au-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px;margin:8px 0}.au-card button{margin:8px 8px 0 0}#au-form>*{display:block;width:100%;margin:8px 0}#au-form>[hidden]{display:none}html[data-theme="dark"] .au-card{background:var(--surface)}</style>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topnav">
+      <span class="brand">BizMate</span>
+      <a href="dashboard.html">My Business</a>
+      <a href="products.html">Products</a>
+      <a href="knowledge.html">Knowledge</a>
+      <a href="keywords.html">Auto-replies</a>
+      <a href="flows.html">Flows</a>
+      <a href="appointments.html">Appointments</a>
+      <a href="orders.html">Orders</a>
+      <a href="sales.html">Sales</a>
+      <a href="leads.html">Leads</a>
+      <a href="test-chat.html">Test Chat</a>
+      <a href="conversations.html">Conversations</a>
+      <a href="contacts.html">Contacts</a>
+      <a href="templates.html">Templates</a>
+      <a href="sequences.html">Sequences</a>
+      <a href="whatsapp.html">WhatsApp</a>
+      <a href="integrations.html" class="active">Integrations</a>
+      <a href="me.html">Me</a>
+      <a href="settings.html">Settings</a>
+    </nav>
+    <div class="content">
+      <h1 class="page-title">Automation rules</h1>
+      <div class="page-subtitle">When something happens, tag the customer or save a detail. Rules send no messages.</div>
+      <div class="error-text" id="au-error"></div>
+      <p class="set-hint" id="au-plan" hidden>Automation rules are on the Business plan.</p>
+      <div id="au-form" hidden>
+        <select id="au-event"></select>
+        <input id="au-match" maxlength="100" placeholder="Only if the message contains (optional)">
+        <select id="au-action"></select>
+        <input id="au-key" maxlength="40" placeholder="Field name">
+        <input id="au-value" maxlength="40" placeholder="Tag or value">
+        <button type="button" class="small-btn" id="au-add">Add rule</button>
+      </div>
+      <div id="au-list"></div>
+    </div>
+  </div>
+
+  <script type="module" src="../js/automations.js?v=1"></script>
+  <script src="../js/nav.js?v=6"></script>
+  <script type="module" src="../js/bell.js?v=4"></script>
+</body>
+</html>
