@@ -1,5 +1,6 @@
 import { query, selectOne } from "./db.js";
 import { HttpError } from "./http.js";
+import { numberActive } from "./planLimits.js";
 
 // D1b: every lookup of "which WhatsApp number is this" reads whatsapp_numbers first.
 // whatsapp_accounts is still written by the connect and disconnect routes and stays the
@@ -63,7 +64,7 @@ export async function sendingNumberFor(env, businessId, conversation) {
   if (numberId) {
     try {
       const row = await selectOne(env, "whatsapp_numbers", { id: numberId, business_id: businessId });
-      if (row && row.status === "connected" && row.phone_number_id) return row;
+      if (row && row.status === "connected" && row.phone_number_id && (await numberActive(env, row))) return row; // G4b-2: a paused number is never sent from
     } catch (err) {
       fallbackNote("number_id", err);
     }

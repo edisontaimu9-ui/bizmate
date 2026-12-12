@@ -1,4 +1,5 @@
 import { numberByPhoneId, numberByWebhookKey } from "../lib/numberLookup.js";
+import { numberActive } from "../lib/planLimits.js";
 import { summarize } from "../lib/flowEngine.js";
 import { processInboundMessage } from "../lib/inboundMessage.js";
 import { getChannel } from "../lib/channels/index.js";
@@ -156,6 +157,12 @@ async function processPayload(env, payload, scopedAccount = null) {
           console.error(`WhatsApp webhook: ${phoneNumberId} uses its own webhook URL, ignoring shared endpoint`);
           continue;
         }
+      }
+
+      // G4b-2: a number beyond the plan's number limit is paused: its messages are not answered
+      if (!(await numberActive(env, account))) {
+        console.error("WhatsApp webhook: number is over the plan limit, message ignored");
+        continue;
       }
 
       for (const message of messages) {

@@ -1,6 +1,7 @@
 import { query } from "./db.js";
 import { ownerNote } from "./billing.js";
 import { sendOwnerNotice } from "./ownerRelay.js";
+import { pauseStaffOverLimit } from "./planLimits.js";
 
 // G4: what happens when a plan period ends. Runs from the scheduler tick.
 //
@@ -103,6 +104,11 @@ export async function sendDueNotices(env, { limit = MAX_NOTICES_PER_TICK, delive
 export async function runBillingSweep(env, opts = {}) {
   try {
     await applyLifecycle(env);
+    try {
+      await pauseStaffOverLimit(env); // G4b-2: one statement
+    } catch (err) {
+      console.error("staff pause failed", err instanceof Error ? err.message : String(err));
+    }
     if (opts.notices !== false) await sendDueNotices(env, opts);
   } catch (err) {
     console.error("billing sweep failed", err instanceof Error ? err.message : String(err));

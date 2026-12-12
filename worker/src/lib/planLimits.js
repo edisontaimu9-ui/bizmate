@@ -88,3 +88,78 @@ export async function assertCanAdd(env, businessId, kind, opts) {
   const { plan, limit, room } = await roomFor(env, businessId, kind, opts);
   if (limit !== null && room < 1) throw new HttpError(limitMessage(plan, kind, limit), 409);
 }
+
+// ---------- G4b-2: extras stop working when a business is over a limit ----------
+// Rule (owner, 2026-12-11): the default number, the owner and the earliest added staff keep
+// working, the rest stop. Nothing is deleted. All of these fail open: an error never blocks.
+
+// A person beyond the staff limit. The owner is always active. Order: owner first, then by
+// when they joined (created_at, uid breaks a tie). Returns true when this person must stop.
+export async function staffOverLimit(env, businessId, uid, role) {
+  if (role === "owner") return false;
+  try {
+    const rows = await query(
+      env,
+      `SELECT (p.limits->>'staff') AS lim,
+              (SELECT count(*) FROM business_members x, business_members me
+                WHERE x.business_id = s.business_id AND me.business_id = s.business_id AND me.uid = $2
+                  AND x.uid <> me.uid
+                  AND (x.role = 'owner' OR x.created_at < me.created_at OR (x.created_at = me.created_at AND x.uid < me.uid)))::int AS ahead
+         FROM subscriptions s JOIN subscription_plans p ON p.id = s.plan_id
+        WHERE s.business_id = $1`,
+      [businessId, uid]
+    );
+    if (!rows.length || rows[0].lim === null || rows[0].lim === undefined) return false;
+    return Number(rows[0].ahead) >= Number(rows[0].lim);
+  } catch (err) {
+    console.error("Staff limit check failed, not blocking:", err instanceof Error ? err.message : String(err));
+    return false;
+  }
+}
+
+export function staffBlockedMessage(planName) {
+  return `Your business is on the ${planName} plan, which has fewer staff accounts than are set up. This account is paused. Ask the business owner to choose a bigger plan in Plan and billing.`;
+}
+
+// A number beyond the number limit. Order: the default number first, then the earliest added.
+// Takes a row from whatsapp_numbers; a row from the old whatsapp_accounts table (no id) is the
+// business's first number and is never paused. True means the number is usable.
+export async function numberActive(env, row) {
+  if (!row || !row.id || !row.business_id) return true;
+  try {
+    const rows = await query(
+      env,
+      `SELECT (p.limits->>'numbers') AS lim,
+              (SELECT count(*) FROM whatsapp_numbers x, whatsapp_numbers me
+                WHERE me.id = $2 AND x.business_id = s.business_id AND me.business_id = s.business_id AND x.id <> me.id
+                  AND ((x.is_default AND NOT me.is_default)
+                    OR (x.is_default = me.is_default AND (x.created_at < me.created_at OR (x.created_at = me.created_at AND x.id < me.id)))))::int AS ahead
+         FROM subscriptions s JOIN subscription_plans p ON p.id = s.plan_id
+        WHERE s.business_id = $1`,
+      [row.business_id, row.id]
+    );
+    if (!rows.length || rows[0].lim === null || rows[0].lim === undefined) return true;
+    return Number(rows[0].ahead) < Number(rows[0].lim);
+  } catch (err) {
+    console.error("Number limit check failed, not blocking:", err instanceof Error ? err.message : String(err));
+    return true;
+  }
+}
+
+// Tick: agents beyond the staff limit are set to not available, so chat routing skips them
+// (they cannot sign in either, see requireMember). One statement for all businesses.
+// When the plan is bigger again they switch Available on themselves.
+export async function pauseStaffOverLimit(env) {
+  const rows = await query(
+    env,
+    `UPDATE business_members m SET available = false
+       FROM subscriptions s JOIN subscription_plans p ON p.id = s.plan_id
+      WHERE s.business_id = m.business_id AND m.available AND m.role <> 'owner'
+        AND (p.limits->>'staff') IS NOT NULL
+        AND (SELECT count(*) FROM business_members x
+              WHERE x.business_id = m.business_id AND x.uid <> m.uid
+                AND (x.role = 'owner' OR x.created_at < m.created_at OR (x.created_at = m.created_at AND x.uid < m.uid))) >= (p.limits->>'staff')::int
+      RETURNING m.uid`
+  );
+  return rows.length;
+}

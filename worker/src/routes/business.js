@@ -45,7 +45,7 @@ export async function createBusiness(request, env) {
 // GET /api/business — the caller's own business + settings
 export async function getBusiness(request, env) {
   const { uid } = await requireAuth(request, env);
-  const { businessId, role } = await requireMember(env, uid, ANY_ROLE);
+  const { businessId, role } = await requireMember(env, uid, ANY_ROLE, { allowPaused: true }); // G4b-2: a paused account still sees who it is
 
   const [business, settings] = await Promise.all([
     selectOne(env, "businesses", { id: businessId }),
