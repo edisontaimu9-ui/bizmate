@@ -234,3 +234,17 @@ button:disabled { opacity: 0.6; cursor: default; }
 .assign-row select { flex: 1; min-width: 160px; max-width: 280px; }
 .assign-row .assign-label { font-weight: 700; }
 
+
+/* Window Controls Overlay, pages without the menu bar (sign in, share, open): leave room for the title bar and keep it draggable. */
+@media (display-mode: window-controls-overlay) {
+  body:not(:has(.topnav)) { padding-top: env(titlebar-area-height, 0px); }
+  body:not(:has(.topnav))::before {
+    content: "";
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: env(titlebar-area-height, 0px);
+    app-region: drag;
+    -webkit-app-region: drag;
+    z-index: 5;
+  }
+}

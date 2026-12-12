@@ -107,3 +107,21 @@
 textarea{font-family:inherit}
 
 .card h2,.card h3{margin-bottom:8px}
+
+/* Desktop app with Window Controls Overlay: the menu bar becomes the title bar.
+   The window buttons sit over the corner, so the bar keeps clear of them and can be dragged. */
+@media (display-mode: window-controls-overlay) {
+  .topnav {
+    min-height: env(titlebar-area-height, 40px);
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-left: calc(env(titlebar-area-x, 0px) + 12px);
+    padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px);
+    app-region: drag;
+    -webkit-app-region: drag;
+  }
+  .topnav a, .topnav button, .topnav input, .nav-toggle, .bell-btn {
+    app-region: no-drag;
+    -webkit-app-region: no-drag;
+  }
+}
