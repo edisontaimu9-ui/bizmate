@@ -16,7 +16,7 @@ const MAX_FIELD_VALUE_LEN = 200;
 const CONSENT_VALUES = ["unknown", "opted_in", "opted_out"];
 
 // Tags are stored lowercase so "VIP" and "vip" are the same tag.
-function cleanTags(input) {
+export function cleanTags(input) {
   const raw = Array.isArray(input) ? input : String(input ?? "").split(",");
   const out = [];
   for (const t of raw) {
@@ -31,7 +31,7 @@ function cleanName(input) {
   return n || null;
 }
 
-function cleanFields(input) {
+export function cleanFields(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new HttpError("customFields must be an object", 422);
   }

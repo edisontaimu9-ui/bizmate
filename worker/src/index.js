@@ -1,4 +1,5 @@
 import { getKeys, postKey, deleteKey, v1Ping } from "./routes/apiKeys.js";
+import { V1_ROUTES, v1Openapi } from "./routes/apiV1.js";
 import { getConnect, patchConnect, postConnect, postConnectCheck, deleteConnect, connectCallback, connectConfirmPage, connectConfirm, connectWebhook, payReturn } from "./routes/paychanguConnect.js";
 import { listContacts, createContact, updateContact, importContacts } from "./routes/contacts.js";
 import { listTemplates } from "./routes/templates.js";
@@ -299,6 +300,9 @@ const routes = [
   ["POST", "/api/developer/keys", postKey],
   ["DELETE", "/api/developer/keys/:id", deleteKey],
   ["GET", "/api/v1/ping", v1Ping],
+  // I2: public API v1 (list lives in routes/apiV1.js, also feeds the OpenAPI file).
+  ["GET", "/api/v1/openapi.json", v1Openapi],
+  ...V1_ROUTES.map(([m, p, h]) => [m, p, h]),
   ["GET", "/api/payments/paychangu", getConnect],
   ["POST", "/api/payments/paychangu/connect", postConnect],
   ["POST", "/api/payments/paychangu/check", postConnectCheck],

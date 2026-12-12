@@ -1059,3 +1059,8 @@ create table if not exists api_keys (id uuid primary key default gen_random_uuid
 alter table api_keys enable row level security;
 create index if not exists api_keys_business_idx on api_keys (business_id, created_at desc);
 update subscription_plans set features = features || '{"api": true}'::jsonb where code in ('growth', 'business');
+
+-- I2 public API v1: stored answers for Idempotency-Key (same as db/i2.sql).
+create table if not exists api_idempotency (key_id uuid not null references api_keys(id) on delete cascade, idem_key text not null, business_id uuid not null references businesses(id) on delete cascade, request_hash text not null, status integer, response jsonb, created_at timestamptz not null default now(), primary key (key_id, idem_key));
+alter table api_idempotency enable row level security;
+create index if not exists api_idempotency_created_idx on api_idempotency (created_at);
