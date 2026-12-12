@@ -13,6 +13,7 @@ import { runFollowUps } from "./followups.js";
 import { runStockSweep } from "./stockSweep.js";
 import { runCatalogAutoSync } from "./catalogSync.js";
 import { sweepSubscriptionPayments } from "./billing.js";
+import { sweepOrderPayments } from "./orderPay.js";
 import { runBillingSweep } from "./billingLifecycle.js";
 import { loadVerifiedTemplates } from "../routes/templates.js";
 import { sendToCustomer, parseVariables, storedHeaderMedia } from "../routes/templateSend.js";
@@ -92,6 +93,9 @@ export async function runDueWork(env) {
     } catch (err) {
       console.error("plan payment sweep failed", msg(err));
     }
+  }
+  if (left > 0) {
+    try { await sweepOrderPayments(env); } catch (err) { console.error("order payment sweep failed", msg(err)); }
   }
   await runRoutingSweep(env); // chats waiting for an agent (C7), last so it can never delay a send, never throws
   // D4: number health, one number per tick, only when the send budget was not fully used

@@ -4,6 +4,7 @@ import { checkMinimum } from "./orders.js";
 import { takeOrderNo, insertOrder } from "./orderStore.js";
 import { profileLabel } from "./customerProfile.js";
 import { isCodMethod, COD_LABEL, codQuestion } from "./paymentInfo.js";
+import { ONLINE_LABEL, onlineAvailable, orderPayLink } from "./orderPay.js";
 import { stepOrder, beginAdd, fromCatalogueCart, placedReply, viewCart, resolveCart, isCartWord, isCheckoutWord, CART_TTL_MS, STEP_TTL_MS } from "./orderChat.js";
 
 // F3: ordering in chat, the database side. lib/orderChat.js decides what is said; this file loads and
@@ -22,6 +23,7 @@ export async function loadOrdering(env, businessId, row) {
     .map((m) => String(m || "").replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean);
   // F7: with the cash on delivery switch on, "Cash on delivery" is one of the ways to pay at checkout.
   if (c.cod_confirm && !payments.some(isCodMethod)) payments.push(COD_LABEL);
+  if (await onlineAvailable(env, businessId)) payments.unshift(ONLINE_LABEL);
   return { requireAddress: !!c.require_address, minOrder: Number(c.min_order) || 0, payments, codConfirm: !!c.cod_confirm };
 }
 
@@ -143,6 +145,10 @@ async function place(env, businessId, conversation, cust, ctx, out) {
     if (ctx.settings.codConfirm && isCodMethod(draft.payment)) {
       await query(env, "update orders set cod_asked_at = now() where id = $1::uuid and business_id = $2::uuid", [made.id, businessId]);
       reply += "\n\n" + codQuestion({ order_no: made.order_no, total: subtotal, currency });
+    }
+    if (draft.payment === ONLINE_LABEL) {
+      const url = await orderPayLink(env, businessId, made.id);
+      reply += url ? `\n\nPay here: ${url}` : "\n\nThe payment link could not be made. We will send you payment details.";
     }
     return {
       reply,

@@ -1048,3 +1048,6 @@ create table if not exists payment_accounts (id uuid primary key default gen_ran
 create table if not exists payment_connect_states (state_hash text primary key, business_id uuid not null references businesses(id) on delete cascade, uid text not null, wh_key text not null, wh_secret_enc text not null, mode text not null, expires_at timestamptz not null, used_at timestamptz, confirm_hash text unique, access_token_enc text, business_ref text, token_expires_at timestamptz, created_at timestamptz not null default now());
 alter table payment_accounts enable row level security;
 alter table payment_connect_states enable row level security;
+-- G6b online order payments. One statement per line.
+create table if not exists payment_transactions (tx_ref text primary key, business_id uuid not null references businesses(id) on delete cascade, order_id uuid not null references orders(id) on delete cascade, amount numeric not null, currency text not null, status text not null default 'pending' check (status in ('pending','paid','failed')), reference text, checked_at timestamptz, paid_at timestamptz, created_at timestamptz not null default now());
+alter table payment_transactions enable row level security;
