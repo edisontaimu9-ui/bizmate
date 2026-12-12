@@ -69,7 +69,7 @@ export async function sendExternalMessage(env, businessId, body, source = "api")
 
   // I4b: the plan's daily cap on messages from outside systems (API and hooks together).
   const use = await externalUsage(env, businessId);
-  if (use.limit !== null && use.used !== null && use.used >= use.limit) {
+  if (source !== "automation" && use.limit !== null && use.used !== null && use.used >= use.limit) {
     throw apiErr(`Your ${use.plan.name} plan allows ${use.limit} messages a day from outside systems (API and hooks). It resets at midnight, Malawi time. Open Plan and billing to choose a bigger plan.`, 429, "daily_limit");
   }
 

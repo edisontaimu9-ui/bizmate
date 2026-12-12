@@ -7,7 +7,7 @@ if (getApps().length === 0) initializeApp(firebaseConfig);
 
 const $ = (id) => document.getElementById(id);
 const WHEN = { "customer.created": "a new customer is added", "message.received": "a message arrives", "handoff.requested": "a chat needs a person", "lead.captured": "a lead is captured", "order.created": "an order is placed", "order.status_changed": "an order status changes", "order.paid": "an order is paid" };
-const DO = { add_tag: "add tag", remove_tag: "remove tag", set_field: "set field", assign: "assign the chat to" };
+const DO = { add_tag: "add tag", remove_tag: "remove tag", set_field: "set field", assign: "assign the chat to", send_text: "send the message", send_template: "send the template" };
 let names = {};
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 
@@ -45,6 +45,12 @@ function shape() {
   $("au-key").hidden = $("au-action").value !== "set_field";
   $("au-who").hidden = $("au-action").value !== "assign";
   $("au-value").hidden = !$("au-who").hidden;
+  const a = $("au-action").value;
+  $("au-key").hidden = a !== "set_field" && a !== "send_template";
+  $("au-key").placeholder = a === "send_template" ? "Variables, separated by |" : "Field name";
+  $("au-value").placeholder = a === "send_text" ? "Message. {{name}} adds their name" : a === "send_template" ? "Approved template name" : "Tag or value";
+  $("au-value").maxLength = a === "send_text" ? 1000 : a === "send_template" ? 100 : 40;
+  $("au-key").maxLength = a === "send_template" ? 300 : 40;
 }
 for (const [v, t] of Object.entries(WHEN)) $("au-event").add(new Option("When " + t, v));
 for (const [v, t] of Object.entries(DO)) $("au-action").add(new Option(t, v));

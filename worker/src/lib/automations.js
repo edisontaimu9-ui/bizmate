@@ -3,11 +3,15 @@ import { HttpError } from "./http.js";
 import { isMember } from "./assignment.js";
 import { coverageMap, coversChat } from "./numberAccess.js";
 import { pushToBusiness } from "./webpush.js";
+import { parseConsentKeyword } from "./inboundMessage.js";
 
 // I9a: "when this event happens, change the customer". No messages are sent.
 export const TRIGGERS = ["customer.created", "message.received", "handoff.requested", "lead.captured", "order.created", "order.status_changed", "order.paid"];
-export const ACTIONS = ["add_tag", "remove_tag", "set_field", "assign"];
+export const ACTIONS = ["add_tag", "remove_tag", "set_field", "assign", "send_text", "send_template"];
 const MAX_RULES = 20;
+const DAILY_SENDS = 200;
+const VALUE_MAX = { assign: 128, send_text: 1000, send_template: 100 };
+const sends = (a) => a === "send_text" || a === "send_template";
 const SQL = {
   add_tag: "update customers set tags = array_append(tags, $3::text) where business_id = $1::uuid and id = $2::uuid and not ($3::text = any(tags)) and cardinality(tags) < 30 returning id",
   remove_tag: "update customers set tags = array_remove(tags, $3::text) where business_id = $1::uuid and id = $2::uuid and $3::text = any(tags) returning id",
@@ -16,11 +20,12 @@ const SQL = {
 const short = (v, max) => String(v ?? "").trim().slice(0, max);
 
 export function cleanRule(b) {
-  const r = { event: b?.event, action: b?.action, value: short(b?.value, b?.action === "assign" ? 128 : 40), field_key: short(b?.field_key, 40), match_text: short(b?.match_text, 100) };
+  const r = { event: b?.event, action: b?.action, value: short(b?.value, VALUE_MAX[b?.action] || 40), field_key: short(b?.field_key, b?.action === "send_template" ? 300 : 40), match_text: short(b?.match_text, 100) };
   if (!TRIGGERS.includes(r.event)) throw new HttpError("Choose when the rule runs", 422);
   if (!ACTIONS.includes(r.action)) throw new HttpError("Choose what the rule does", 422);
-  if (!r.value) throw new HttpError(r.action === "set_field" ? "Enter a value" : r.action === "assign" ? "Choose a person" : "Enter a tag", 422);
+  if (!r.value) throw new HttpError(r.action === "set_field" ? "Enter a value" : r.action === "assign" ? "Choose a person" : r.action === "send_text" ? "Enter the message" : r.action === "send_template" ? "Enter the template name" : "Enter a tag", 422);
   if (r.action === "set_field" && !r.field_key) throw new HttpError("Enter a field name", 422);
+  if (r.action === "send_template" && !/^[a-z0-9_]+$/.test(r.value)) throw new HttpError("Template names use small letters, numbers and _", 422);
   if (r.event !== "message.received") r.match_text = "";
   return r;
 }
@@ -66,7 +71,34 @@ async function assignChat(env, businessId, uid, body, customerId) {
   return "Done";
 }
 
+// One automated message per customer per rule in 24 hours. The claim is one atomic statement.
+async function sendMessage(env, businessId, r, body, customerId) {
+  const [c] = await query(env, "select name from customers where business_id = $1::uuid and id = $2::uuid", [businessId, customerId]);
+  if (!c) return "Skipped: customer not found";
+  const [day] = await query(env, "select count(*)::int as n from messages where business_id = $1::uuid and source = 'automation' and created_at > now() - interval '24 hours'", [businessId]);
+  if (day.n >= DAILY_SENDS) return "Skipped: daily limit of automated messages reached";
+  const claim = await query(env,
+    "insert into automation_sends (rule_id, customer_id) values ($1::uuid, $2::uuid) " +
+    "on conflict (rule_id, customer_id) do update set sent_at = now() where automation_sends.sent_at < now() - interval '24 hours' returning rule_id",
+    [r.id, customerId]);
+  if (!claim.length) return "Skipped: already messaged in the last 24 hours";
+  const fill = (s) => s.replace(/\{\{\s*name\s*\}\}/gi, c.name || "there");
+  const msg = r.action === "send_text"
+    ? { text: fill(r.value) }
+    : { template: { name: r.value, variables: r.field_key ? r.field_key.split("|").map(fill) : [] } };
+  try {
+    const { sendExternalMessage } = await import("./externalSend.js");
+    await sendExternalMessage(env, businessId, { customer_id: customerId, ...msg }, "automation");
+    return "Done";
+  } catch (err) {
+    // An unknown send outcome keeps the claim, so nobody is messaged twice.
+    if (err?.code !== "send_failed") await query(env, "delete from automation_sends where rule_id = $1::uuid and customer_id = $2::uuid", [r.id, customerId]);
+    return ("Not sent: " + (err?.status ? err.message : "something went wrong")).slice(0, 200);
+  }
+}
+
 async function applyRule(env, businessId, r, body, customerId) {
+  if (sends(r.action)) return sendMessage(env, businessId, r, body, customerId);
   if (r.action === "assign") return assignChat(env, businessId, r.value, body, customerId);
   const params = r.action === "set_field" ? [businessId, customerId, r.field_key, r.value] : [businessId, customerId, r.value];
   return (await query(env, SQL[r.action], params)).length ? "Done" : "No change";
@@ -96,11 +128,15 @@ export async function runAutomations(env, businessId, type, data) {
     const body = typeof data === "function" ? await data() : data;
     const customerId = type === "customer.created" ? body?.id : body?.customer_id;
     if (!customerId) return;
+    let messaged = false;
     for (const r of rules) {
       if (r.match_text && !String(body.text || "").toLowerCase().includes(r.match_text.toLowerCase())) continue;
       let result;
       try {
-        result = await applyRule(env, businessId, r, body, customerId);
+        // STOP and START are consent words, never a reason to send. One message per event.
+        if (sends(r.action) && type === "message.received" && parseConsentKeyword(body.text)) continue;
+        result = sends(r.action) && messaged ? "Skipped: another rule already messaged them" : await applyRule(env, businessId, r, body, customerId);
+        if (sends(r.action) && result === "Done") messaged = true;
       } catch (err) {
         console.error("automation rule failed", r.id, String(err?.message || err));
         result = "Failed";

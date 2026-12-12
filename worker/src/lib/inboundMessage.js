@@ -41,7 +41,7 @@ const OPT_OUT_WORDS = new Set([
   "stop promotions", "stop promotion", "stop marketing", "stop messages",
 ]);
 const OPT_IN_WORDS = new Set(["start", "subscribe", "opt in", "optin", "start promotions"]);
-function parseConsentKeyword(text) {
+export function parseConsentKeyword(text) {
   const t = String(text || "").toLowerCase().replace(/[^a-z\s]/g, "").replace(/\s+/g, " ").trim();
   if (OPT_OUT_WORDS.has(t)) return "opted_out";
   if (OPT_IN_WORDS.has(t)) return "opted_in";
