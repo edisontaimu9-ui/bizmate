@@ -20,7 +20,7 @@ function show(d) {
   list.innerHTML = "";
   for (const h of d.hooks) {
     const li = document.createElement("li");
-    li.textContent = `${h.name}: ${h.prefix}... sent today ${h.sent_today}, last 30 days ${h.sent_30d}${h.refused_30d ? " (" + h.refused_30d + " refused)" : ""}, ${h.last_used_at ? "last used " + day(h.last_used_at) : "never used"}. `;
+    li.textContent = `${h.name}: ${h.prefix}... sent today ${h.sent_today}, last 30 days ${h.sent_30d}${h.refused_30d ? " (" + h.refused_30d + " refused)" : ""}${h.recorded_30d ? ", recorded " + h.recorded_30d : ""}, ${h.last_used_at ? "last used " + day(h.last_used_at) : "never used"}. `;
     const b = document.createElement("button");
     b.type = "button";
     b.className = "small-btn secondary-btn";

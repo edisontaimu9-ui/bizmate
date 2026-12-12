@@ -68,6 +68,26 @@ Settings shows for each hook: messages sent today, in the last 30 days, how many
 accepted: bad body, no idempotency value, a sending rule above, the daily limit), and when it was last used.
 A wrong or removed address is not counted, and neither are calls over the 60 a minute slow down. Days are counted in Malawi time.
 
-## Not yet
+## Record an order or payment (no message)
 
-`external.order` and `external.payment` events that only add a history line or a tag (a later I4 slice).
+For a shop BizMate does not import from. The same hook address takes an `event`. It adds a line to the customer's profile
+(open one of their chats, "Profile and channels", "From other systems") and, if you ask, a tag. Nothing is sent, no BizMate
+order or payment is made or changed, and the daily message limit does not apply.
+
+```json
+{ "event": "external.order", "phone": "265881234567", "reference": "WEB-1042", "amount": 15000, "status": "placed", "note": "2 chickens", "tag": "web order", "idempotency_key": "web-order-1042" }
+```
+
+| Field | |
+|---|---|
+| `event` | `external.order` or `external.payment` |
+| `phone` or `customer_id` | One of the two. The customer must already exist |
+| `reference` | Required. The order or payment number in your system, up to 60 characters |
+| `amount` | Optional number, 0 or more |
+| `currency` | Optional, 3 letters, MWK if left out |
+| `status`, `note` | Optional, up to 40 and 500 characters |
+| `tag` | Optional, one tag added to the customer |
+
+Idempotency works as above. Success is `201` with `{ "data": { "id", "customer_id", "event", "reference", "tagged", "recorded": true } }`.
+Extra errors: 422 `unknown_event`, `too_many_tags`. Never send card numbers or other payment secrets in `note`.
+Settings counts these as "recorded" for the hook (last 30 days).

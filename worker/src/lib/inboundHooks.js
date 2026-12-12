@@ -18,7 +18,7 @@ const TODAY = "(now() at time zone 'Africa/Blantyre')::date";
 
 const view = (r) => ({
   id: r.id, name: r.name, prefix: r.key_prefix, last_used_at: r.last_used_at, created_at: r.created_at,
-  sent_today: Number(r.sent_today || 0), sent_30d: Number(r.sent_30d || 0), refused_30d: Number(r.refused_30d || 0),
+  sent_today: Number(r.sent_today || 0), sent_30d: Number(r.sent_30d || 0), refused_30d: Number(r.refused_30d || 0), recorded_30d: Number(r.recorded_30d || 0),
 });
 
 export function cleanHookName(v) {
@@ -32,7 +32,8 @@ export async function listHooks(env, businessId) {
     "select h.id, h.name, h.key_prefix, h.last_used_at, h.created_at, " +
     `coalesce(sum(c.sent) filter (where c.day = ${TODAY}), 0) as sent_today, ` +
     `coalesce(sum(c.sent) filter (where c.day > ${TODAY} - 30), 0) as sent_30d, ` +
-    `coalesce(sum(c.refused) filter (where c.day > ${TODAY} - 30), 0) as refused_30d ` +
+    `coalesce(sum(c.refused) filter (where c.day > ${TODAY} - 30), 0) as refused_30d, ` +
+    `coalesce(sum(c.recorded) filter (where c.day > ${TODAY} - 30), 0) as recorded_30d ` +
     "from inbound_hooks h left join hook_counts c on c.hook_id = h.id where h.business_id = $1::uuid and h.revoked_at is null " +
     "group by h.id order by h.created_at desc", [businessId]);
   return rows.map(view);
@@ -65,7 +66,7 @@ export async function findHook(env, key) {
 
 // Best effort, never throws: a counting problem must not fail or repeat a send.
 export async function bumpHook(env, hook, field) {
-  const col = field === "sent" ? "sent" : "refused";
+  const col = field === "sent" || field === "recorded" ? field : "refused";
   try {
     await query(env,
       `insert into hook_counts (hook_id, business_id, day, ${col}) values ($1::uuid, $2::uuid, ${TODAY}, 1) on conflict (hook_id, day) do update set ${col} = hook_counts.${col} + 1`,

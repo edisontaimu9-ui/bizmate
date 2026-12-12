@@ -69,7 +69,7 @@ export async function searchProfiles(env, businessId, excludeId, q) {
 export async function profileOf(env, businessId, id) {
   const c = await loadCustomer(env, businessId, id);
   if (c.merged_into) return { merged_into: c.merged_into };
-  const [identities, chats, merges, suggestions] = await Promise.all([
+  const [identities, chats, merges, suggestions, events] = await Promise.all([
     query(env, "select id, channel, external_id, display_name from customer_identities where customer_id = $1 and business_id = $2 order by created_at", [id, businessId]),
     query(
       env,
@@ -86,6 +86,13 @@ export async function profileOf(env, businessId, id) {
       console.error("suggestions failed:", err instanceof Error ? err.message : String(err));
       return [];
     }),
+    // I4c: what outside systems recorded, for this profile and any profile merged into it.
+    query(
+      env,
+      "select id, kind, reference, amount, currency, status, note, created_at from external_events where business_id = $2 and customer_id in " +
+        "(select id from customers where business_id = $2 and (id = $1 or merged_into = $1)) order by created_at desc limit 20",
+      [id, businessId]
+    ).catch(() => []), // before db/i4c.sql
   ]);
   const hasWa = identities.some((i) => i.channel === "whatsapp");
   return {
@@ -111,6 +118,7 @@ export async function profileOf(env, businessId, id) {
       other_label: m.merged_name || `${chanLabel(m.merged_channel || "web")} contact`,
     })),
     suggestions,
+    events,
   };
 }
 

@@ -55,6 +55,18 @@ export function initProfilePanel({ customerId, conversationId, role, anchor }) {
     return `<div style="margin:8px 0"><strong>Purchases</strong><div>${head}</div>${rows}${rows ? '<div>Reorder opens a new order with the same items at today\'s prices. You check it before it is created.</div>' : ""}</div>`;
   }
 
+  // I4c: orders and payments another system reported. Record only, not BizMate orders.
+  function eventsHtml(list) {
+    if (!list || !list.length) return "";
+    const rows = list
+      .map(
+        (e) =>
+          `<div style="margin:4px 0">${e.kind === "payment" ? "Payment" : "Order"} ${esc(e.reference)}${e.status ? ` · ${esc(e.status)}` : ""}${e.amount !== null && e.amount !== undefined ? ` · ${money(e.amount, e.currency)}` : ""} · ${esc(when(e.created_at))}${e.note ? `<br><span style="color:#5b6767">${esc(e.note)}</span>` : ""}</div>`
+      )
+      .join("");
+    return `<div style="margin:8px 0"><strong>From other systems</strong>${rows}</div>`;
+  }
+
   function render(p, buy) {
     if (p.merged_into) {
       body().innerHTML = `This profile was merged into another one. <a href="conversations.html">Back to Conversations</a>`;
@@ -79,6 +91,7 @@ export function initProfilePanel({ customerId, conversationId, role, anchor }) {
     body().innerHTML = `
       <div><strong>${esc(p.label)}</strong></div>
       ${purchasesHtml(buy)}
+      ${eventsHtml(p.events)}
       <div style="margin:6px 0"><strong>Channels:</strong> ${p.channels.map((c) => `${esc(c.label)} (${esc(c.detail)})`).join(", ") || "none"}</div>
       <div style="margin:8px 0"><strong>Chats</strong>${chats || "<div>None</div>"}</div>
       ${sugg ? `<div style="margin:8px 0"><strong>Possibly the same person</strong>${sugg}<div>They gave the same phone number or email. Check before merging.</div></div>` : ""}

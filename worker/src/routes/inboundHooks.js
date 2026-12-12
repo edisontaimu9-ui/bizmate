@@ -7,6 +7,7 @@ import { apiAllowed } from "../lib/apiKeys.js";
 import { enforceRateLimit } from "../lib/rateLimit.js";
 import { apiErr, fail } from "../lib/apiV1.js";
 import { sendExternalMessage } from "../lib/externalSend.js";
+import { recordExternalEvent } from "../lib/externalEvents.js";
 import { listHooks, createHook, revokeHook, findHook, bumpHook, sha256, externalUsage } from "../lib/inboundHooks.js";
 
 // I4: owner routes for hooks (Firebase login, owner only) and the public receiver POST /hooks/in/:key.
@@ -55,6 +56,7 @@ export async function deleteHook(request, env, params) {
 
 // POST /hooks/in/:key  (no bearer: the key in the address is the secret)
 // Body is the same as POST /api/v1/messages: customer_id or phone, and text or template.
+// Or, to record only (I4c): event external.order or external.payment. See docs/inbound-hooks.md.
 // Idempotency: send an Idempotency-Key header, or "idempotency_key" in the body (for tools that cannot set headers).
 export async function receiveHook(request, env, params) {
   let claimed = null;
@@ -92,9 +94,10 @@ export async function receiveHook(request, env, params) {
     }
     claimed = idem;
 
-    const out = await sendExternalMessage(env, hook.business_id, body, "hook");
-    claimed = null; // sent: from here on an error must not release the key
-    await bumpHook(env, hook, "sent");
+    const isEvent = "event" in body;
+    const out = isEvent ? await recordExternalEvent(env, hook.business_id, hook.id, body) : await sendExternalMessage(env, hook.business_id, body, "hook");
+    claimed = null; // done: from here on an error must not release the key
+    await bumpHook(env, hook, isEvent ? "recorded" : "sent");
     await query(env, "update hook_idempotency set status = $3::int, response = $4::jsonb where hook_id = $1::uuid and idem_key = $2", [hook.id, idem, out.status, out.body])
       .catch((e) => console.error("hook answer not stored", e instanceof Error ? e.message : String(e)));
     return json(out.body, out.status, NO_STORE);

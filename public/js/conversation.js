@@ -5,7 +5,7 @@ import { apiFetch } from "./api.js";
 import { statusLabel } from "./human-phase.js?v=2";
 import { uploadFile } from "./upload.js?v=2";
 import { sourceText } from "./source.js";
-import { initProfilePanel } from "./profile-panel.js?v=2";
+import { initProfilePanel } from "./profile-panel.js?v=3";
 import { fillSavedReply } from "./saved-reply-fill.js";
 
 initializeApp(firebaseConfig);

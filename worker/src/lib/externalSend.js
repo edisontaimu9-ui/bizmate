@@ -20,6 +20,21 @@ function renderTemplate(bodyText, params) {
   return String(bodyText || "").replace(/\{\{\s*(\d+)\s*\}\}/g, (m, n) => (params[Number(n) - 1] !== undefined ? params[Number(n) - 1] : m));
 }
 
+// The customer: by id or by phone, inside this business only. Also used by the record only events (I4c).
+export async function findCustomer(env, businessId, body) {
+  if (("customer_id" in body) === ("phone" in body)) throw apiErr("Name the customer with either customer_id or phone", 422);
+  let customer = null;
+  if ("customer_id" in body) customer = await selectOne(env, "customers", { id: uuidParam(body.customer_id, "customer_id"), business_id: businessId });
+  else {
+    const digits = normalizePhone(body.phone);
+    if (digits.length < 9 || digits.length > 15) throw apiErr("phone must be a number with country code", 422);
+    customer = await selectOne(env, "customers", { business_id: businessId, whatsapp_number: digits });
+  }
+  if (customer && customer.merged_into) customer = (await selectOne(env, "customers", { id: customer.merged_into, business_id: businessId })) || customer;
+  if (!customer) throw apiErr("No customer found. Create it first with POST /api/v1/customers.", 404, "customer_not_found");
+  return customer;
+}
+
 export async function sendExternalMessage(env, businessId, body, source = "api") {
   rejectUnknown(body, MESSAGE_FIELDS);
   const hasText = "text" in body, hasTpl = "template" in body;
@@ -44,16 +59,7 @@ export async function sendExternalMessage(env, businessId, body, source = "api")
     if (vars.some((x) => !x)) throw apiErr("Every template variable needs a value", 422);
   }
 
-  // The customer: by id or by phone, inside this business only.
-  let customer = null;
-  if ("customer_id" in body) customer = await selectOne(env, "customers", { id: uuidParam(body.customer_id, "customer_id"), business_id: businessId });
-  else {
-    const digits = normalizePhone(body.phone);
-    if (digits.length < 9 || digits.length > 15) throw apiErr("phone must be a number with country code", 422);
-    customer = await selectOne(env, "customers", { business_id: businessId, whatsapp_number: digits });
-  }
-  if (customer && customer.merged_into) customer = (await selectOne(env, "customers", { id: customer.merged_into, business_id: businessId })) || customer;
-  if (!customer) throw apiErr("No customer found. Create it first with POST /api/v1/customers.", 404, "customer_not_found");
+  const customer = await findCustomer(env, businessId, body);
   if (customer.opt_in_status === "opted_out") throw apiErr("This customer asked to stop messages", 422, "opted_out");
 
   const conv = (await query(env, "select * from conversations where business_id = $1::uuid and customer_id = $2::uuid order by last_message_at desc nulls last, created_at desc limit 1", [businessId, customer.id]))[0] || null;
