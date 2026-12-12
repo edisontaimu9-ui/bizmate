@@ -1,3 +1,4 @@
+import { getKeys, postKey, deleteKey, v1Ping } from "./routes/apiKeys.js";
 import { getConnect, patchConnect, postConnect, postConnectCheck, deleteConnect, connectCallback, connectConfirmPage, connectConfirm, connectWebhook, payReturn } from "./routes/paychanguConnect.js";
 import { listContacts, createContact, updateContact, importContacts } from "./routes/contacts.js";
 import { listTemplates } from "./routes/templates.js";
@@ -293,6 +294,11 @@ const routes = [
   ["POST", "/webhooks/paychangu/billing", paychanguBillingWebhook],
   // G2: PayChangu sends the customer's browser back here. Redirect only, never activates a plan.
   // G5: tenant's own PayChangu (Connect). Callback and confirm are browser redirects, no bearer.
+  // I1: API keys (owner) and the public API v1 (Bearer bzk_ key, never a Firebase token).
+  ["GET", "/api/developer/keys", getKeys],
+  ["POST", "/api/developer/keys", postKey],
+  ["DELETE", "/api/developer/keys/:id", deleteKey],
+  ["GET", "/api/v1/ping", v1Ping],
   ["GET", "/api/payments/paychangu", getConnect],
   ["POST", "/api/payments/paychangu/connect", postConnect],
   ["POST", "/api/payments/paychangu/check", postConnectCheck],

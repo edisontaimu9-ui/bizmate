@@ -84,6 +84,24 @@
         <div class="set-msg" id="pay-msg"></div>
       </div>
 
+      <div class="form-card set-card" id="dev-card" data-owner-only style="display:none">
+        <h3>Developer (API keys)</h3>
+        <p class="set-hint" id="dev-sub">Checking...</p>
+        <ul class="set-list" id="dev-list" style="padding-left:18px"></ul>
+        <div id="dev-form" hidden>
+          <label for="dev-name">Key name</label>
+          <input type="text" id="dev-name" maxlength="40" placeholder="Zapier, my website..." />
+          <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="dev-write" /> Allow changes (write). Off means read only.</label>
+          <button type="button" class="tool-btn" id="dev-create">Create key</button>
+        </div>
+        <div id="dev-new" hidden>
+          <p class="set-hint"><strong>Copy this key now.</strong> It is shown once and cannot be seen again. Keep it secret: anyone with it can use your business data.</p>
+          <input type="text" id="dev-key" readonly />
+          <button type="button" class="tool-btn secondary-btn" id="dev-copy">Copy</button>
+        </div>
+        <div class="set-msg" id="dev-msg"></div>
+      </div>
+
       <div class="form-card set-card">
         <h3>Appearance</h3>
         <p class="set-hint">System follows your phone's setting.</p>
@@ -193,6 +211,7 @@
   <script src="../js/nav.js?v=5"></script>
   <script type="module" src="../js/push-ui.js?v=2"></script>
   <script type="module" src="../js/payments-card.js?v=4"></script>
+  <script type="module" src="../js/developer-card.js?v=1"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>
 </html>

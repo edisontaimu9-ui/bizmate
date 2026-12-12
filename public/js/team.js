@@ -526,6 +526,8 @@ function sentence(a) {
     case "assistant_set": return `${who} turned the automatic replies ${d.enabled ? "on" : "off"} for ${d.channel === "web" ? "website chat" : d.channel === "telegram" ? "Telegram" : "WhatsApp"}.`;
     case "commerce_set": return `${who} changed the order settings (${Object.keys(d.changes || {}).map((k) => ({ enabled: "orders", require_address: "address required", min_order: "smallest order", browse_enabled: "product menu", browse_meta: "catalogue messages", chat_orders: "ordering in chat", browse_keywords: "menu words", notify_customers: "order updates to customers", notify_statuses: "which updates customers get", notify_template: "update template" }[k] || k)).join(", ") || "settings"}).`;
     case "order_pay_link": return `${who} ${d.sent ? "sent" : "made"} an online payment link for an order.`;
+    case "api_key_created": return `${who} created an API key${d.name ? " named " + d.name : ""}${d.write ? " (read and write)" : " (read only)"}.`;
+    case "api_key_revoked": return `${who} revoked an API key.`;
     case "online_pay_set": return `${who} turned online payment ${d.enabled ? "on" : "off"}.`;
     case "handoff_set": return `${who} changed the handoff settings: the assistant ${d.step_in_enabled ? `steps in after ${d.step_in_minutes} minutes` : "does not step in"}, and a quiet chat ${d.auto_return_enabled ? `goes back to it after ${d.auto_return_minutes} minutes` : "is not handed back"}.`;
     case "order_assigned": return d.to ? `${who} assigned order #${d.order_no} to ${to}.` : `${who} took order #${d.order_no} off ${to}.`;

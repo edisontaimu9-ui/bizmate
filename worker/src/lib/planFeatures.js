@@ -17,6 +17,7 @@ const LABEL = {
   manager_role: "the manager role",
   sales: "sales analytics",
   advanced: "advanced analytics",
+  api: "the developer API",
 };
 const LEVELS = ["none", "basic", "sales", "advanced"];
 
