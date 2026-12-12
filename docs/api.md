@@ -123,6 +123,8 @@ Rules:
 - 201 answer: `{ "data": { "id", "customer_id", "conversation_id", "channel", "via": "text"|"template", "template", "status": "sent" } }`.
   `sent` means the channel accepted it. Delivery is not confirmed.
 - Meta's own template rules and message pricing still apply to your WhatsApp account.
+- Daily limit: messages sent from outside systems (this route and inbound hooks together) are capped by plan, 200 a day on Growth and 1000 on Business, resetting at midnight Malawi time. Over it: 429 `daily_limit`.
+- Tools that cannot send an API key header can use an inbound hook instead: a private address that takes the same body. See docs/inbound-hooks.md.
 
 ## Limits and good habits
 

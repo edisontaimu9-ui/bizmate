@@ -7,7 +7,7 @@ import { apiAllowed } from "../lib/apiKeys.js";
 import { enforceRateLimit } from "../lib/rateLimit.js";
 import { apiErr, fail } from "../lib/apiV1.js";
 import { sendExternalMessage } from "../lib/externalSend.js";
-import { listHooks, createHook, revokeHook, findHook, bumpHook, sha256 } from "../lib/inboundHooks.js";
+import { listHooks, createHook, revokeHook, findHook, bumpHook, sha256, externalUsage } from "../lib/inboundHooks.js";
 
 // I4: owner routes for hooks (Firebase login, owner only) and the public receiver POST /hooks/in/:key.
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -22,7 +22,8 @@ async function owner(request, env) {
 }
 async function status(env, businessId) {
   try {
-    return { enabled: await apiAllowed(env, businessId), hooks: await listHooks(env, businessId) };
+    const use = await externalUsage(env, businessId);
+    return { enabled: await apiAllowed(env, businessId), hooks: await listHooks(env, businessId), daily_limit: use.limit, used_today: use.used };
   } catch (err) {
     console.error("hooks list failed", err instanceof Error ? err.message : String(err));
     throw new HttpError("Inbound hooks are not set up yet", 503);
@@ -99,8 +100,9 @@ export async function receiveHook(request, env, params) {
     return json(out.body, out.status, NO_STORE);
   } catch (err) {
     if (claimed && hook) await query(env, "delete from hook_idempotency where hook_id = $1::uuid and idem_key = $2 and status is null", [hook.id, claimed]).catch(() => {});
-    // Count a refusal only for a real hook that got as far as a message attempt (not bad key, not slow down).
-    if (hook && claimed && err && err.status && err.status !== 429) await bumpHook(env, hook, "refused");
+    // I4b: every refusal of a real hook counts (bad body, missing idempotency key, a sending rule, the daily cap).
+    // Not a wrong address (no hook yet) and not the per minute slow down (429 without a code).
+    if (hook && err && err.status && !(err.status === 429 && err.code !== "daily_limit")) await bumpHook(env, hook, "refused");
     return fail(err);
   }
 }

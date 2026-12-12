@@ -1,6 +1,7 @@
 import { query } from "./db.js";
 import { HttpError } from "./http.js";
 import { apiAllowed } from "./apiKeys.js";
+import { planFor, limitOf } from "./planLimits.js";
 
 // I4: inbound hook URLs. A business makes a hook, gets https://<api>/hooks/in/<key> once, and an outside
 // system (a form, Zapier, a payment tool) POSTs to it to make BizMate message a customer. The key in the
@@ -72,5 +73,22 @@ export async function bumpHook(env, hook, field) {
     await query(env, "update inbound_hooks set last_used_at = now() where id = $1::uuid and (last_used_at is null or last_used_at < now() - interval '1 minute')", [hook.id]);
   } catch (err) {
     console.error("hook count not kept", err instanceof Error ? err.message : String(err));
+  }
+}
+
+// I4b: messages sent by outside systems (API and hooks together) today, in Malawi time, against the plan's
+// external_messages_per_day. A missing limit means no limit. Both numbers are null if the lookup fails, so a
+// billing problem never blocks sending. The count is read from the chat messages (source api or hook).
+export async function externalUsage(env, businessId) {
+  try {
+    const plan = await planFor(env, businessId);
+    const limit = limitOf(plan, "external_messages_per_day");
+    const [r] = await query(env,
+      "select count(*)::int as n from messages where business_id = $1::uuid and source in ('api', 'hook') and created_at >= (date_trunc('day', now() at time zone 'Africa/Blantyre') at time zone 'Africa/Blantyre')",
+      [businessId]);
+    return { plan, limit, used: Number(r?.n || 0) };
+  } catch (err) {
+    console.error("external usage not read", err instanceof Error ? err.message : String(err));
+    return { plan: null, limit: null, used: null };
   }
 }

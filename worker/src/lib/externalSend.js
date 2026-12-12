@@ -6,6 +6,7 @@ import { sendingNumberFor, cleanNumberId } from "./numberLookup.js";
 import { loadVerifiedTemplates } from "../routes/templates.js";
 import { sendOne as sendTemplateOne } from "../routes/templateSend.js";
 import { apiErr, uuidParam, clip, rejectUnknown } from "./apiV1.js";
+import { externalUsage } from "./inboundHooks.js";
 
 // I4: one place that sends a message for an outside system. POST /api/v1/messages (source "api") and the
 // inbound hook URL /hooks/in/<key> (source "hook") both call it, so the rules cannot drift apart:
@@ -59,6 +60,12 @@ export async function sendExternalMessage(env, businessId, body, source = "api")
   const channel = channelOf(conv || { channel: "whatsapp" });
   const pseudo = conv || { channel };
   if (!recipientFor(pseudo, customer)) throw apiErr("This customer has no way to be messaged (no number or chat address)", 422, "no_address");
+
+  // I4b: the plan's daily cap on messages from outside systems (API and hooks together).
+  const use = await externalUsage(env, businessId);
+  if (use.limit !== null && use.used !== null && use.used >= use.limit) {
+    throw apiErr(`Your ${use.plan.name} plan allows ${use.limit} messages a day from outside systems (API and hooks). It resets at midnight, Malawi time. Open Plan and billing to choose a bigger plan.`, 429, "daily_limit");
+  }
 
   let via = "text", recorded = text, sendFail = null;
   try {

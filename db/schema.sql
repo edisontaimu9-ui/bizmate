@@ -1083,3 +1083,8 @@ alter table hook_idempotency enable row level security;
 create index if not exists hook_idempotency_created_idx on hook_idempotency (created_at);
 create table if not exists hook_counts (hook_id uuid not null references inbound_hooks(id) on delete cascade, business_id uuid not null references businesses(id) on delete cascade, day date not null, sent integer not null default 0, refused integer not null default 0, primary key (hook_id, day));
 alter table hook_counts enable row level security;
+
+-- I4b daily cap (db/i4b.sql)
+update subscription_plans set limits = limits || '{"external_messages_per_day": 200}'::jsonb where code = 'growth';
+update subscription_plans set limits = limits || '{"external_messages_per_day": 1000}'::jsonb where code = 'business';
+create index if not exists messages_external_idx on messages (business_id, created_at) where source in ('api', 'hook');

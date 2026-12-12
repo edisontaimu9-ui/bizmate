@@ -14,6 +14,8 @@ function show(d) {
     ? "A hook is a private address. When a form, Zapier or your own system sends a message to it, BizMate messages that customer on WhatsApp. Treat the address like a password."
     : "Hooks are on the Growth and Business plans. Open Plan and billing to upgrade.";
   $("hk-form").hidden = !d.enabled;
+  const cap = $("hk-cap");
+  cap.textContent = d.enabled && d.daily_limit !== null && d.used_today !== null ? `Messages sent from outside systems today (API and hooks): ${d.used_today} of ${d.daily_limit}. Resets at midnight, Malawi time.` : "";
   const list = $("hk-list");
   list.innerHTML = "";
   for (const h of d.hooks) {

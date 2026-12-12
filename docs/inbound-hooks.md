@@ -51,15 +51,23 @@ Errors are `{ "error": "...", "code": "..." }`:
 | 413 | | Body over 64 KB |
 | 422 | `window_closed`, `not_opted_in`, `opted_out`, `template_unavailable`, `template_variables`, `idempotency_mismatch`, `invalid` | The message was refused by a rule above |
 | 429 | `rate_limited` | More than 60 calls a minute on one hook. Slow down |
+| 429 | `daily_limit` | Your plan's messages a day from outside systems is used up. Resets at midnight, Malawi time |
 | 502 | `send_failed` | The channel (Meta) refused or failed. Safe to retry with the same key |
 
 A refused or failed call gives its key back, so you can fix the cause and retry with the same value.
 
+## Daily limit
+
+Each plan allows a number of messages a day from outside systems: 200 on Growth, 1000 on Business. The API (`POST /api/v1/messages`)
+and all your hooks share it. It resets at midnight, Malawi time. Settings shows how many are used today. Over the limit the call is
+refused with 429 `daily_limit` and nothing is sent. Retry tomorrow with the same Idempotency-Key.
+
 ## Counts
 
-Settings shows for each hook: messages sent today, in the last 30 days, how many were refused, and when it was last used.
-Days are counted in Malawi time.
+Settings shows for each hook: messages sent today, in the last 30 days, how many calls were refused (any refusal after the address was
+accepted: bad body, no idempotency value, a sending rule above, the daily limit), and when it was last used.
+A wrong or removed address is not counted, and neither are calls over the 60 a minute slow down. Days are counted in Malawi time.
 
-## Not yet (later I4 slices)
+## Not yet
 
-Plan based daily limits, and `external.order` and `external.payment` events that only add a history line or a tag.
+`external.order` and `external.payment` events that only add a history line or a tag (a later I4 slice).
