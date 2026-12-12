@@ -737,6 +737,7 @@ Not planned: Shopify or WooCommerce order, stock or customer sync (owner decisio
 
 ## Change log (newest first)
 
+- 2026-12-13: I6 dark mode fix: the Integrations page now carries its own dark rules (cards showed white with light text because the cached theme.css was older than the page). Page only, no SQL.
 - 2026-12-13: I5d verified live.
 - 2026-12-13: I6 built (Integrations overview page, GET /api/integrations, menu link by nav.js, dark rule for .ig-card), not verified live. No SQL. nav.js ?v=6 on every page, integrations.js ?v=1. Tested locally on PGlite: all states, manager sees no developer cards, plan without api shows locked, no secrets or addresses in the answer.
 - 2026-12-13: I4b verified live on the Business plan (code business, cap lowered to 3: third send 201, fourth 429 daily_limit, nothing arrived, 1 refused counted, cap restored to 1000).
