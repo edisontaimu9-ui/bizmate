@@ -1,7 +1,8 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness, OWNER } from "../middleware/requireBusiness.js";
 import { json, HttpError } from "../lib/http.js";
-import { billingSummary, startCheckout } from "../lib/billing.js";
+import { billingSummary, startCheckout, settlePayment, checkMyPayments } from "../lib/billing.js";
+import { paychanguConfigured, verifyWebhookSignature } from "../lib/paychangu.js";
 
 // G1: GET /api/billing   owner only. Current plan and status, the plans on offer, payment history.
 export async function getBilling(request, env) {
@@ -58,4 +59,44 @@ export async function billingCallback(request, env) {
 }
 export async function billingReturn(request, env) {
   return request.method === "POST" ? json({ ok: true }) : backToBilling(env, "cancelled");
+}
+
+// G3: POST /api/billing/check   owner only. Asks PayChangu about this business's own open payments
+// (the Check payment button, and the page right after PayChangu sends the customer back).
+// Returns { results: [...], billing } where billing is the same summary as GET /api/billing.
+export async function postCheckPayments(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid, { roles: OWNER });
+  const results = await checkMyPayments(env, businessId);
+  return json({ results, billing: await billingSummary(env, businessId) });
+}
+
+// G3: POST /webhooks/paychangu/billing   BizMate's own PayChangu webhook (set in BizMate's PayChangu dashboard).
+// 1) the Signature header must match the raw body (HMAC-SHA256 with PAYCHANGU_WEBHOOK_SECRET), else 401 and nothing happens;
+// 2) the body only names a tx_ref, it is never believed: the payment is verified with PayChangu before any plan changes;
+// 3) anything that is not one of BizMate's own plan payments (bz-sub-...) is acknowledged and ignored, so an account
+//    shared with other products is not disturbed.
+// A verification that cannot finish answers 503 so PayChangu retries; the tick sweep and the Check payment button also cover it.
+const WEBHOOK_MAX_BYTES = 20000;
+const OUR_REF = /^bz-sub-[0-9a-f]{24}$/;
+export async function paychanguBillingWebhook(request, env) {
+  if (!env.PAYCHANGU_WEBHOOK_SECRET) throw new HttpError("Webhook is not set up", 503);
+  const raw = await request.text();
+  if (raw.length > WEBHOOK_MAX_BYTES) throw new HttpError("Too large", 413);
+  if (!(await verifyWebhookSignature(env.PAYCHANGU_WEBHOOK_SECRET, raw, request.headers.get("Signature")))) {
+    console.error("paychangu billing webhook: bad signature");
+    throw new HttpError("Invalid signature", 401);
+  }
+  let body = null;
+  try { body = JSON.parse(raw); } catch { throw new HttpError("Bad request", 400); }
+  const ref = body && typeof body === "object" ? (body.tx_ref ?? (body.data && body.data.tx_ref)) : null;
+  if (typeof ref !== "string" || !OUR_REF.test(ref)) return json({ ok: true });
+  if (!paychanguConfigured(env)) throw new HttpError("Online payment is not set up yet", 503);
+  try {
+    await settlePayment(env, ref);
+  } catch (err) {
+    console.error("paychangu billing webhook: could not settle", err instanceof Error ? err.message : String(err));
+    throw new HttpError("Try again", 503);
+  }
+  return json({ ok: true });
 }

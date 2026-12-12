@@ -24,7 +24,9 @@ function clip(v, max) {
 }
 
 // path must start with "/". bearer is the secret key or a tenant token.
-export async function paychanguRequest(bearer, method, path, body) {
+// opts.raw: hand back { ok, status, data } for an HTTP error answer instead of throwing (the caller decides).
+// Network errors, timeouts and redirects always throw.
+export async function paychanguRequest(bearer, method, path, body, opts = {}) {
   if (!bearer) throw new HttpError("Online payment is not set up yet", 503);
   if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//")) throw new Error("bad PayChangu path");
   const ctl = new AbortController();
@@ -50,10 +52,11 @@ export async function paychanguRequest(bearer, method, path, body) {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (opts.raw) return { ok: false, status: res.status, data };
     console.error("paychangu error", res.status, clip(typeof data.message === "string" ? data.message : "", 120));
     throw new HttpError("PayChangu could not start the payment. Try again later.", 502);
   }
-  return data;
+  return opts.raw ? { ok: true, status: res.status, data } : data;
 }
 
 // Standard Checkout. The amount, currency and tx_ref come from our own database.
@@ -79,4 +82,54 @@ export async function createCheckout(env, p) {
     throw new HttpError("PayChangu could not start the payment. Try again later.", 502);
   }
   return u.toString();
+}
+
+const TX_REF_RE = /^[A-Za-z0-9_-]{6,80}$/;
+
+// "15,000.00", "15000" and 15000 all become 15000. Anything else becomes null.
+export function toAmount(v) {
+  const n = Number(String(v ?? "").replace(/,/g, "").trim());
+  return Number.isFinite(n) ? n : null;
+}
+
+// G3: ask PayChangu what really happened to a transaction (documented verify-payment, BizMate's own key).
+// Never trusts a redirect or a webhook body. Returns one of:
+//   { state: "not_found" }   PayChangu has no such transaction (yet)
+//   { state: "paid" | "failed" | "pending", tx_ref, currency, amount, reference, mode }
+// Throws HttpError(502) when PayChangu cannot be reached or answers with an error, so callers can retry later.
+export async function verifyPayment(env, txRef) {
+  if (!TX_REF_RE.test(String(txRef || ""))) return { state: "not_found" };
+  const r = await paychanguRequest(env.PAYCHANGU_SECRET_KEY, "GET", `/verify-payment/${encodeURIComponent(txRef)}`, undefined, { raw: true });
+  if (!r.ok) {
+    if (r.status === 404) return { state: "not_found" };
+    console.error("paychangu verify error", r.status);
+    throw new HttpError("PayChangu could not confirm the payment. Try again later.", 502);
+  }
+  const d = r.data && r.data.data;
+  if (!d || typeof d !== "object") return { state: "not_found" };
+  const st = String(d.status || "").toLowerCase();
+  const state = st === "success" ? "paid" : st === "failed" || st === "cancelled" || st === "canceled" ? "failed" : "pending";
+  return {
+    state,
+    tx_ref: String(d.tx_ref || ""),
+    currency: String(d.currency || "").toUpperCase(),
+    amount: toAmount(d.amount),
+    reference: clip(d.reference, 64),
+    mode: String(d.mode || "").toLowerCase(),
+  };
+}
+
+// G3: the webhook "Signature" header is the hex HMAC-SHA256 of the RAW body with the webhook secret.
+// Compared in constant time.
+export async function verifyWebhookSignature(secret, rawBody, header) {
+  if (!secret || typeof header !== "string" || !header.trim()) return false;
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(rawBody)));
+  const want = Array.from(mac, (b) => b.toString(16).padStart(2, "0")).join("");
+  const got = header.trim().toLowerCase();
+  if (got.length !== want.length) return false;
+  let diff = 0;
+  for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ got.charCodeAt(i);
+  return diff === 0;
 }

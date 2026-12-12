@@ -33,6 +33,27 @@ export function canPay(d, p) {
   return !!(d && d.checkout && d.checkout.enabled && Number(p.price) > 0 && !(d.subscription && d.subscription.status === "suspended"));
 }
 
+export function hasPending(d) {
+  return !!(d && Array.isArray(d.payments) && d.payments.some((p) => p.status === "pending"));
+}
+
+export function checkText(results) {
+  const r = Array.isArray(results) ? results : [];
+  if (r.includes("paid")) return "Payment confirmed. Your plan is updated.";
+  if (r.includes("failed")) return "PayChangu says the payment did not go through. You can choose a plan and try again.";
+  if (r.includes("mismatch")) return "The payment could not be matched. Contact BizMate support.";
+  if (r.includes("unavailable")) return "PayChangu could not be reached. Try again in a minute.";
+  if (!r.length) return "Nothing to check right now. Try again in a few seconds.";
+  return "PayChangu has not confirmed the payment yet. If you paid, wait a minute and check again.";
+}
+
+// Nothing left to check usually means the webhook already confirmed the payment: say so.
+export function resultText(results, billing) {
+  const latest = billing && Array.isArray(billing.payments) ? billing.payments[0] : null;
+  if (!(results && results.length) && latest && latest.status === "paid") return checkText(["paid"]);
+  return checkText(results);
+}
+
 export function introText(d) {
   const base = "Billed monthly in MWK. WhatsApp charges from Meta are not included. ";
   if (!d || !d.checkout || !d.checkout.enabled) return base + "Paying online is coming soon.";
@@ -50,6 +71,12 @@ export function render(d) {
   $("bl-intro").textContent = introText(d);
   $("bl-status").textContent = s ? STATUS[s.status] || s.status : "";
   $("bl-current").replaceChildren(el("div", currentText(s), "bl-sub"));
+  if (hasPending(d)) {
+    const cb = el("button", "Check payment", "bl-pay bl-check");
+    cb.type = "button";
+    cb.addEventListener("click", () => checkNow(cb));
+    $("bl-current").append(cb, el("div", "", "bl-sub bl-checkmsg"));
+  }
   const plans = $("bl-plans");
   plans.replaceChildren();
   for (const p of d.plans || []) {
@@ -83,6 +110,31 @@ export function render(d) {
     }
   }
   $("bl-main").style.display = "";
+}
+
+// Asks the Worker to verify this business's open payments with PayChangu. The Worker, not this page,
+// decides whether a plan changes. Returns the results list.
+async function runCheck() {
+  const r = await apiFetch("/api/billing/check", { method: "POST", body: {} });
+  if (r && r.billing) render(r.billing);
+  return { results: (r && r.results) || [], billing: r && r.billing };
+}
+
+async function checkNow(btn) {
+  btn.disabled = true;
+  btn.textContent = "Checking...";
+  $("bl-error").textContent = "";
+  try {
+    const { results, billing } = await runCheck();
+    const text = resultText(results, billing);
+    const msg = $("bl-current").querySelector(".bl-checkmsg");
+    if (msg) msg.textContent = text;
+    else $("bl-back").textContent = text;
+  } catch (err) {
+    $("bl-error").textContent = err.message;
+    btn.disabled = false;
+    btn.textContent = "Check payment";
+  }
 }
 
 let busy = false;
@@ -122,7 +174,29 @@ function showBackNote() {
   if (code) history.replaceState(null, "", location.pathname);
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Right after PayChangu sends the customer back: show the page, then ask the Worker to verify, up to 3 times 5 s apart.
+async function loadAfterReturn() {
+  await load();
+  for (let i = 0; i < 3; i++) {
+    await sleep(i === 0 ? 1500 : 5000);
+    try {
+      const { results, billing } = await runCheck();
+      if (!results.length || !results.includes("pending")) {
+        $("bl-back").textContent = resultText(results, billing);
+        return;
+      }
+    } catch {
+      return;
+    }
+  }
+  $("bl-back").textContent = checkText(["pending"]);
+}
+
 if (typeof window !== "undefined" && !window.__BILLING_TEST__) {
+  const returning = new URLSearchParams(location.search).get("back") === "checking";
   showBackNote();
-  load();
+  if (returning) loadAfterReturn();
+  else load();
 }

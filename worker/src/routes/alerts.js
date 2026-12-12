@@ -3,6 +3,7 @@ import { requireMember, ANY_ROLE } from "../middleware/requireBusiness.js";
 import { query } from "../lib/db.js";
 import { json } from "../lib/http.js";
 import { redNumbersFor } from "../lib/numberHealth.js";
+import { billingAlerts } from "../lib/billing.js";
 
 const AT = "to_char(max(%COL%) AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS at";
 const MAX_ALERTS = 15;
@@ -107,5 +108,8 @@ export async function listAlerts(request, env) {
   const { uid } = await requireAuth(request, env);
   const { businessId, role } = await requireMember(env, uid, ANY_ROLE);
   if (role === "agent") return json({ alerts: [] });
-  return json({ alerts: await buildAlerts(env, businessId) });
+  const alerts = await buildAlerts(env, businessId);
+  // G3: failed plan payments are for the owner only (billing is owner only).
+  if (role === "owner") alerts.push(...(await safe("billing", billingAlerts(env, businessId))));
+  return json({ alerts });
 }

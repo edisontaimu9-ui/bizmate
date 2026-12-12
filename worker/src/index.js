@@ -14,7 +14,7 @@ import { agentReport } from "./routes/agentReport.js";
 import { channelReport } from "./routes/channelReport.js";
 import { salesReport, salesOrders } from "./routes/salesReport.js";
 import { buyingInsights } from "./routes/buyingInsights.js";
-import { getBilling, postCheckout, billingCallback, billingReturn } from "./routes/billing.js";
+import { getBilling, postCheckout, postCheckPayments, paychanguBillingWebhook, billingCallback, billingReturn } from "./routes/billing.js";
 import { channelHealth } from "./routes/channelHealth.js";
 import { getPushKey, subscribePush, unsubscribePush, testPush } from "./routes/push.js";
 import { scheduleTemplate, listScheduled, cancelScheduled } from "./routes/scheduledSends.js";
@@ -171,6 +171,7 @@ const routes = [
   ["GET", "/api/reports/buying", buyingInsights],
   ["GET", "/api/billing", getBilling],
   ["POST", "/api/billing/checkout", postCheckout],
+  ["POST", "/api/billing/check", postCheckPayments],
   ["GET", "/api/push/key", getPushKey],
   ["POST", "/api/push/subscribe", subscribePush],
   ["POST", "/api/push/unsubscribe", unsubscribePush],
@@ -286,6 +287,8 @@ const routes = [
   // verify token (GET) and X-Hub-Signature-256 (POST) instead.
   // /webhooks/whatsapp: your own (shared) numbers, Worker-wide secrets.
   // /webhooks/whatsapp/:key: one business's own Meta app, own secrets.
+  // G3: BizMate's own PayChangu webhook (plan payments only; tenants' customer payments use a separate path later).
+  ["POST", "/webhooks/paychangu/billing", paychanguBillingWebhook],
   // G2: PayChangu sends the customer's browser back here. Redirect only, never activates a plan.
   ["GET", "/billing/callback", billingCallback],
   ["POST", "/billing/callback", billingCallback],
