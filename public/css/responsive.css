@@ -30,7 +30,63 @@
   .nav-toggle:hover { background: #eef6f4; }
   .topnav a { display: none; width: 100%; padding: 14px 12px; font-size: 16px; border-radius: 8px; }
   .topnav.open a { display: block; }
+
+  /* Open menu = its own scroll area, so the list scrolls on its own and the page behind stays still. */
+  html.nav-open, html.nav-open body { overflow: hidden; }
+  .topnav.open {
+    max-height: 100vh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 88px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--teal, #0f7b6c) transparent;
+  }
+  .topnav.open::-webkit-scrollbar { width: 8px; }
+  .topnav.open::-webkit-scrollbar-thumb { background: var(--teal, #0f7b6c); border-radius: 8px; }
+  /* The top row stays put while the links scroll under it. */
+  .topnav.open .brand,
+  .topnav.open .nav-toggle,
+  .topnav.open .bell-btn {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--surface, #fff);
+  }
+  .topnav.open .brand { align-self: stretch; display: flex; align-items: center; }
+  .topnav.open a { scroll-margin-top: 64px; }
 }
+
+/* "More below" cue: a fade at the bottom with a tappable pill. Shown only while there is more to scroll to. */
+.nav-more {
+  display: none;
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  height: 84px;
+  z-index: 25;
+  pointer-events: none;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 14px;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), var(--surface, #fff) 70%);
+}
+.nav-more.show { display: flex; }
+.nav-more button {
+  pointer-events: auto;
+  display: inline-flex; align-items: center; gap: 6px;
+  width: auto; height: auto; margin: 0;
+  padding: 9px 18px;
+  font-size: 14px; font-weight: 600;
+  color: #fff; background: var(--teal, #0f7b6c);
+  border: 0; border-radius: 999px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+.nav-more .chev { display: inline-block; animation: navBounce 1.2s ease-in-out infinite; }
+@keyframes navBounce { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .nav-more .chev { animation: none; } }
+@media (min-width: 821px) { .nav-more { display: none !important; } }
 
 /* Phones. */
 @media (max-width: 600px) {

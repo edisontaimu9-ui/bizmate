@@ -11,10 +11,37 @@
   btn.innerHTML = "&#9776;";
   nav.insertBefore(btn, nav.children[1] || null);
 
+  // "More below" pill: shown while the open menu has links further down.
+  var more = document.createElement("div");
+  more.className = "nav-more";
+  more.innerHTML = '<button type="button" aria-label="Scroll the menu down"><span>More</span><span class="chev">&#8595;</span></button>';
+  document.body.appendChild(more);
+  more.querySelector("button").addEventListener("click", function (e) {
+    e.stopPropagation();
+    nav.scrollBy({ top: Math.round(nav.clientHeight * 0.6), behavior: "smooth" });
+  });
+
+  function updateMore() {
+    var isOpen = nav.classList.contains("open") && window.innerWidth <= 820;
+    var left = nav.scrollHeight - nav.scrollTop - nav.clientHeight;
+    more.classList.toggle("show", isOpen && left > 24);
+  }
+  nav.addEventListener("scroll", updateMore, { passive: true });
+
   function setOpen(open) {
     nav.classList.toggle("open", open);
+    document.documentElement.classList.toggle("nav-open", open);
     btn.setAttribute("aria-expanded", String(open));
     btn.innerHTML = open ? "&#10005;" : "&#9776;";
+    if (open) {
+      var cur = nav.querySelector("a.active");
+      if (cur) cur.scrollIntoView({ block: "nearest" });
+    } else {
+      nav.scrollTop = 0;
+    }
+    updateMore();
+    // Links can be shown or hidden by role a moment after opening, so check again.
+    setTimeout(updateMore, 300);
   }
 
   btn.addEventListener("click", function (e) {
@@ -22,13 +49,14 @@
     setOpen(!nav.classList.contains("open"));
   });
   document.addEventListener("click", function (e) {
-    if (!nav.contains(e.target)) setOpen(false);
+    if (!nav.contains(e.target) && !more.contains(e.target)) setOpen(false);
   });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") setOpen(false);
   });
   window.addEventListener("resize", function () {
     if (window.innerWidth > 820) setOpen(false);
+    else updateMore();
   });
 })();
 
