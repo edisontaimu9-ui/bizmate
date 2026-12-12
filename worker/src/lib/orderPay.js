@@ -74,7 +74,11 @@ export async function settleOrderPayment(env, txRef, businessId = null) {
   await logOrderEvent(env, t.business_id, o.id, "payment", { to: "paid", detail: `Paid online (PayChangu). Reference: ${ref}` });
   const note = !done.order_id ? "was paid online but already marked paid. Check for a double payment."
     : o.status === "cancelled" ? "was cancelled but has been paid online. Refund the customer." : "was paid online.";
-  if (done.order_id && o.status !== "cancelled") await notifyOrder(env, t.business_id, o, "paid");
+  if (done.order_id && o.status !== "cancelled") {
+    // An online payment is always confirmed to the customer, whatever the status message switches say.
+    const c = await selectOne(env, "commerce_settings", { business_id: t.business_id });
+    await notifyOrder(env, t.business_id, o, "paid", { enabled: true, notify_customers: true, notify_statuses: ["paid"], notify_template: c?.notify_template });
+  }
   await pushToBusiness(env, t.business_id, { body: `Order #${o.order_no} ${note}`, url: "/pages/orders.html", tag: "new-order" });
   return "paid";
 }

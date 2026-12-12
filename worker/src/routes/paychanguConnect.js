@@ -92,6 +92,7 @@ export async function connectWebhook(request, env, params) {
   let body = {};
   try { body = JSON.parse(raw); } catch {}
   await settleOrderPayment(env, body.tx_ref || body.data?.tx_ref, a.business_id);
+  console.log("connect webhook ok");
   return json({ ok: true });
 }
 

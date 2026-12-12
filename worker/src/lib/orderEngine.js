@@ -153,7 +153,7 @@ async function place(env, businessId, conversation, cust, ctx, out) {
     return {
       reply,
       interactive: null,
-      placed: { id: made.id, order_no: made.order_no, total: subtotal, currency, name: draft.name || "", items: items.length, assigned_to: conversation.assigned_to || null },
+      placed: { id: made.id, order_no: made.order_no, total: subtotal, currency, name: draft.name || "", items: items.reduce((n, i) => n + i.qty, 0), assigned_to: conversation.assigned_to || null },
     };
   } catch (err) {
     if (!(err instanceof HttpError)) throw err;

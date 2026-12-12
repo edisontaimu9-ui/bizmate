@@ -319,7 +319,7 @@ async function handleInboundMessage(env, account, message, contacts) {
       conversation: result.conversation,
       whatsappNumber,
       customerName: contactName,
-      text: `NEW ORDER #${result.orderPlaced.order_no}: ${result.orderPlaced.items} item${result.orderPlaced.items === 1 ? "" : "s"}, ${money(result.orderPlaced.total, result.orderPlaced.currency)}. Open the Orders page to confirm it.`,
+      text: `NEW ORDER #${result.orderPlaced.order_no}: ${result.orderPlaced.items} item${result.orderPlaced.items === 1 ? "" : "s"}, ${money(result.orderPlaced.total, result.orderPlaced.currency)}. Open the Orders page to confirm it`,
     }); // never throws
   }
 
