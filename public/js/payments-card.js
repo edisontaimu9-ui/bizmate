@@ -20,6 +20,10 @@ function show(d) {
   $("pay-connect").textContent = a ? "Reconnect" : "Connect";
   $("pay-check").hidden = !a;
   $("pay-off").hidden = !a;
+  // G6c: owner switch. Off hides "Pay online now" at checkout and the staff Send payment link button.
+  $("pay-switch").hidden = !ok;
+  $("pay-switch").textContent = d.online_enabled === false ? "Online payment: off (tap to turn on)" : "Online payment: on (tap to turn off)";
+  $("pay-switch").dataset.on = d.online_enabled === false ? "0" : "1";
 }
 
 async function run(fn) {
@@ -36,6 +40,11 @@ $("pay-check").addEventListener("click", () => run(async () => {
   const d = await apiFetch(`${PATH}/check`, { method: "POST" });
   show(d);
   $("pay-msg").textContent = d.result === "ok" ? "The connection works." : d.result === "refused" ? "PayChangu refused it." : "Could not check right now.";
+}));
+$("pay-switch").addEventListener("click", () => run(async () => {
+  const on = $("pay-switch").dataset.on !== "1";
+  show(await apiFetch(PATH, { method: "PATCH", body: { enabled: on } }));
+  $("pay-msg").textContent = on ? "Online payment is on." : "Online payment is off. Customers no longer see Pay online now.";
 }));
 let armed = false;
 $("pay-off").addEventListener("click", () => run(async () => {

@@ -9,6 +9,7 @@ import { pushToBusiness } from "../lib/webpush.js";
 import { profileLabel, searchProfiles } from "../lib/customerProfile.js";
 import { reorderPlan } from "../lib/purchases.js";
 import { isCodMethod } from "../lib/paymentInfo.js";
+import { onlineAvailable, sendPayLink } from "../lib/orderPay.js";
 import {
   ORDER_STATUSES, STAFF_PAYMENT_STATUSES, isUuid, cleanLines, priceLines, cleanDetails, checkMinimum, cleanSettingsPatch, nextStatuses,
 } from "../lib/orders.js";
@@ -111,7 +112,22 @@ export async function getOrderRoute(request, env, params) {
   const a = await staff(request, env);
   if (!isUuid(params.id)) throw new HttpError("Order not found", 404);
   const o = seen(a, await orderDetail(env, a.businessId, params.id));
-  return json({ ...o, next_statuses: nextFor(a, o.status) });
+  // G6c: show "Send payment link" only when it can work (online payment on, unpaid, MWK, not cancelled, has a chat).
+  const can_pay_link = o.payment_status === "unpaid" && o.status !== "cancelled" && o.currency === "MWK" && !!o.conversation_id && (await onlineAvailable(env, a.businessId));
+  return json({ ...o, next_statuses: nextFor(a, o.status), can_pay_link });
+}
+
+// POST /api/orders/:id/payment-link (G6c). Owner, manager, or the agent the order is assigned to.
+export async function sendPayLinkRoute(request, env, params) {
+  const a = await staff(request, env);
+  if (!isUuid(params.id)) throw new HttpError("Order not found", 404);
+  seen(a, await loadOrder(env, a.businessId, params.id));
+  await assertFeature(env, a.businessId, "orders");
+  const settings = await requireOn(env, a.businessId);
+  const r = await sendPayLink(env, a.businessId, params.id, settings);
+  await recordActivity(env, a.businessId, a.uid, "order_pay_link", { detail: { sent: r.told } });
+  const o = await orderDetail(env, a.businessId, params.id);
+  return json({ ...o, next_statuses: nextFor(a, o.status), can_pay_link: true, url: r.url, told: r.told, notice: r.told ? "Payment link sent to the customer." : `Link made but not sent: ${r.detail}.` });
 }
 
 // GET /api/order-customers?q=  (who the order is for)

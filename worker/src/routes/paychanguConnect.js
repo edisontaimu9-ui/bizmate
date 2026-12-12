@@ -1,12 +1,15 @@
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness, OWNER } from "../middleware/requireBusiness.js";
 import { json, HttpError } from "../lib/http.js";
+import { recordActivity } from "../lib/activity.js";
 import { selectOne } from "../lib/db.js";
 import { decryptSecret } from "../lib/credentials.js";
 import { verifyWebhookSignature } from "../lib/paychangu.js";
-import { settleOrderPayment } from "../lib/orderPay.js";
+import { settleOrderPayment, setOnlineSwitch, onlineSwitch } from "../lib/orderPay.js";
 import { apiOrigin, appOrigin } from "./billing.js";
 import { startConnect, holdToken, pendingConnect, confirmConnect, cancelConnect, connectStatus, checkConnect, disconnect } from "../lib/paychanguConnect.js";
+
+const status = async (env, businessId) => ({ ...(await connectStatus(env, businessId)), online_enabled: await onlineSwitch(env, businessId) });
 
 async function owner(request, env) {
   const { uid } = await requireAuth(request, env);
@@ -16,11 +19,21 @@ async function owner(request, env) {
 export async function getConnect(request, env) {
   const { businessId } = await owner(request, env);
   try {
-    return json(await connectStatus(env, businessId));
+    return json(await status(env, businessId));
   } catch (err) {
     console.error("connect status failed", err instanceof Error ? err.message : String(err));
     throw new HttpError("Payments connection is not set up yet", 503);
   }
+}
+
+// G6c: the owner's on/off switch for online payment. PATCH { enabled: true|false }.
+export async function patchConnect(request, env) {
+  const { uid, businessId } = await owner(request, env);
+  const b = await request.json().catch(() => ({}));
+  if (typeof b.enabled !== "boolean") throw new HttpError("enabled must be true or false", 422);
+  await setOnlineSwitch(env, businessId, b.enabled);
+  await recordActivity(env, businessId, uid, "online_pay_set", { detail: { enabled: b.enabled } });
+  return json(await status(env, businessId));
 }
 
 export async function postConnect(request, env) {
@@ -30,13 +43,13 @@ export async function postConnect(request, env) {
 
 export async function postConnectCheck(request, env) {
   const { businessId } = await owner(request, env);
-  return json({ result: await checkConnect(env, businessId), ...(await connectStatus(env, businessId)) });
+  return json({ result: await checkConnect(env, businessId), ...(await status(env, businessId)) });
 }
 
 export async function deleteConnect(request, env) {
   const { businessId } = await owner(request, env);
   await disconnect(env, businessId);
-  return json(await connectStatus(env, businessId));
+  return json(await status(env, businessId));
 }
 
 const SAFE = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };

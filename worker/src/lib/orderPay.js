@@ -1,4 +1,5 @@
 import { query, selectOne } from "./db.js";
+import { HttpError } from "./http.js";
 import { decryptSecret } from "./credentials.js";
 import { paychanguRequest, toAmount } from "./paychangu.js";
 import { connectMode, connectAvailable } from "./paychanguConnect.js";
@@ -19,11 +20,28 @@ async function account(env, businessId) {
 }
 const token = (env, a) => decryptSecret(env, a.access_token_enc, `${a.business_id}:paychangu_token`);
 
-// False before db/g6.sql has run.
+// G6c: the owner's on/off switch. On when never set, and on before db/g6c.sql has run (so nothing changes until then).
+export async function onlineSwitch(env, businessId) {
+  try {
+    const [r] = await query(env, "select paychangu_enabled from commerce_settings where business_id = $1::uuid", [businessId]);
+    return !r || r.paychangu_enabled !== false;
+  } catch { return true; }
+}
+export async function setOnlineSwitch(env, businessId, on) {
+  try {
+    await query(env, "insert into commerce_settings (business_id, paychangu_enabled) values ($1::uuid, $2::boolean) on conflict (business_id) do update set paychangu_enabled = $2::boolean, updated_at = now()", [businessId, !!on]);
+  } catch (err) {
+    console.error("online switch failed", err instanceof Error ? err.message : String(err));
+    throw new HttpError("The online payment switch is not set up yet", 503);
+  }
+}
+
+// False before db/g6.sql has run, when not connected, or when the owner turned online payment off.
 export async function onlineAvailable(env, businessId) {
   try {
     await query(env, "select 1 from payment_transactions limit 1");
-    return !!(await account(env, businessId));
+    if (!(await account(env, businessId))) return false;
+    return await onlineSwitch(env, businessId);
   } catch { return false; }
 }
 
@@ -87,4 +105,21 @@ export async function settleOrderPayment(env, txRef, businessId = null) {
 export async function sweepOrderPayments(env) {
   const rows = await query(env, "select tx_ref from payment_transactions where status = 'pending' and created_at > now() - interval '1 day' and created_at < now() - interval '5 minutes' and (checked_at is null or checked_at < now() - interval '10 minutes') order by checked_at nulls first limit 2");
   for (const r of rows) await settleOrderPayment(env, r.tx_ref);
+}
+
+// G6c: staff send a payment link for an unpaid order, in the chat the order belongs to (free text inside
+// 24 hours, the owner's Utility template outside, both handled by notifyOrder). Amount only from the orders table.
+export async function sendPayLink(env, businessId, orderId, settings) {
+  if (!(await onlineAvailable(env, businessId))) throw new HttpError("Online payment is off or PayChangu is not connected", 409);
+  const o = await loadOrder(env, businessId, orderId);
+  if (!o) throw new HttpError("Order not found", 404);
+  if (o.status === "cancelled") throw new HttpError("This order is cancelled", 409);
+  if (o.payment_status !== "unpaid") throw new HttpError("Only an unpaid order can get a payment link", 409);
+  if (o.currency !== "MWK") throw new HttpError("Online payment is for MWK orders only", 409);
+  const [n] = await query(env, "select count(*)::int as c from payment_transactions where order_id = $1::uuid and business_id = $2::uuid and created_at > now() - interval '1 hour'", [o.id, businessId]);
+  if (n.c >= 5) throw new HttpError("Too many payment links for this order. Try again in an hour.", 429);
+  const url = await orderPayLink(env, businessId, o.id);
+  if (!url) throw new HttpError("The payment link could not be made. Check Settings, Payments.", 502);
+  const told = await notifyOrder(env, businessId, o, "pay_link", settings, { url });
+  return { url, told: !!(told && told.told), detail: told ? told.detail : "Customer updates are off for this business" };
 }

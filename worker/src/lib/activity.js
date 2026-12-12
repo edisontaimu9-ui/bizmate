@@ -8,7 +8,7 @@ const KEEP = 500;
 export const ACTIONS = [
   "invite_created", "invite_revoked", "member_joined", "role_changed", "member_removed",
   "chats_moved", "routing_changed", "availability_set", "numbers_set", "channels_set",
-  "customers_merged", "customers_unmerged", "customers_auto_linked", "assistant_set", "commerce_set", "order_assigned", "handoff_set",
+  "customers_merged", "customers_unmerged", "customers_auto_linked", "assistant_set", "commerce_set", "order_assigned", "handoff_set", "order_pay_link", "online_pay_set",
 ];
 
 // Never throws: a logging problem must not undo or block the change itself.

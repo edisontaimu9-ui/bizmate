@@ -23,9 +23,10 @@ export const NOTIFY_LABEL = {
   delivered: "Delivered", cancelled: "Cancelled", paid: "Payment received", tracking: "Tracking note",
 };
 // F7: two more messages with their own switches (cod_confirm, remind_enabled), not part of the status list.
-export const FEATURE_KEYS = ["cod_ask", "payment_reminder"];
+export const FEATURE_KEYS = ["cod_ask", "payment_reminder", "pay_link"];
 NOTIFY_LABEL.cod_ask = "Cash on delivery question";
 NOTIFY_LABEL.payment_reminder = "Payment reminder";
+NOTIFY_LABEL.pay_link = "Payment link"; // G6c, sent by staff, no switch of its own
 export const DEFAULT_NOTIFY = ["placed", "confirmed", "out_for_delivery", "delivered", "cancelled"];
 const TEMPLATE_NAME_RE = /^[a-z0-9_]{1,100}$/;
 
@@ -48,7 +49,7 @@ function itemsSummary(items) {
 const isPickup = (o) => !String(o.delivery_address || "").trim();
 
 // The sentence for one update. One line, no line breaks (a template variable cannot hold any).
-export function notifyText(key, order, { business = "", items = [], pay = [] } = {}) {
+export function notifyText(key, order, { business = "", items = [], pay = [], url = "" } = {}) {
   const no = order.order_no;
   const name = String(order.customer_name || "").split(" ")[0];
   const track = String(order.tracking_note || "").replace(/\s+/g, " ").trim();
@@ -65,6 +66,7 @@ export function notifyText(key, order, { business = "", items = [], pay = [] } =
     case "paid": return `We received your payment for order #${no}. Thank you.`;
     case "tracking": return `Update on your order #${no}: ${track}`;
     case "cod_ask": return codQuestion(order);
+    case "pay_link": return url ? `Hi${name ? " " + name : ""}, here is the link to pay for order #${no} (${money(order.total, order.currency)}): ${url}` : "";
     case "payment_reminder":
       return `Hi${name ? " " + name : ""}, a friendly reminder: order #${no} (${money(order.total, order.currency)}) is not paid yet.${pay.length ? " You can pay by: " + pay.join(", ") + "." : ""} Reply here once you have paid, or if you need help.`;
     default: return "";
@@ -76,7 +78,7 @@ export async function loadNotify(env, businessId, given, key) {
   if (!row || !row.enabled) return null;
   // F7: the cash on delivery question and payment reminders have their own switches.
   if (FEATURE_KEYS.includes(key)) {
-    if (!(key === "cod_ask" ? row.cod_confirm : row.remind_enabled)) return null;
+    if (key !== "pay_link" && !(key === "cod_ask" ? row.cod_confirm : row.remind_enabled)) return null;
     return { keys: new Set([key]), template: String(row.notify_template || "").trim() };
   }
   if (!row.notify_customers) return null;
@@ -93,11 +95,11 @@ async function logNotify(env, businessId, order, key, told, detail) {
 }
 
 // Sends one update about an order. Returns { told, detail } or null when notifying is off for this update.
-export async function notifyOrder(env, businessId, order, key, given) {
+export async function notifyOrder(env, businessId, order, key, given, extra = {}) {
   try {
     const cfg = await loadNotify(env, businessId, given, key);
     if (!cfg || !cfg.keys.has(key)) return null;
-    if (key !== "tracking" && key !== "payment_reminder") {
+    if (key !== "tracking" && key !== "payment_reminder" && key !== "pay_link") {
       const dup = await query(env, "select 1 from order_events where order_id = $1::uuid and kind = 'notify' and to_value = $2::text and detail like 'Told the customer%' limit 1", [order.id, key]);
       if (dup[0]) return null; // this update was already sent
     }
@@ -112,7 +114,7 @@ export async function notifyOrder(env, businessId, order, key, given) {
     let business = "";
     if (key === "delivered") business = String(((await selectOne(env, "businesses", { id: businessId })) || {}).name || "");
     const pay = key === "payment_reminder" ? await paymentLines(env, businessId) : [];
-    const text = notifyText(key, order, { business, items, pay });
+    const text = notifyText(key, order, { business, items, pay, url: extra.url || "" });
     if (!text) return null;
 
     const channel = channelOf(conv);

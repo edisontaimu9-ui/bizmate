@@ -1,4 +1,4 @@
-import { getConnect, postConnect, postConnectCheck, deleteConnect, connectCallback, connectConfirmPage, connectConfirm, connectWebhook, payReturn } from "./routes/paychanguConnect.js";
+import { getConnect, patchConnect, postConnect, postConnectCheck, deleteConnect, connectCallback, connectConfirmPage, connectConfirm, connectWebhook, payReturn } from "./routes/paychanguConnect.js";
 import { listContacts, createContact, updateContact, importContacts } from "./routes/contacts.js";
 import { listTemplates } from "./routes/templates.js";
 import { sendTemplate } from "./routes/templateSend.js";
@@ -45,7 +45,7 @@ import { listKeywordRules, createKeywordRule, updateKeywordRule, deleteKeywordRu
 import { listFlows, createFlow, updateFlow, deleteFlow } from "./routes/flows.js";
 import { getBookingSettings, updateBookingSettings, listAppointments, updateAppointment } from "./routes/appointments.js";
 import { listLeads } from "./routes/leads.js";
-import { getCommerceSettings, patchCommerceSettings, listOrdersRoute, getOrderRoute, createOrderRoute, patchOrderRoute, searchOrderCustomers, waitingOrdersRoute, reorderRoute } from "./routes/orders.js";
+import { getCommerceSettings, patchCommerceSettings, listOrdersRoute, getOrderRoute, createOrderRoute, patchOrderRoute, sendPayLinkRoute, searchOrderCustomers, waitingOrdersRoute, reorderRoute } from "./routes/orders.js";
 import { assist } from "./routes/assist.js";
 import { extractProducts } from "./routes/catalogue.js";
 import { getShopify, postShopifyConnect, deleteShopify, postShopifyImport } from "./routes/shopify.js";
@@ -137,6 +137,7 @@ const routes = [
   ["POST", "/api/orders", createOrderRoute],
   ["GET", "/api/orders/:id", getOrderRoute],
   ["PATCH", "/api/orders/:id", patchOrderRoute],
+  ["POST", "/api/orders/:id/payment-link", sendPayLinkRoute],
 
   ["GET", "/api/catalog-settings", getCatalogSettings],
   ["PATCH", "/api/catalog-settings", updateCatalogSettings],
@@ -295,6 +296,7 @@ const routes = [
   ["GET", "/api/payments/paychangu", getConnect],
   ["POST", "/api/payments/paychangu/connect", postConnect],
   ["POST", "/api/payments/paychangu/check", postConnectCheck],
+  ["PATCH", "/api/payments/paychangu", patchConnect],
   ["DELETE", "/api/payments/paychangu", deleteConnect],
   ["GET", "/connect/paychangu/callback", connectCallback],
   ["GET", "/connect/paychangu/confirm", connectConfirmPage],

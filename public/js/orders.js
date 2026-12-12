@@ -414,6 +414,7 @@ function renderDetail(el, o) {
     <div class="ord-actions"><button type="button" class="small-btn secondary-btn" data-role="save-note">Save note</button></div>
     <div class="ord-actions" data-role="steps"></div>
     <div class="ord-actions" data-role="pay"></div>
+    ${o.can_pay_link ? '<div class="ord-actions"><button type="button" class="small-btn secondary-btn" data-role="paylink">Send payment link</button></div><div class="item-meta" data-role="linkout"></div>' : ""}
     <label style="margin-top:10px">Payment reference (the mobile money or bank transaction reference; never a card, phone or account number)</label>
     <input type="text" maxlength="80" data-role="ref" value="${esc(o.payment_reference)}" />
     <div class="ord-actions"><button type="button" class="small-btn secondary-btn" data-role="save-ref">Save reference</button></div>
@@ -467,6 +468,26 @@ function renderDetail(el, o) {
       pay.appendChild(b);
     }
   }
+  const pl = el.querySelector('[data-role="paylink"]');
+  if (pl) pl.addEventListener("click", async () => {
+    err.classList.remove("visible");
+    pl.disabled = true;
+    try {
+      const r = await apiFetch(`/api/orders/${o.id}/payment-link`, { method: "POST" });
+      renderDetail(el, r);
+      el.querySelector('[data-role="notice"]').textContent = r.notice || "";
+      // Not sent (window closed, no template): staff can copy the link and send it themselves.
+      if (!r.told && r.url) {
+        const out = el.querySelector('[data-role="linkout"]');
+        if (out) out.innerHTML = `Link: <input type="text" readonly value="${esc(r.url)}" />`;
+      }
+      loadOrders();
+    } catch (e) {
+      pl.disabled = false;
+      err.textContent = e.message;
+      err.classList.add("visible");
+    }
+  });
   el.querySelector('[data-role="save-ref"]').addEventListener("click", () => send({ payment_reference: el.querySelector('[data-role="ref"]').value }));
   const codOk = el.querySelector('[data-role="cod-ok"]');
   if (codOk) codOk.addEventListener("click", () => { if (confirm("Record that the customer confirmed this cash on delivery order?")) send({ cod_confirmed: true }); });
