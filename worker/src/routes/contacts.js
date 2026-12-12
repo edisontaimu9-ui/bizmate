@@ -5,6 +5,7 @@ import { json, HttpError } from "../lib/http.js";
 import { normalizePhone } from "../lib/phone.js";
 import { loadCommerce } from "../lib/orderStore.js";
 import { purchaseStatsMap } from "../lib/purchases.js";
+import { emitEvent, customerData } from "../lib/webhooks.js";
 
 const MAX_CONTACTS = 5000;
 const MAX_TAGS = 20;
@@ -128,6 +129,7 @@ export async function createContact(request, env) {
   if (body.hasConsent === true) Object.assign(row, consentPatch("opted_in", now));
   try {
     const created = await insertOne(env, "customers", row);
+    await emitEvent(env, businessId, "customer.created", customerData(created, "contacts")); // never throws
     return json({ ...created, created: true });
   } catch (err) {
     const raced = await selectOne(env, "customers", filters);

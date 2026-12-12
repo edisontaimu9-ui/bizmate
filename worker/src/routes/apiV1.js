@@ -12,6 +12,7 @@ import { loadVerifiedTemplates } from "./templates.js";
 import { sendOne as sendTemplateOne } from "./templateSend.js";
 import { apiErr, reader, writer, decodeCursor, pageLimit, listBody, oneOf, uuidParam, clip, rejectUnknown, UUID_RE } from "../lib/apiV1.js";
 import { buildOpenApi } from "../lib/openapi.js";
+import { emitEvent, customerData } from "../lib/webhooks.js";
 
 // I2: public API v1. Business always comes from the API key (requireApiKey), never from the request.
 const num = (v) => (v === null || v === undefined ? v : Number(v));
@@ -85,6 +86,7 @@ const upsertCustomer = writer(async ({ env, k, body }) => {
   if (opt === "opted_out") Object.assign(data, { opt_in_status: "opted_out", opted_out_at: now });
   try {
     const created = await insertOne(env, "customers", data);
+    await emitEvent(env, k.businessId, "customer.created", customerData(created, "api")); // never throws
     return { status: 201, body: { data: { ...customerView(created), created: true } } };
   } catch (err) {
     const raced = await selectOne(env, "customers", filters);

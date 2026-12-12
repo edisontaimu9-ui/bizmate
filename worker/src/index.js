@@ -1,5 +1,6 @@
 import { getKeys, postKey, deleteKey, v1Ping } from "./routes/apiKeys.js";
 import { V1_ROUTES, v1Openapi } from "./routes/apiV1.js";
+import { getWebhooks, postWebhook, patchWebhook, removeWebhook, testWebhook, webhookDeliveries } from "./routes/webhooks.js";
 import { getConnect, patchConnect, postConnect, postConnectCheck, deleteConnect, connectCallback, connectConfirmPage, connectConfirm, connectWebhook, payReturn } from "./routes/paychanguConnect.js";
 import { listContacts, createContact, updateContact, importContacts } from "./routes/contacts.js";
 import { listTemplates } from "./routes/templates.js";
@@ -302,6 +303,13 @@ const routes = [
   ["GET", "/api/v1/ping", v1Ping],
   // I2: public API v1 (list lives in routes/apiV1.js, also feeds the OpenAPI file).
   ["GET", "/api/v1/openapi.json", v1Openapi],
+  // I3: outgoing webhooks (owner, Firebase login).
+  ["GET", "/api/developer/webhooks", getWebhooks],
+  ["POST", "/api/developer/webhooks", postWebhook],
+  ["PATCH", "/api/developer/webhooks/:id", patchWebhook],
+  ["DELETE", "/api/developer/webhooks/:id", removeWebhook],
+  ["POST", "/api/developer/webhooks/:id/test", testWebhook],
+  ["GET", "/api/developer/webhooks/:id/deliveries", webhookDeliveries],
   ...V1_ROUTES.map(([m, p, h]) => [m, p, h]),
   ["GET", "/api/payments/paychangu", getConnect],
   ["POST", "/api/payments/paychangu/connect", postConnect],

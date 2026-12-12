@@ -23,6 +23,10 @@ import { recordSource } from "./source.js";
 import { assistantEnabled } from "./channelSettings.js";
 import { withPurchaseHistory } from "./buyingInsights.js";
 import { aiQuota, countAiReply, alertLimitReached, LIMIT_REPLY } from "./aiUsage.js";
+import { emitEvent } from "./webhooks.js";
+
+// I3: webhook events from the chat pipeline (never throw).
+const emitHandoff = (env, businessId, conversation, reason) => emitEvent(env, businessId, "handoff.requested", { conversation_id: conversation.id, customer_id: conversation.customer_id, channel: conversation.channel || "whatsapp", reason });
 
 const MAX_HISTORY_MESSAGES = 12;
 const MAX_LLM_MESSAGE_CHARS = 1500; // per history entry sent to the LLM (stored text is untouched)
@@ -125,6 +129,8 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
       last_message_at: new Date().toISOString(),
     });
 
+    await emitEvent(env, businessId, "message.received", { message_id: customerMessage.id, conversation_id: conversation.id, customer_id: customer.id, channel: conversation.channel || channel, text: String(text || "").slice(0, 1000) });
+
     // E4: where this customer and this chat came from (see lib/source.js).
     await recordSource(env, businessId, { customer, conversation, channel, source });
 
@@ -176,6 +182,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
   // Until orders are placed from chat (F3) this is how a cart is handled.
   if (handoff && handoff.reply) {
     await updateOne(env, "conversations", { id: conversation.id }, { status: "human" });
+    await emitHandoff(env, businessId, conversation, "cart");
     const ack = await insertOne(env, "messages", { business_id: businessId, conversation_id: conversation.id, sender: "assistant", text: handoff.reply });
     const ackUpdates = { last_message_preview: handoff.reply.slice(0, 200), last_message_at: new Date().toISOString() };
     await updateOne(env, "conversations", { id: conversation.id }, ackUpdates);
@@ -188,6 +195,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
   // they already do for a chat in human mode. A read problem counts as "on" (see channelSettings.js).
   if (!(await assistantEnabled(env, businessId, channel))) {
     await updateOne(env, "conversations", { id: conversation.id }, { status: "human" });
+    await emitHandoff(env, businessId, conversation, "assistant_off");
     const afterOff = await autoRoute(env, businessId, { ...conversation, status: "human" }); // never throws
     return { conversation: afterOff, customerMessage, assistantMessage: null, assistantOff: true };
   }
@@ -281,7 +289,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
       await updateOne(env, "conversations", { id: conversation.id }, updates);
       await countKeywordHit(env, rule.id);
       let after = { ...conversation, ...updates };
-      if (rule.handoff) after = await autoRoute(env, businessId, after); // never throws
+      if (rule.handoff) { await emitHandoff(env, businessId, conversation, "keyword_rule"); after = await autoRoute(env, businessId, after); } // never throws
       return { conversation: after, customerMessage, assistantMessage, keywordRuleId: rule.id };
     }
 
@@ -462,6 +470,7 @@ export async function answerWithAssistant(env, businessId, conversation, custome
   if (result.needsHuman && !whileWaiting) conversationUpdates.status = "human";
   if (alertTeam) conversationUpdates.human_alerted = true;
   await updateOne(env, "conversations", { id: conversation.id }, conversationUpdates);
+  if (alertTeam) await emitHandoff(env, businessId, conversation, "assistant"); // the first time only, like the customer notice
   let afterReply = { ...conversation, ...conversationUpdates };
   if (result.needsHuman && !whileWaiting) afterReply = await autoRoute(env, businessId, afterReply); // never throws
 

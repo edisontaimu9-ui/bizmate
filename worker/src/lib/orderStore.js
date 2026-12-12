@@ -1,4 +1,5 @@
 import { syncStockStates } from "./stockSync.js";
+import { emitEvent, orderData } from "./webhooks.js";
 import { query, selectOne, insertOne, updateOne } from "./db.js";
 import { HttpError } from "./http.js";
 import { OPEN_STATUSES, canMove } from "./orders.js";
@@ -88,6 +89,7 @@ export async function insertOrder(env, o) {
   ]);
   const r = rows[0] || {};
   if (r.id) {
+    await emitEvent(env, o.businessId, "order.created", async () => orderData(await loadOrder(env, o.businessId, r.id))); // never throws
     await syncStockStates(env, o.businessId); // F10: a product that just hit 0 becomes unavailable now, not on the next tick
     return { id: r.id, order_no: Number(r.order_no) };
   }
@@ -139,6 +141,7 @@ export async function moveOrder(env, businessId, order, to, actorUid) {
   if (!canMove(order.status, to)) throw new HttpError(`An order that is ${order.status.replace(/_/g, " ")} cannot become ${to.replace(/_/g, " ")}`, 409);
   const rows = await query(env, MOVE_SQL, [order.id, businessId, to, order.status, actorUid]);
   if (!rows[0] || !rows[0].id) throw new HttpError("Someone else just changed this order. Reload and try again.", 409);
+  await emitEvent(env, businessId, "order.status_changed", () => ({ ...orderData({ ...order, status: to }), previous_status: order.status })); // never throws
   if (to === "cancelled") await syncStockStates(env, businessId); // F10: the stock came back, so a sold out product may be sellable again
 }
 

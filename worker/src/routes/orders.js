@@ -6,6 +6,7 @@ import { json, HttpError } from "../lib/http.js";
 import { recordActivity } from "../lib/activity.js";
 import { notifyOrder } from "../lib/orderNotify.js";
 import { pushToBusiness } from "../lib/webpush.js";
+import { emitEvent, orderData } from "../lib/webhooks.js";
 import { profileLabel, searchProfiles } from "../lib/customerProfile.js";
 import { reorderPlan } from "../lib/purchases.js";
 import { isCodMethod } from "../lib/paymentInfo.js";
@@ -240,6 +241,7 @@ export async function patchOrderRoute(request, env, params) {
     await updateOne(env, "orders", { id: order.id, business_id: a.businessId }, { ...fields, updated_at: new Date().toISOString() });
     if (fields.payment_status) await logOrderEvent(env, a.businessId, order.id, "payment", { from: order.payment_status, to: fields.payment_status, detail: fields.payment_reference ? `Reference: ${fields.payment_reference}` : "", actorUid: a.uid });
     else if ("payment_reference" in fields && fields.payment_reference !== order.payment_reference) await logOrderEvent(env, a.businessId, order.id, "payment", { from: order.payment_status, to: order.payment_status, detail: fields.payment_reference ? `Reference: ${fields.payment_reference}` : "Reference cleared", actorUid: a.uid });
+    if (fields.payment_status === "paid") await emitEvent(env, a.businessId, "order.paid", () => ({ ...orderData({ ...order, ...fields, payment_status: "paid" }), paid_via: "staff", reference: fields.payment_reference || null })); // never throws
     if (fields.cod_confirmed_at) await logOrderEvent(env, a.businessId, order.id, "cod", { detail: "Staff recorded that the customer confirmed cash on delivery", actorUid: a.uid });
     if ("tracking_note" in fields && fields.tracking_note !== order.tracking_note) await logOrderEvent(env, a.businessId, order.id, "tracking", { detail: fields.tracking_note || "Cleared", actorUid: a.uid });
   }

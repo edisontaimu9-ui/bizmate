@@ -1,3 +1,4 @@
+import { emitEvent } from "./webhooks.js";
 import { selectMany, selectOne, insertOne, updateOne, query } from "./db.js";
 import { normalizeText, matchKeywordRule } from "./keywordReply.js";
 
@@ -142,6 +143,7 @@ async function continueFlow(env, businessId, conversation, flow, session, text) 
       ...(lead ? { lead_score: score, lead_status: status, lead_flow: flow.name, lead_at: now } : {}),
     });
     await query(env, "UPDATE flows SET completions = completions + 1 WHERE id = $1", [flow.id]);
+    if (lead) await emitEvent(env, businessId, "lead.captured", { customer_id: conversation.customer_id, conversation_id: conversation.id, flow: flow.name, score: lead.score, status: lead.status, answers }); // never throws
   } catch (err) {
     console.error("flow save failed", err instanceof Error ? err.message : String(err));
   }

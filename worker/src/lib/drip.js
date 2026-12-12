@@ -1,3 +1,4 @@
+import { runWebhookDeliveries } from "./webhooks.js";
 import { hasFeature } from "./planFeatures.js";
 import { query, updateOne } from "./db.js";
 import { noteFailure, pushFailures } from "./webpush.js";
@@ -37,6 +38,11 @@ export async function runDueWork(env) {
     await runDueReminders(env); // follow-up reminders for staff, never throws
   } catch (err) {
     console.error("reminders failed", msg(err));
+  }
+  try {
+    await runWebhookDeliveries(env); // I3: a few outgoing webhooks per tick, never throws
+  } catch (err) {
+    console.error("webhook deliveries failed", msg(err));
   }
   const budget = tickBudget(env);
   const deadline = Date.now() + TICK_SECONDS * 1000;

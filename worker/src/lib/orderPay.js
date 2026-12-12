@@ -6,6 +6,7 @@ import { connectMode, connectAvailable } from "./paychanguConnect.js";
 import { logOrderEvent, loadOrder } from "./orderStore.js";
 import { notifyOrder } from "./orderNotify.js";
 import { pushToBusiness } from "./webpush.js";
+import { emitEvent, orderData } from "./webhooks.js";
 
 // G6b: customers pay orders into the tenant's own PayChangu. Tenant token only, never BizMate's key.
 export const ONLINE_LABEL = "Pay online now";
@@ -90,6 +91,7 @@ export async function settleOrderPayment(env, txRef, businessId = null) {
   if (!done?.claimed) return "paid";
   const o = await loadOrder(env, t.business_id, t.order_id);
   await logOrderEvent(env, t.business_id, o.id, "payment", { to: "paid", detail: `Paid online (PayChangu). Reference: ${ref}` });
+  if (done.order_id) await emitEvent(env, t.business_id, "order.paid", () => ({ ...orderData(o), payment_status: "paid", paid_via: "online", reference: ref })); // never throws
   const note = !done.order_id ? "was paid online but already marked paid. Check for a double payment."
     : o.status === "cancelled" ? "was cancelled but has been paid online. Refund the customer." : "was paid online.";
   if (done.order_id && o.status !== "cancelled") {

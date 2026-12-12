@@ -1,3 +1,4 @@
+import { emitEvent, customerData } from "./webhooks.js";
 import { query, selectOne, selectMany, insertOne, updateOne } from "./db.js";
 import { defaultNumberForBusiness } from "./numberLookup.js";
 import { normalizePhone } from "./phone.js";
@@ -12,7 +13,9 @@ export async function findOrCreateCustomer(env, businessId, whatsappNumber, name
   if (existing) return existing;
 
   try {
-    return await insertOne(env, "customers", { ...filters, name: name || null });
+    const made = await insertOne(env, "customers", { ...filters, name: name || null });
+    await emitEvent(env, businessId, "customer.created", customerData(made, "chat")); // never throws
+    return made;
   } catch (err) {
     const raced = await selectOne(env, "customers", filters);
     if (raced) return raced;
@@ -36,6 +39,7 @@ export async function findOrCreateCustomerByIdentity(env, businessId, channel, e
       external_id: externalId,
       display_name: name || null,
     });
+    await emitEvent(env, businessId, "customer.created", customerData(customer, "chat")); // never throws
     return customer;
   } catch (err) {
     // Lost the race: another delivery created this identity first. Drop our empty customer, use theirs.
