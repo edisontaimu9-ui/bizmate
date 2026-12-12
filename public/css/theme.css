@@ -73,7 +73,7 @@ html[data-theme="dark"] .assign-badge.mine { background: #1d2e2b; color: var(--t
 /* Page cards and pills that hardcoded a light background in their own <style> block.
    Without these the dark theme put light text on white (Billing, Dashboard channel card, Sales, Orders).
    Add any new page-level card class here too. */
-html[data-theme="dark"] :is(.bl-card, .bl-plan, .cs, .sl-card, .sl-tile) { background: var(--surface); }
+html[data-theme="dark"] :is(.bl-card, .bl-plan, .cs, .sl-card, .sl-tile, .ig-card) { background: var(--surface); }
 html[data-theme="dark"] .bl-plan.current { border-color: var(--teal-dark); box-shadow: 0 0 0 1px var(--teal-dark); }
 html[data-theme="dark"] .bl-status,
 html[data-theme="dark"] .bl-note:not(:empty) { background: #1d2e2b; color: var(--teal-dark); }

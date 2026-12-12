@@ -96,6 +96,16 @@
     else nav.appendChild(salesLink);
   }
 
+  // I6: the Integrations link, after WhatsApp. Agents never see it (not in AGENT_PAGES) and the API refuses them anyway.
+  if (!nav.querySelector('a[href="integrations.html"]')) {
+    var igLink = document.createElement("a");
+    igLink.href = "integrations.html";
+    igLink.textContent = "Integrations";
+    var afterWa = nav.querySelector('a[href="whatsapp.html"]');
+    if (afterWa && afterWa.nextSibling) nav.insertBefore(igLink, afterWa.nextSibling);
+    else nav.appendChild(igLink);
+  }
+
   var teamLink = null;
   function apply(role, fresh) {
     // Hide with display:none and put back with "" so a later, different role
