@@ -1,3 +1,5 @@
+import { usedOf, limitOf } from "./planLimits.js";
+import { monthStart } from "./aiUsage.js";
 import { query, selectOne } from "./db.js";
 import { HttpError } from "./http.js";
 import { createCheckout, verifyPayment, paychanguConfigured, paychanguTestMode } from "./paychangu.js";
@@ -52,6 +54,30 @@ export async function listPayments(env, businessId, limit = 24) {
   );
 }
 
+// G4b-5: what the business has used against its plan. A missing limit is null. Never breaks the page.
+async function usageSummary(env, businessId, sub) {
+  if (!sub) return null;
+  try {
+    const plan = { limits: sub.limits || {} };
+    const [numbers, staff, products, ai] = await Promise.all([
+      usedOf(env, businessId, "numbers"),
+      usedOf(env, businessId, "staff"),
+      usedOf(env, businessId, "products"),
+      query(env, "SELECT replies FROM ai_usage WHERE business_id = $1 AND month = $2", [businessId, monthStart()]),
+    ]);
+    const item = (kind, used) => ({ used, limit: limitOf(plan, kind) });
+    return {
+      ai_replies: item("ai_replies", Number((ai[0] && ai[0].replies) || 0)),
+      products: item("products", products),
+      staff: item("staff", staff),
+      numbers: item("numbers", numbers),
+    };
+  } catch (err) {
+    console.error("usage summary failed", err instanceof Error ? err.message : String(err));
+    return null;
+  }
+}
+
 export async function billingSummary(env, businessId) {
   const sub = await ensureSubscription(env, businessId);
   const [plans, payments] = await Promise.all([listPlans(env), listPayments(env, businessId)]);
@@ -67,6 +93,7 @@ export async function billingSummary(env, businessId) {
     },
     plans,
     payments,
+    usage: await usageSummary(env, businessId, sub),
     checkout: { enabled: paychanguConfigured(env), test_mode: paychanguTestMode(env) },
   };
 }

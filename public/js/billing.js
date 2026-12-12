@@ -77,7 +77,36 @@ export function backNote(code) {
   return "";
 }
 
+// G4b-5: "12 of 300" lines for the current plan.
+const USAGE = [["ai_replies", "AI replies this month"], ["products", "Catalogue items"], ["staff", "Staff accounts and open invites"], ["numbers", "WhatsApp numbers"]];
+
+export function usageLines(usage) {
+  if (!usage) return [];
+  const n = (x) => Number(x).toLocaleString("en-GB");
+  return USAGE.filter(([k]) => usage[k]).map(([k, label]) => {
+    const { used, limit } = usage[k];
+    const none = limit === null || limit === undefined;
+    const note = none ? "" : used > limit ? "Over the limit" : used >= limit ? "Limit reached" : "";
+    return { label, text: none ? n(used) : `${n(used)} of ${n(limit)}`, note, percent: none ? 0 : limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 100 };
+  });
+}
+
+function renderUsage(usage) {
+  const lines = usageLines(usage);
+  $("bl-usage-card").style.display = lines.length ? "" : "none";
+  $("bl-usage").replaceChildren(...lines.map((u) => {
+    const row = el("div", null, "bl-use");
+    const bar = el("div", null, "bl-bar");
+    const fill = el("span", null, u.note ? "full" : "");
+    fill.style.width = u.percent + "%";
+    bar.append(fill);
+    row.append(el("div", `${u.label}: ${u.text}${u.note ? ". " + u.note : ""}`, "bl-sub"), bar);
+    return row;
+  }));
+}
+
 export function render(d) {
+  renderUsage(d.usage);
   const s = d.subscription;
   $("bl-intro").textContent = introText(d);
   $("bl-status").textContent = s ? STATUS[s.status] || s.status : "";

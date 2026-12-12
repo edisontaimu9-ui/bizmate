@@ -18,6 +18,10 @@
     .bl-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px;margin:14px 0}
     .bl-card h3{margin:0 0 6px;font-size:15px}
     .bl-sub{font-size:13px;color:var(--muted)}
+    .bl-use{margin:8px 0}
+    .bl-bar{height:6px;border-radius:3px;background:rgba(127,127,127,.25);margin-top:4px;overflow:hidden}
+    .bl-bar span{display:block;height:100%;background:#0f7a6e}
+    .bl-bar span.full{background:#c2610c}
     .bl-status{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;background:#e6f2f0;color:#0f7a6e;margin-left:6px}
     .bl-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
     .bl-plan{border:1px solid var(--border);border-radius:12px;padding:12px;background:#fff}
@@ -66,12 +70,13 @@
       <div class="error-text" id="bl-error"></div>
       <div id="bl-main" style="display:none">
         <div class="bl-card"><h3>Your plan <span class="bl-status" id="bl-status"></span></h3><div id="bl-current"></div></div>
+        <div class="bl-card" id="bl-usage-card" style="display:none"><h3>Usage</h3><div id="bl-usage"></div></div>
         <div class="bl-card"><h3>Plans</h3><div class="bl-sub" style="margin-bottom:8px" id="bl-intro"></div><div class="bl-plans" id="bl-plans"></div></div>
         <div class="bl-card"><h3>Payment history</h3><div class="bl-scroll"><table class="bl-table" id="bl-payments"></table></div></div>
       </div>
     </div>
   </div>
   <script src="../js/nav.js?v=5"></script>
-  <script type="module" src="../js/billing.js?v=4"></script>
+  <script type="module" src="../js/billing.js?v=5"></script>
 </body>
 </html>
