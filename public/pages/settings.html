@@ -100,6 +100,7 @@
           <label for="dev-name">Key name</label>
           <input type="text" id="dev-name" maxlength="40" placeholder="Zapier, my website..." />
           <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="dev-write" /> Allow changes (write). Off means read only.</label>
+          <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="dev-sandbox" /> Test key. Reads real data, but changes are accepted and dropped (nothing is saved or sent).</label>
           <button type="button" class="tool-btn" id="dev-create">Create key</button>
         </div>
         <div id="dev-new" hidden>
@@ -260,7 +261,7 @@
   <script src="../js/nav.js?v=6"></script>
   <script type="module" src="../js/push-ui.js?v=2"></script>
   <script type="module" src="../js/payments-card.js?v=4"></script>
-  <script type="module" src="../js/developer-card.js?v=2"></script>
+  <script type="module" src="../js/developer-card.js?v=3"></script>
   <script type="module" src="../js/data-download.js?v=1"></script>
   <script type="module" src="../js/webhooks-card.js?v=1"></script>
   <script type="module" src="../js/hooks-card.js?v=3"></script>

@@ -18,7 +18,7 @@ function show(d) {
   list.innerHTML = "";
   for (const k of d.keys) {
     const li = document.createElement("li");
-    li.textContent = `${k.name}: ${k.prefix}... ${k.scopes.includes("write") ? "read and write" : "read only"}, ${k.last_used_at ? "last used " + day(k.last_used_at) : "never used"}. `;
+    li.textContent = `${k.name}: ${k.prefix}... ${k.scopes.includes("write") ? "read and write" : "read only"}${k.sandbox ? ", TEST key" : ""}, ${k.last_used_at ? "last used " + day(k.last_used_at) : "never used"}. `;
     const b = document.createElement("button");
     b.type = "button";
     b.className = "small-btn secondary-btn";
@@ -73,7 +73,8 @@ async function run(fn) {
 
 $("dev-create").addEventListener("click", () => run(async () => {
   $("dev-msg").textContent = "";
-  const d = await apiFetch(PATH, { method: "POST", body: { name: $("dev-name").value, scopes: $("dev-write").checked ? ["read", "write"] : ["read"] } });
+  const d = await apiFetch(PATH, { method: "POST", body: { name: $("dev-name").value, scopes: $("dev-write").checked ? ["read", "write"] : ["read"], sandbox: $("dev-sandbox").checked } });
+  $("dev-sandbox").checked = false;
   $("dev-key").value = d.created.key;
   $("dev-new").hidden = false;
   $("dev-name").value = "";

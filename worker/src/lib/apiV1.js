@@ -115,6 +115,10 @@ export function writer(fn) {
         try { body = JSON.parse(raw); } catch { throw apiErr("The body is not valid JSON", 400, "bad_json"); }
       }
       if (!body || typeof body !== "object" || Array.isArray(body)) throw apiErr("The body must be a JSON object", 400, "bad_json");
+      if (k.sandbox) {
+        // I11b: a test key. The call is read and checked for the headers and body shape above, then dropped: nothing is changed or sent.
+        return json({ data: { sandbox: true, dropped: true, message: "This is a test key. Your request was received and dropped: nothing was changed or sent." } }, 200, { ...NO_STORE, "X-BizMate-Sandbox": "true" });
+      }
       const url = new URL(request.url);
       const hash = await sha256(request.method + " " + url.pathname + " " + JSON.stringify(body));
 

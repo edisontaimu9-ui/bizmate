@@ -48,6 +48,10 @@ The same value with a different body gives 422 `idempotency_mismatch`. Values ar
 A call that failed (4xx or 5xx) gives its value back, so you can fix it and retry with the same value.
 Browsers are not supported (no CORS for this API). Use a server, Apps Script, Zapier, Make or n8n.
 
+## Test keys
+
+When you create a key you can tick **Test key**. A test key reads your real data like any key, but every write (POST or PATCH) is accepted and dropped: nothing is saved, no message is sent, no webhook fires, and the answer is `200 { "data": { "sandbox": true, "dropped": true } }` with the header `X-BizMate-Sandbox: true`. The write scope, the `Idempotency-Key` header and the JSON body shape are still checked, but the fields are not validated, so a test key proves your wiring, not your data. Use a normal key to see real errors.
+
 ## Customers
 
 `GET /api/v1/customers` filters: `phone` (any format), `tag`, `opt_in_status` (`unknown`, `opted_in`, `opted_out`).

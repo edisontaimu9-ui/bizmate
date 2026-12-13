@@ -1103,3 +1103,6 @@ alter table customer_external_ids enable row level security;
 create table if not exists api_request_log (id bigint generated always as identity primary key, business_id uuid not null references businesses(id) on delete cascade, key_id uuid not null references api_keys(id) on delete cascade, method text not null, path text not null, status integer not null, ms integer not null, created_at timestamptz not null default now());
 create index if not exists api_request_log_key_idx on api_request_log (key_id, id desc);
 alter table api_request_log enable row level security;
+
+-- I11b: a test (sandbox) key reads real data but its writes are accepted and dropped.
+alter table api_keys add column if not exists sandbox boolean not null default false;
