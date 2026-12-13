@@ -5,6 +5,7 @@ import { connectStatus } from "./paychanguConnect.js";
 import { apiAllowed, listKeys } from "./apiKeys.js";
 import { listEndpoints } from "./webhooks.js";
 import { listHooks } from "./inboundHooks.js";
+import { hubspotStatus } from "./hubspot.js";
 
 // I6: one read-only overview of every integration. It reuses the status code each existing card
 // already trusts, so nothing here can disagree with those cards. No tokens, keys, secrets or
@@ -99,6 +100,13 @@ async function hooks(env, businessId, allowed) {
   return { state: "connected", summary: `${list.length === 1 ? "1 hook" : `${list.length} hooks`}, ${today} sent today`, last_at: latest(list.map((h) => h.last_used_at)), last_label: "Last used" };
 }
 
+async function hubspot(env, businessId) {
+  const s = await hubspotStatus(env, businessId);
+  if (!s.connected) return { state: "off", summary: "Not connected" };
+  if (s.last_error) return { state: "attention", summary: "Last sync failed, see the card", last_at: s.last_sync_at, last_label: "Last sync" };
+  return { state: "connected", summary: s.pending ? `Connected, ${s.pending} waiting` : "Connected", last_at: s.last_sync_at, last_label: "Last sync" };
+}
+
 // role: owner or manager. Developer cards are owner only, like their routes.
 export async function integrationsOverview(env, businessId, role) {
   const owner = role === "owner";
@@ -114,6 +122,7 @@ export async function integrationsOverview(env, businessId, role) {
   ];
   if (owner) {
     cards.push(
+      safe({ key: "hubspot", group: "CRM", title: "HubSpot", href: "settings.html", link: "Manage" }, () => hubspot(env, businessId)),
       safe({ key: "api_keys", group: "Developer", title: "API keys", href: "settings.html", link: "Manage" }, () => keys(env, businessId, allowed)),
       safe({ key: "webhooks", group: "Developer", title: "Outgoing webhooks", href: "settings.html", link: "Manage" }, () => webhooks(env, businessId, allowed)),
       safe({ key: "hooks", group: "Developer", title: "Inbound hooks", href: "settings.html", link: "Manage" }, () => hooks(env, businessId, allowed)),

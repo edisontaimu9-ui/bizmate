@@ -55,6 +55,7 @@ import { listLeads } from "./routes/leads.js";
 import { getCommerceSettings, patchCommerceSettings, listOrdersRoute, getOrderRoute, createOrderRoute, patchOrderRoute, sendPayLinkRoute, searchOrderCustomers, waitingOrdersRoute, reorderRoute, exportOrdersRoute } from "./routes/orders.js";
 import { assist } from "./routes/assist.js";
 import { extractProducts } from "./routes/catalogue.js";
+import { getHubspot, postHubspotConnect, deleteHubspot } from "./routes/hubspot.js";
 import { getShopify, postShopifyConnect, deleteShopify, postShopifyImport } from "./routes/shopify.js";
 import { getWoo, postWooConnect, deleteWoo, postWooImport } from "./routes/woocommerce.js";
 import { importUrl, importText } from "./routes/knowledgeImport.js";
@@ -105,6 +106,9 @@ const routes = [
   ["POST", "/api/knowledge/import-text", importText],
   ["POST", "/api/products/extract", extractProducts],
   // F12: Shopify product import (stock copied once, then BizMate owns it)
+  ["GET", "/api/hubspot", getHubspot],
+  ["POST", "/api/hubspot/connect", postHubspotConnect],
+  ["DELETE", "/api/hubspot", deleteHubspot],
   ["GET", "/api/shopify", getShopify],
   ["POST", "/api/shopify/connect", postShopifyConnect],
   ["DELETE", "/api/shopify", deleteShopify],

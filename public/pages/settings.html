@@ -112,6 +112,22 @@
         <div class="set-msg" id="dev-msg"></div>
       </div>
 
+      <div class="form-card set-card" id="hs-card" data-owner-only style="display:none">
+        <h3>HubSpot</h3>
+        <p class="set-hint" id="hs-sub">Checking...</p>
+        <div id="hs-form" hidden>
+          <label for="hs-token">Private app access token</label>
+          <input type="password" id="hs-token" autocomplete="off" placeholder="pat-..." />
+          <p class="set-hint">In HubSpot: Settings, Integrations, Private Apps, create an app with the scopes crm.objects.contacts.read and crm.objects.contacts.write, then copy its access token. It is stored encrypted and never shown again.</p>
+          <button type="button" class="tool-btn" id="hs-connect">Connect</button>
+        </div>
+        <div id="hs-on" hidden>
+          <p class="set-hint" id="hs-state"></p>
+          <button type="button" class="tool-btn secondary-btn" id="hs-off">Disconnect</button>
+        </div>
+        <div class="set-msg" id="hs-msg"></div>
+      </div>
+
       <div class="form-card set-card" id="wh-card" data-owner-only style="display:none">
         <h3>Developer (webhooks)</h3>
         <p class="set-hint" id="wh-sub">Checking...</p>
@@ -263,6 +279,7 @@
   <script type="module" src="../js/push-ui.js?v=2"></script>
   <script type="module" src="../js/payments-card.js?v=4"></script>
   <script type="module" src="../js/developer-card.js?v=3"></script>
+  <script type="module" src="../js/hubspot-card.js?v=1"></script>
   <script type="module" src="../js/data-download.js?v=1"></script>
   <script type="module" src="../js/webhooks-card.js?v=1"></script>
   <script type="module" src="../js/hooks-card.js?v=3"></script>

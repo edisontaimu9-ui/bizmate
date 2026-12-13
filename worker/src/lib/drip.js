@@ -1,4 +1,5 @@
 import { runWebhookDeliveries } from "./webhooks.js";
+import { runHubspotQueue } from "./hubspot.js";
 import { hasFeature } from "./planFeatures.js";
 import { query, updateOne } from "./db.js";
 import { noteFailure, pushFailures } from "./webpush.js";
@@ -43,6 +44,11 @@ export async function runDueWork(env) {
     await runWebhookDeliveries(env); // I3: a few outgoing webhooks per tick, never throws
   } catch (err) {
     console.error("webhook deliveries failed", msg(err));
+  }
+  try {
+    await runHubspotQueue(env); // I10d: a few HubSpot syncs per tick, never throws
+  } catch (err) {
+    console.error("hubspot queue failed", msg(err));
   }
   const budget = tickBudget(env);
   const deadline = Date.now() + TICK_SECONDS * 1000;
