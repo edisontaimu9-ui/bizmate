@@ -573,6 +573,46 @@ Queue, in this order (the first four make every later item possible, because Zap
 - [~] I11c built 2026-12-13, no SQL, live check pending: docs/changelog.md and a Docs line on the Developer card (API guide, OpenAPI file, changelog; links open in a new tab). OpenAPI is built from the route list and throws if a route has no entry, so a route cannot lack docs; the reverse (an entry with no route) is not checked. Webhook log already exists on the webhooks card (I3b), so no new page. API explorer skipped on purpose: the API has no CORS (browsers refused) so it would need a server side proxy that holds a key; use the Postman collection or a test key instead. I11 is otherwise done. Original text: I11 Developer tools and custom integrations. Developer page: key list, request log per key (last 100, no bodies), webhook log, an API explorer that calls the API with a test key, a sandbox flag on keys (writes go to a test flag and are dropped), changelog and the docs link; OpenAPI kept in step with the routes by a test.
 Not planned: Shopify or WooCommerce order, stock or customer sync (owner decision above), a public marketplace listing, OAuth for third parties to act for many businesses.
 
+## Build plan J: analytics, reporting and business intelligence (queued 2026-12-13, checked against the code that day, nothing in J built yet)
+The owner's list of 21 items, checked against the code. [x] exists and was verified live, [~] exists in part or not verified live, [ ] missing. "Jn" names the step that closes the gap.
+Checked:
+- [~] WhatsApp campaign performance analytics: totals, per template and per day with a funnel (7c, verified). Missing: per batch and per sequence (template_sends holds no batch or sequence id). J6.
+- [x] Message delivery, read and reply tracking (A5). Exact reply match for taps and swipe replies (9c) not verified live.
+- [~] Campaign engagement reports: per contact, segment and tag with CSV (9b). Not verified live.
+- [~] Customer response and interaction analytics: only replies to template sends. J5.
+- [~] Chatbot performance monitoring: knowledge gap list (H6) and the monthly AI reply counter only. J1, J3.
+- [~] AI automation and resolution reports: assistant only vs with a person and closed rate per channel (E11a, verified). No real resolution measure. J1, J3.
+- [ ] Human handoff and escalation tracking: only the current state (human_since, alerts, step in, auto return). No history, so no report. J1, J2.
+- [~] Staff and agent performance analytics (C10). Not verified live.
+- [~] Individual agent activity reports: replies, chats and timing per person per day only (C10). J4.
+- [x] Average response time tracking (C10 engine, E11a).
+- [~] Conversation volume and workload reports: chats created per channel and open chats per agent. No volume by day or hour, no backlog. J4.
+- [~] Customer engagement insights: campaign engagement and buying habits only. J5.
+- [~] Lead generation and conversion tracking: scored leads list and lead counts by channel and source. No lead to order conversion. J7.
+- [~] Sales and order performance reports (F9). Not verified live.
+- [~] Revenue and payment analytics: revenue and paid, COD, unpaid split (F9). No PayChangu transaction report. J8.
+- [~] Customer acquisition and retention: repeat rate (F11) and chat source (E4). No new vs returning, no lapsed customers. J9.
+- [x] Channel performance comparisons (E11a to E11c).
+- [~] Automation rule performance: run count and last 20 runs (I9b). No report. Keyword rules and flows are not counted. J10.
+- [~] Customer behaviour insights (F11). Not verified live.
+- [ ] Customisable business dashboards: the dashboard is fixed. J11.
+- [~] Exportable reports and data: sales, orders, contacts, chats, whole business, agent, channel and engagement CSVs exist. Missing: template analytics, buying habits, leads, knowledge gaps. J12.
+
+Queue (one zip each, owner verifies before the next). J1 first: history cannot be rebuilt, it starts the day J1 is deployed.
+- [ ] J1 Event foundation. New table conversation_events (handoff with reason, claimed, assigned, returned to assistant, closed, reopened, with actor). New column messages.reply_kind (ai, keyword, flow, booking, order, system, automation, external), because sender 'assistant' today mixes all of these. Written where the change happens, never breaks a customer reply. SQL in db/j1.sql.
+- [ ] J2 Handoff and escalation report: count by reason, time to pickup, waiting now, never picked up, step ins, auto returns. Needs J1.
+- [ ] J3 Chatbot and AI report: replies by kind per day, chats finished without a person, handoffs after an AI reply, knowledge gap trend, AI limit use. Say on the page that "without a person" is not proof the customer was helped. Needs J1.
+- [ ] J4 Volume, workload and agent activity: messages in and out by day, hour and channel, open backlog, per person claims, closes, notes and orders handled. Needs J1 for claims and closes.
+- [ ] J5 Customer engagement and interaction: active customers, new and returning chats, quiet customers, opt ins and opt outs, taps vs typed replies where stored.
+- [ ] J6 Campaign report per batch and per sequence, failure reasons. Add batch and sequence ids to template_sends (old rows stay unassigned).
+- [ ] J7 Lead funnel: leads to first order, by source, channel and score.
+- [ ] J8 Payment report: PayChangu paid, failed and pending, time to pay, unpaid age, by payment method. Tenant payments only, never BizMate subscriptions.
+- [ ] J9 Acquisition and retention: new customers by period, channel and source, returning buyers, lapsed customers, simple monthly cohorts.
+- [ ] J10 Automation performance: per rule runs, sends and failures (needs kept daily counts, the run log holds only 200), keyword rule hits, flow starts and completions.
+- [ ] J11 Custom dashboard: owner picks tiles, their order and the date range, saved per user. Built last so it has tiles.
+- [ ] J12 CSV exports for every report without one, same safety rules as F9. Each new J report ships with its CSV.
+Rules (suggested, owner may change): owner and manager only, agents get 403; follow the plan analytics levels in lib/planFeatures.js; Malawi days; counts only, no message text in reports.
+
 ## Live tests still to run
 - Contacts CSV (I5a): verified live 2026-12-13 (file with tags, activity line, 5 contacts). The agent refusal check was skipped, not run.
 - Orders CSV (I5b): verified live 2026-12-13 (orders file, lines file adds up, both in team activity).
@@ -927,3 +967,4 @@ Not planned: Shopify or WooCommerce order, stock or customer sync (owner decisio
 - 2026-12-07: E9a saved replies per channel built (see the E9a build notes under Build plan E; 1 SQL, then the live test). Changed: db/schema.sql, lib/savedReplies.js, routes/savedReplies.js (comments), public/pages/saved-replies.html and js/saved-replies.js (?v=3), public/js/conversation.js (?v=22) and pages/conversation.html, public/sw.js. E9b (owner-set start chips for customers) not started, shape to confirm.
 - 2026-12-13: I9d call webhook action. Run db/i9d.sql first.
 - 2026-12-13: I9c and I9d verified live by the owner. I9 done. Next: I10 contact sync and CRM.
+- 2026-12-13: queued Build plan J (analytics and reporting). No code change.
