@@ -74,7 +74,7 @@ export function parseConsentKeyword(text) {
 // handoff = { reply }: hand this chat to a person at once and send that reply (used for a catalogue cart, F2b).
 // F3: catalogCart = [{ id, qty }]: a cart from the WhatsApp catalogue. With ordering in chat on it becomes a cart and checkout
 // questions; otherwise (or when nothing in it can be ordered) the handoff above applies.
-export async function processInboundMessage(env, businessId, { whatsappNumber, customerName, text, whatsappMessageId, numberId = null, channel = DEFAULT_CHANNEL, externalId = null, source = null, handoff = null, catalogCart = null }) {
+export async function processInboundMessage(env, businessId, { whatsappNumber, customerName, text, whatsappMessageId, numberId = null, channel = DEFAULT_CHANNEL, externalId = null, source = null, handoff = null, catalogCart = null, inputKind = null }) {
   if (!isKnownChannel(channel)) throw new Error(`Unknown channel: ${channel}`);
   const isWhatsApp = channel === DEFAULT_CHANNEL;
   if (!isWhatsApp && !externalId) throw new Error("externalId is required for this channel");
@@ -111,6 +111,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
         sender: "customer",
         text,
         whatsapp_message_id: whatsappMessageId || null,
+        input_kind: inputKind === "tap" || inputKind === "typed" ? inputKind : null, // J5
       });
     } catch (err) {
       // Two deliveries racing: the unique index rejects the loser, and the

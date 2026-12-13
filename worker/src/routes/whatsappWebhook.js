@@ -226,6 +226,7 @@ async function handleInboundMessage(env, account, message, contacts) {
     source: whatsappSource(message), // E4: set when the customer came from a click-to-WhatsApp ad
     handoff,
     catalogCart,
+    inputKind: message.type === "text" ? "typed" : message.type === "button" || message.type === "interactive" ? "tap" : null, // J5
   });
 
   // Photos of recommended products, right after the text reply. A product page from the menu (F2)

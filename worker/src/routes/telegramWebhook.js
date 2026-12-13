@@ -76,6 +76,7 @@ async function handleUpdate(env, bot, update) {
     messageId,
     source: telegramSource(msg.text), // E4: the /start code of a t.me link
     welcome: isStart, // E9b: the reply to /start carries the owner's start chips
+    inputKind: isStart ? null : "typed", // J5
   });
 }
 
@@ -114,11 +115,12 @@ async function handleTap(env, bot, cq) {
     text,
     messageId: `tg:cb:${cq.id}`,
     source: null,
+    inputKind: "tap",
   });
 }
 
 // One customer text (typed or tapped) through the shared pipeline, then the reply back to them.
-async function answerCustomer(env, bot, { chatId, name, text, messageId, source, welcome = false }) {
+async function answerCustomer(env, bot, { chatId, name, text, messageId, source, welcome = false, inputKind = null }) {
   const businessId = bot.business_id;
   const result = await processInboundMessage(env, businessId, {
     channel: "telegram",
@@ -127,6 +129,7 @@ async function answerCustomer(env, bot, { chatId, name, text, messageId, source,
     text,
     whatsappMessageId: messageId,
     source,
+    inputKind, // J5
   });
   const channel = getChannel("telegram");
   // A product page from the menu (F2) sends its photo first, so the numbers are the last thing on screen.
