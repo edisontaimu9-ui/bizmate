@@ -1,6 +1,7 @@
 import { query } from "./db.js";
 import { HttpError, json } from "./http.js";
 import { requireApiKey } from "./apiKeys.js";
+import { logApiCall } from "./apiLog.js";
 
 // I2: shared pieces of the public API v1. Every answer is { data } (lists add next_cursor) or
 // { error, code }. Reads need the read scope, writes need the write scope and an Idempotency-Key.
@@ -75,11 +76,16 @@ export function rejectUnknown(body, allowed) {
 // ---- reads: key check, then the handler ----
 export function reader(fn) {
   return async (request, env, params) => {
+    const t0 = Date.now();
+    let k = null;
+    let res;
     try {
-      const k = await requireApiKey(request, env, "read");
+      k = await requireApiKey(request, env, "read");
       const out = await fn({ request, env, params, k, url: new URL(request.url) });
-      return json(out, 200, NO_STORE);
-    } catch (err) { return fail(err); }
+      res = json(out, 200, NO_STORE);
+    } catch (err) { res = fail(err); }
+    await logApiCall(env, k, request, res.status, t0); // only calls that passed the key check are logged
+    return res;
   };
 }
 
@@ -89,9 +95,17 @@ export function reader(fn) {
 // (a crashed worker) can be taken over.
 export function writer(fn) {
   return async (request, env, params) => {
+    const t0 = Date.now();
+    let k = null;
+    const res = await run(request, env, params, (key) => { k = key; });
+    await logApiCall(env, k, request, res.status, t0);
+    return res;
+  };
+  async function run(request, env, params, setKey) {
     let claimed = null;
     try {
       const k = await requireApiKey(request, env, "write");
+      setKey(k);
       const idem = request.headers.get("Idempotency-Key") || "";
       if (!IDEM_RE.test(idem)) throw apiErr("Send an Idempotency-Key header of 8 to 64 characters (letters, digits and _ . : -). Use a new random value for each new change and the same value when you retry.", 400, "idempotency_key_required");
       const raw = await request.text();
@@ -130,5 +144,5 @@ export function writer(fn) {
       if (claimed) await query(env, "delete from api_idempotency where key_id = $1::uuid and idem_key = $2 and status is null", [claimed.keyId, claimed.idem]).catch(() => {});
       return fail(err);
     }
-  };
+  }
 }

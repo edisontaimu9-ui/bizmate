@@ -1,4 +1,4 @@
-import { getKeys, postKey, deleteKey, v1Ping } from "./routes/apiKeys.js";
+import { getKeys, postKey, deleteKey, getKeyLog, v1Ping } from "./routes/apiKeys.js";
 import { V1_ROUTES, v1Openapi } from "./routes/apiV1.js";
 import { getWebhooks, postWebhook, patchWebhook, removeWebhook, testWebhook, webhookDeliveries } from "./routes/webhooks.js";
 import { getHooks, postHook, deleteHook, receiveHook } from "./routes/inboundHooks.js";
@@ -313,6 +313,7 @@ const routes = [
   ["GET", "/api/developer/keys", getKeys],
   ["POST", "/api/developer/keys", postKey],
   ["DELETE", "/api/developer/keys/:id", deleteKey],
+  ["GET", "/api/developer/keys/:id/log", getKeyLog],
   ["GET", "/api/v1/ping", v1Ping],
   // I2: public API v1 (list lives in routes/apiV1.js, also feeds the OpenAPI file).
   ["GET", "/api/v1/openapi.json", v1Openapi],

@@ -3,6 +3,7 @@ import { requireBusiness, OWNER } from "../middleware/requireBusiness.js";
 import { json, HttpError } from "../lib/http.js";
 import { recordActivity } from "../lib/activity.js";
 import { apiAllowed, listKeys, createKey, revokeKey, requireApiKey } from "../lib/apiKeys.js";
+import { listApiLog } from "../lib/apiLog.js";
 import { selectOne } from "../lib/db.js";
 
 async function owner(request, env) {
@@ -43,6 +44,18 @@ export async function deleteKey(request, env, params) {
   await revokeKey(env, businessId, params.id);
   await recordActivity(env, businessId, uid, "api_key_revoked", {});
   return json(await status(env, businessId), 200, NO_STORE);
+}
+
+// GET /api/developer/keys/:id/log (owner): the last 100 calls of one key
+export async function getKeyLog(request, env, params) {
+  const { businessId } = await owner(request, env);
+  try {
+    return json({ log: await listApiLog(env, businessId, params.id) }, 200, NO_STORE);
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    console.error("api log list failed", err instanceof Error ? err.message : String(err));
+    throw new HttpError("The request log is not set up yet", 503);
+  }
 }
 
 // GET /api/v1/ping: proves a key works. Same shape for every later v1 route: { data } or { error }.

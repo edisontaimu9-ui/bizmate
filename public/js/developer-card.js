@@ -31,9 +31,37 @@ function show(d) {
       $("dev-key").value = "";
       $("dev-msg").textContent = "Key revoked. Anything using it stops working now.";
     }));
+    const lb = document.createElement("button");
+    lb.type = "button";
+    lb.className = "small-btn secondary-btn";
+    lb.textContent = "Log";
+    lb.addEventListener("click", () => run(async () => showLog(k, (await apiFetch(`${PATH}/${k.id}/log`)).log)));
+    li.appendChild(lb);
+    li.appendChild(document.createTextNode(" "));
     li.appendChild(b);
     list.appendChild(li);
   }
+}
+
+// I11a: the last 100 calls of one key. Method, path, status and time only, never the data.
+function showLog(k, rows) {
+  const box = $("dev-log");
+  box.hidden = false;
+  box.innerHTML = "";
+  const h = document.createElement("p");
+  h.className = "set-hint";
+  h.textContent = rows.length ? `Last ${rows.length} calls of ${k.name} (newest first). Only calls with a valid key are listed.` : `No calls yet for ${k.name}.`;
+  box.appendChild(h);
+  const ul = document.createElement("ul");
+  ul.className = "set-list";
+  ul.style.paddingLeft = "18px";
+  for (const r of rows) {
+    const li = document.createElement("li");
+    const t = new Date(r.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Blantyre" });
+    li.textContent = `${t} ${r.method} ${r.path} ${r.status} ${r.ms} ms`;
+    ul.appendChild(li);
+  }
+  box.appendChild(ul);
 }
 
 async function run(fn) {

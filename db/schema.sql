@@ -1098,3 +1098,8 @@ alter table hook_counts add column if not exists recorded integer not null defau
 -- I10: ids of a customer in other systems (CRM, Sheets, shop). One id per system per customer, one customer per id.
 create table if not exists customer_external_ids (id uuid primary key default gen_random_uuid(), business_id uuid not null references businesses(id) on delete cascade, customer_id uuid not null references customers(id) on delete cascade, system text not null, external_id text not null, synced_at timestamptz not null default now(), unique (business_id, system, external_id), unique (customer_id, system));
 alter table customer_external_ids enable row level security;
+
+-- I11a: last 100 API calls per key (method, path, status, time; never bodies).
+create table if not exists api_request_log (id bigint generated always as identity primary key, business_id uuid not null references businesses(id) on delete cascade, key_id uuid not null references api_keys(id) on delete cascade, method text not null, path text not null, status integer not null, ms integer not null, created_at timestamptz not null default now());
+create index if not exists api_request_log_key_idx on api_request_log (key_id, id desc);
+alter table api_request_log enable row level security;
