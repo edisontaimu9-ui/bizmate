@@ -8,7 +8,7 @@ import { pushToBusiness } from "./webpush.js";
 // I3: outgoing webhooks. An event is written once (emitEvent) as one pending delivery per endpoint that wants
 // it. The 5 minute tick sends them (runWebhookDeliveries), so a delivery arrives within about 5 minutes of the
 // event, not at once. Body is JSON { id, type, created_at, data }, signed with HMAC-SHA256 over "<t>.<body>".
-export const EVENTS = ["customer.created", "message.received", "handoff.requested", "lead.captured", "order.created", "order.status_changed", "order.paid"];
+export const EVENTS = ["customer.created", "customer.updated", "message.received", "handoff.requested", "lead.captured", "order.created", "order.status_changed", "order.paid"];
 const MAX_ENDPOINTS = 5;
 const MAX_ATTEMPTS = 5;
 const RETRY_MINUTES = [5, 30, 120, 720]; // after attempt 1, 2, 3, 4: five tries over about 14 hours
@@ -246,3 +246,5 @@ export const orderData = (o) => ({
   customer_name: o.customer_name || "", customer_phone: o.customer_phone || "", channel: o.channel, source: o.source, created_at: o.created_at,
 });
 export const customerData = (c, source) => ({ id: c.id, phone: c.whatsapp_number || null, name: c.name || null, source });
+// I10: customer.updated carries the fields a CRM or sheet keeps in step.
+export const customerUpdatedData = (c, source) => ({ ...customerData(c, source), tags: c.tags || [], custom_fields: c.custom_fields || {}, opt_in_status: c.opt_in_status || "unknown" });

@@ -5,7 +5,7 @@ import { json, HttpError } from "../lib/http.js";
 import { normalizePhone } from "../lib/phone.js";
 import { loadCommerce } from "../lib/orderStore.js";
 import { purchaseStatsMap } from "../lib/purchases.js";
-import { emitEvent, customerData } from "../lib/webhooks.js";
+import { emitEvent, customerData, customerUpdatedData } from "../lib/webhooks.js";
 import { contactsCsv } from "../lib/contactExport.js";
 import { conversationsCsvFile } from "../lib/conversationExport.js";
 import { recordActivity } from "../lib/activity.js";
@@ -182,6 +182,7 @@ export async function updateContact(request, env, params) {
   }
 
   const updated = await updateOne(env, "customers", { id: params.id, business_id: businessId }, patch);
+  if (Object.keys(patch).length) await emitEvent(env, businessId, "customer.updated", customerUpdatedData(updated, "contacts")); // never throws
   return json(updated);
 }
 

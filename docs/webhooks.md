@@ -22,6 +22,7 @@ Headers: `BizMate-Event` (the type), `BizMate-Delivery` (id of this delivery, th
 | Type | When | data |
 |---|---|---|
 | `customer.created` | A new customer appears (first chat message, added in Contacts, or created through the API). Not for bulk imports. | `id, phone, name, source` (`chat`, `contacts`, `api`) |
+| `customer.updated` | A customer's name, tags, custom fields or opt in changes (edited in Contacts, or through the API when something really changed). Not for bulk imports, chat activity or automation rules. | `id, phone, name, tags, custom_fields, opt_in_status, source` (`contacts`, `api`). Changes you make through the API also send this event to your own address (`source` is `api`): ignore those, or you will loop. |
 | `message.received` | A customer message arrives | `message_id, conversation_id, customer_id, channel, text` (first 1000 characters) |
 | `handoff.requested` | A chat goes to a person | `conversation_id, customer_id, channel, reason` (`assistant`, `keyword_rule`, `cart`, `assistant_off`) |
 | `lead.captured` | A lead flow finishes with a hot or warm score | `customer_id, conversation_id, flow, score, status, answers` |

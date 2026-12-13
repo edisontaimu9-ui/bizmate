@@ -8,7 +8,7 @@ import { cleanTags, cleanFields } from "./contacts.js";
 import { apiErr, reader, writer, decodeCursor, pageLimit, listBody, oneOf, uuidParam, clip, rejectUnknown, UUID_RE } from "../lib/apiV1.js";
 import { buildOpenApi } from "../lib/openapi.js";
 import { sendExternalMessage } from "../lib/externalSend.js";
-import { emitEvent, customerData } from "../lib/webhooks.js";
+import { emitEvent, customerData, customerUpdatedData } from "../lib/webhooks.js";
 import { cleanExternalIds, idsFor, findByExternal, assertFree, linkIds } from "../lib/externalIds.js";
 
 // I2: public API v1. Business always comes from the API key (requireApiKey), never from the request.
@@ -84,6 +84,7 @@ const upsertCustomer = writer(async ({ env, k, body }) => {
     await assertFree(env, k.businessId, ext, row.id); // refuses before anything is written
     const updated = await updateOne(env, "customers", { id: row.id, business_id: k.businessId }, patch);
     await linkIds(env, k.businessId, row.id, ext);
+    if (Object.keys(patch).length) await emitEvent(env, k.businessId, "customer.updated", customerUpdatedData(updated, "api")); // never throws
     return { status: 200, body: { data: { ...customerView(updated, (await idsFor(env, k.businessId, [row.id])).get(row.id)), created: false } } };
   };
 
