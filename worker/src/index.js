@@ -21,6 +21,7 @@ import { engagementReport, sendsReport } from "./routes/engagementReport.js";
 import { agentReport } from "./routes/agentReport.js";
 import { channelReport } from "./routes/channelReport.js";
 import { handoffReport } from "./routes/handoffReport.js";
+import { botReport } from "./routes/botReport.js";
 import { salesReport, salesOrders } from "./routes/salesReport.js";
 import { buyingInsights } from "./routes/buyingInsights.js";
 import { getBilling, postCheckout, postCheckPayments, paychanguBillingWebhook, billingCallback, billingReturn } from "./routes/billing.js";
@@ -190,6 +191,7 @@ const routes = [
   ["GET", "/api/reports/agents", agentReport],
   ["GET", "/api/reports/channels", channelReport],
   ["GET", "/api/reports/handoffs", handoffReport],
+  ["GET", "/api/reports/bot", botReport],
   ["GET", "/api/reports/sales", salesReport],
   ["GET", "/api/reports/sales/orders", salesOrders],
   ["GET", "/api/reports/buying", buyingInsights],
