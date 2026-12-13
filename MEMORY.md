@@ -602,7 +602,7 @@ Queue (one zip each, owner verifies before the next). J1 first: history cannot b
 - [~] J1 Event foundation (built 2026-12-13, SQL db/j1.sql, 7 statements, then Worker deploy). Table conversation_events (handoff, returned, closed, reopened, assigned, unassigned; reason, actor, from_user, to_user) is written by the trigger conversations_log_events, so every code path counts; imported history chats are skipped and a logging error never blocks the chat update. lib/events.js noteEvent adds reason and actor after the change (last minute only). Handoff reasons: assistant, complaint, ai_failed, ai_limit, assistant_off, keyword_rule, cart, media, offline_form, replied_in_app, staff; empty means not labelled. A claim is an assigned event where actor = to_user. messages.reply_kind (insertReply): ai, fallback, keyword, flow, booking, order, system, automation, external; empty on staff and older messages. Trigger tested locally (PGlite).
 - [~] J2 Handoff and escalation report (built 2026-12-13, no SQL; needs J1). Team page card, owner and manager, plan level advanced, 7, 30 or 90 Malawi days, CSV. GET /api/reports/handoffs; lib/handoffReport.js holds the definitions (pickup = first staff message before the chat was returned or closed; step ins kept apart). Queries tested locally (PGlite).
 - [~] J3 Chatbot and AI report (built 2026-12-13, no SQL; needs J1). Team page card, owner and manager, plan level advanced, CSV. GET /api/reports/bot; definitions in lib/botReport.js. Queries tested locally (PGlite).
-- [ ] J4 Volume, workload and agent activity: messages in and out by day, hour and channel, open backlog, per person claims, closes, notes and orders handled. Needs J1 for claims and closes.
+- [~] J4 Volume, workload and agent activity (built 2026-12-13, no SQL; needs J1). Team page card, owner and manager, plan level advanced, CSV. GET /api/reports/workload; definitions in lib/workloadReport.js. Queries tested locally (PGlite).
 - [ ] J5 Customer engagement and interaction: active customers, new and returning chats, quiet customers, opt ins and opt outs, taps vs typed replies where stored.
 - [ ] J6 Campaign report per batch and per sequence, failure reasons. Add batch and sequence ids to template_sends (old rows stay unassigned).
 - [ ] J7 Lead funnel: leads to first order, by source, channel and score.
@@ -614,6 +614,7 @@ Queue (one zip each, owner verifies before the next). J1 first: history cannot b
 Rules (suggested, owner may change): owner and manager only, agents get 403; follow the plan analytics levels in lib/planFeatures.js; Malawi days; counts only, no message text in reports.
 
 ## Live tests still to run
+- [ ] J4 (workload report): card loads; claim a chat, add a note, close it, and check your row under Team activity.
 - [ ] J3 (chatbot report): Team page shows the card; send a question the assistant answers and check AI answers goes up by 1 and the month counter matches Plan and billing.
 - [ ] J2 (handoff report): Team page shows the card. Ask for a person from a test number, check Waiting now is 1, reply from the dashboard, check Picked up and the median.
 - [ ] Known fault 2026-12-13: asking for a person gave no reply and no alert; the Worker log shows a fetch failing in answerWithAssistant, most likely the Free plan limit of 50 subrequests. Owner will upgrade to Workers Paid later, then retest. J1 reasons and J2 counts are incomplete until then.
@@ -975,3 +976,4 @@ Rules (suggested, owner may change): owner and manager only, agents get 403; fol
 - 2026-12-13: built J1 (conversation_events and reply_kind). Run db/j1.sql before the Worker deploy.
 - 2026-12-13: built J2 (handoff report). No SQL.
 - 2026-12-13: J2 pushed (6e29e5d). Built J3 (chatbot and AI report). No SQL.
+- 2026-12-13: J3 pushed (8e9f138). Built J4 (volume and workload report). No SQL.

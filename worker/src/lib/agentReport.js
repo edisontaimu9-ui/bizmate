@@ -156,7 +156,7 @@ export function computeAgentActivity(rows, { fromMs, toMs = Infinity, priorStaff
   return { people, days, chatsHandled: allChats.size, replies, first: firstAll, later: laterAll };
 }
 
-async function memberNames(env, businessId, keys) {
+export async function memberNames(env, businessId, keys) {
   const out = new Map();
   const members = await query(
     env,
