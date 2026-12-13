@@ -600,7 +600,7 @@ Checked:
 
 Queue (one zip each, owner verifies before the next). J1 first: history cannot be rebuilt, it starts the day J1 is deployed.
 - [~] J1 Event foundation (built 2026-12-13, SQL db/j1.sql, 7 statements, then Worker deploy). Table conversation_events (handoff, returned, closed, reopened, assigned, unassigned; reason, actor, from_user, to_user) is written by the trigger conversations_log_events, so every code path counts; imported history chats are skipped and a logging error never blocks the chat update. lib/events.js noteEvent adds reason and actor after the change (last minute only). Handoff reasons: assistant, complaint, ai_failed, ai_limit, assistant_off, keyword_rule, cart, media, offline_form, replied_in_app, staff; empty means not labelled. A claim is an assigned event where actor = to_user. messages.reply_kind (insertReply): ai, fallback, keyword, flow, booking, order, system, automation, external; empty on staff and older messages. Trigger tested locally (PGlite).
-- [ ] J2 Handoff and escalation report: count by reason, time to pickup, waiting now, never picked up, step ins, auto returns. Needs J1.
+- [~] J2 Handoff and escalation report (built 2026-12-13, no SQL; needs J1). Team page card, owner and manager, plan level advanced, 7, 30 or 90 Malawi days, CSV. GET /api/reports/handoffs; lib/handoffReport.js holds the definitions (pickup = first staff message before the chat was returned or closed; step ins kept apart). Queries tested locally (PGlite).
 - [ ] J3 Chatbot and AI report: replies by kind per day, chats finished without a person, handoffs after an AI reply, knowledge gap trend, AI limit use. Say on the page that "without a person" is not proof the customer was helped. Needs J1.
 - [ ] J4 Volume, workload and agent activity: messages in and out by day, hour and channel, open backlog, per person claims, closes, notes and orders handled. Needs J1 for claims and closes.
 - [ ] J5 Customer engagement and interaction: active customers, new and returning chats, quiet customers, opt ins and opt outs, taps vs typed replies where stored.
@@ -614,6 +614,8 @@ Queue (one zip each, owner verifies before the next). J1 first: history cannot b
 Rules (suggested, owner may change): owner and manager only, agents get 403; follow the plan analytics levels in lib/planFeatures.js; Malawi days; counts only, no message text in reports.
 
 ## Live tests still to run
+- [ ] J2 (handoff report): Team page shows the card. Ask for a person from a test number, check Waiting now is 1, reply from the dashboard, check Picked up and the median.
+- [ ] Known fault 2026-12-13: asking for a person gave no reply and no alert; the Worker log shows a fetch failing in answerWithAssistant, most likely the Free plan limit of 50 subrequests. Owner will upgrade to Workers Paid later, then retest. J1 reasons and J2 counts are incomplete until then.
 - [ ] J1 (events): after db/j1.sql and the Worker deploy. 1) Send a customer message the assistant answers: that message has reply_kind ai. 2) Ask for a person: one handoff event with reason assistant. 3) In the dashboard return it to the assistant, take over, then close: returned, handoff (reason staff), closed, each with your user id as actor. Check: python ~/sql.py "select type, reason, actor, created_at from conversation_events order by id desc limit 10"
 - Contacts CSV (I5a): verified live 2026-12-13 (file with tags, activity line, 5 contacts). The agent refusal check was skipped, not run.
 - Orders CSV (I5b): verified live 2026-12-13 (orders file, lines file adds up, both in team activity).
@@ -970,3 +972,4 @@ Rules (suggested, owner may change): owner and manager only, agents get 403; fol
 - 2026-12-13: I9c and I9d verified live by the owner. I9 done. Next: I10 contact sync and CRM.
 - 2026-12-13: queued Build plan J (analytics and reporting). No code change.
 - 2026-12-13: built J1 (conversation_events and reply_kind). Run db/j1.sql before the Worker deploy.
+- 2026-12-13: built J2 (handoff report). No SQL.
