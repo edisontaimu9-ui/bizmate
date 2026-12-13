@@ -573,7 +573,7 @@ Queue, in this order (the first four make every later item possible, because Zap
 - [~] I11c built 2026-12-13, no SQL, live check pending: docs/changelog.md and a Docs line on the Developer card (API guide, OpenAPI file, changelog; links open in a new tab). OpenAPI is built from the route list and throws if a route has no entry, so a route cannot lack docs; the reverse (an entry with no route) is not checked. Webhook log already exists on the webhooks card (I3b), so no new page. API explorer skipped on purpose: the API has no CORS (browsers refused) so it would need a server side proxy that holds a key; use the Postman collection or a test key instead. I11 is otherwise done. Original text: I11 Developer tools and custom integrations. Developer page: key list, request log per key (last 100, no bodies), webhook log, an API explorer that calls the API with a test key, a sandbox flag on keys (writes go to a test flag and are dropped), changelog and the docs link; OpenAPI kept in step with the routes by a test.
 Not planned: Shopify or WooCommerce order, stock or customer sync (owner decision above), a public marketplace listing, OAuth for third parties to act for many businesses.
 
-## Build plan J: analytics, reporting and business intelligence (queued 2026-12-13, checked against the code that day, nothing in J built yet)
+## Build plan J: analytics, reporting and business intelligence (queued 2026-12-13, checked against the code that day; J1 built 2026-12-13, SQL and live check pending)
 The owner's list of 21 items, checked against the code. [x] exists and was verified live, [~] exists in part or not verified live, [ ] missing. "Jn" names the step that closes the gap.
 Checked:
 - [~] WhatsApp campaign performance analytics: totals, per template and per day with a funnel (7c, verified). Missing: per batch and per sequence (template_sends holds no batch or sequence id). J6.
@@ -599,7 +599,7 @@ Checked:
 - [~] Exportable reports and data: sales, orders, contacts, chats, whole business, agent, channel and engagement CSVs exist. Missing: template analytics, buying habits, leads, knowledge gaps. J12.
 
 Queue (one zip each, owner verifies before the next). J1 first: history cannot be rebuilt, it starts the day J1 is deployed.
-- [ ] J1 Event foundation. New table conversation_events (handoff with reason, claimed, assigned, returned to assistant, closed, reopened, with actor). New column messages.reply_kind (ai, keyword, flow, booking, order, system, automation, external), because sender 'assistant' today mixes all of these. Written where the change happens, never breaks a customer reply. SQL in db/j1.sql.
+- [~] J1 Event foundation (built 2026-12-13, SQL db/j1.sql, 7 statements, then Worker deploy). Table conversation_events (handoff, returned, closed, reopened, assigned, unassigned; reason, actor, from_user, to_user) is written by the trigger conversations_log_events, so every code path counts; imported history chats are skipped and a logging error never blocks the chat update. lib/events.js noteEvent adds reason and actor after the change (last minute only). Handoff reasons: assistant, complaint, ai_failed, ai_limit, assistant_off, keyword_rule, cart, media, offline_form, replied_in_app, staff; empty means not labelled. A claim is an assigned event where actor = to_user. messages.reply_kind (insertReply): ai, fallback, keyword, flow, booking, order, system, automation, external; empty on staff and older messages. Trigger tested locally (PGlite).
 - [ ] J2 Handoff and escalation report: count by reason, time to pickup, waiting now, never picked up, step ins, auto returns. Needs J1.
 - [ ] J3 Chatbot and AI report: replies by kind per day, chats finished without a person, handoffs after an AI reply, knowledge gap trend, AI limit use. Say on the page that "without a person" is not proof the customer was helped. Needs J1.
 - [ ] J4 Volume, workload and agent activity: messages in and out by day, hour and channel, open backlog, per person claims, closes, notes and orders handled. Needs J1 for claims and closes.
@@ -614,6 +614,7 @@ Queue (one zip each, owner verifies before the next). J1 first: history cannot b
 Rules (suggested, owner may change): owner and manager only, agents get 403; follow the plan analytics levels in lib/planFeatures.js; Malawi days; counts only, no message text in reports.
 
 ## Live tests still to run
+- [ ] J1 (events): after db/j1.sql and the Worker deploy. 1) Send a customer message the assistant answers: that message has reply_kind ai. 2) Ask for a person: one handoff event with reason assistant. 3) In the dashboard return it to the assistant, take over, then close: returned, handoff (reason staff), closed, each with your user id as actor. Check: python ~/sql.py "select type, reason, actor, created_at from conversation_events order by id desc limit 10"
 - Contacts CSV (I5a): verified live 2026-12-13 (file with tags, activity line, 5 contacts). The agent refusal check was skipped, not run.
 - Orders CSV (I5b): verified live 2026-12-13 (orders file, lines file adds up, both in team activity).
 - Chats summary CSV (I5c): verified live 2026-12-13.
@@ -968,3 +969,4 @@ Rules (suggested, owner may change): owner and manager only, agents get 403; fol
 - 2026-12-13: I9d call webhook action. Run db/i9d.sql first.
 - 2026-12-13: I9c and I9d verified live by the owner. I9 done. Next: I10 contact sync and CRM.
 - 2026-12-13: queued Build plan J (analytics and reporting). No code change.
+- 2026-12-13: built J1 (conversation_events and reply_kind). Run db/j1.sql before the Worker deploy.

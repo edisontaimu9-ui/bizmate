@@ -7,6 +7,7 @@ import { loadVerifiedTemplates } from "../routes/templates.js";
 import { sendOne as sendTemplateOne } from "../routes/templateSend.js";
 import { apiErr, uuidParam, clip, rejectUnknown } from "./apiV1.js";
 import { externalUsage } from "./inboundHooks.js";
+import { insertReply } from "./events.js";
 
 // I4: one place that sends a message for an outside system. POST /api/v1/messages (source "api") and the
 // inbound hook URL /hooks/in/<key> (source "hook") both call it, so the rules cannot drift apart:
@@ -112,7 +113,7 @@ export async function sendExternalMessage(env, businessId, body, source = "api")
   let convId = conv ? conv.id : null, messageId = null;
   try {
     if (!convId) convId = (await insertOne(env, "conversations", { business_id: businessId, customer_id: customer.id, status: "assistant" })).id;
-    messageId = (await insertOne(env, "messages", { business_id: businessId, conversation_id: convId, sender: "assistant", text: recorded || "", source })).id;
+    messageId = (await insertReply(env, "external", { business_id: businessId, conversation_id: convId, sender: "assistant", text: recorded || "", source })).id;
   } catch (err) {
     console.error("external message not kept in chat", err instanceof Error ? err.message : String(err));
   }

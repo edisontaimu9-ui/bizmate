@@ -12,6 +12,7 @@ import { json, HttpError } from "../lib/http.js";
 import { agentCoverage } from "../lib/numberAccess.js";
 import { loadVisibleConversation, assignConversation, claimIfUnassigned, inboxCounts, personName } from "../lib/assignment.js";
 import { customerForViewer, messageForViewer } from "../lib/phoneMask.js";
+import { noteEvent } from "../lib/events.js";
 
 // Who is calling and what they may do. business_id and role both come from the
 // membership row, never from the client.
@@ -150,6 +151,7 @@ export async function updateConversationStatus(request, env, params) {
     }
     try {
       current = await updateOne(env, "conversations", { id: params.id, business_id: businessId }, { status: "assistant", awaiting_route: false });
+      await noteEvent(env, businessId, params.id, "reopened", { actor: a.uid });
     } catch (err) {
       if (/conversations_one_open_per_customer/.test(err instanceof Error ? err.message : String(err))) throw taken();
       throw err;
@@ -163,6 +165,8 @@ export async function updateConversationStatus(request, env, params) {
   }
 
   const updated = await updateOne(env, "conversations", { id: params.id, business_id: businessId }, { status: body.status, awaiting_route: false });
+  const eventType = body.status === "human" ? "handoff" : body.status === "closed" ? "closed" : "returned";
+  await noteEvent(env, businessId, params.id, eventType, { reason: body.status === "closed" ? null : "staff", actor: a.uid });
   return json(updated);
 }
 

@@ -6,6 +6,7 @@ import { answerWithAssistant } from "./inboundMessage.js";
 import { pushToBusiness } from "./webpush.js";
 import { customerLabel } from "./phoneMask.js";
 import { stepInMinutes, stepInDecision, HANDOFF_SLACK_MS, STEP_IN_LEAD, STEP_IN_NUDGE } from "./humanState.js";
+import { insertReply } from "./events.js";
 
 // H3: a chat has been with a person for a few minutes and nobody on the team has replied. Once per
 // handoff the assistant says the team is busy and, when the customer wrote more since the handoff,
@@ -113,5 +114,5 @@ async function stepInOne(env, conv, send) {
     console.error("step in: could not send to the customer", conv.id);
     return;
   }
-  if (!stored) await insertOne(env, "messages", { business_id: businessId, conversation_id: conv.id, sender: "assistant", text });
+  if (!stored) await insertReply(env, "system", { business_id: businessId, conversation_id: conv.id, sender: "assistant", text });
 }

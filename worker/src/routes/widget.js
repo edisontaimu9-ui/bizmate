@@ -16,6 +16,7 @@ import {
   KEY_RE, VISITOR_RE, MID_RE, loadWidget, publicConfig, visitorExternalId, widgetMessage,
   parseContact, cleanName, cleanText, MAX_TEXT,
 } from "../lib/widget.js";
+import { noteEvent } from "../lib/events.js";
 
 // E2: the public side of the website chat widget. No sign-in: the public key says which business,
 // the visitor secret says which chat. Replies reach the visitor by polling (see widgetPage.js).
@@ -220,6 +221,7 @@ export async function widgetOffline(request, env, params) {
       [conv.id, businessId, text.slice(0, 120)]
     ).catch((err) => console.error("widget offline preview failed:", err instanceof Error ? err.message : String(err)));
     await query(env, "update customers set last_message_at = now() where id = $1 and business_id = $2", [customer.id, businessId]).catch(() => {});
+    await noteEvent(env, businessId, conv.id, "handoff", { reason: "offline_form" });
     await autoRoute(env, businessId, { ...conv, status: "human" }); // never throws
     await pushToBusiness(env, businessId, {
       body: `${customerLabel(name, null, handleLabel("Web visitor", externalId))} left a message while you were offline.`,

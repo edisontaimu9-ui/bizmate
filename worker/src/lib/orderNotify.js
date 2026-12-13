@@ -9,6 +9,7 @@ import { loadVerifiedTemplates } from "../routes/templates.js";
 import { sendOne as sendTemplateOne } from "../routes/templateSend.js";
 import { cleanNumberId } from "./numberLookup.js";
 import { codQuestion, paymentLines } from "./paymentInfo.js";
+import { insertReply } from "./events.js";
 
 // F5: tell the customer about their order, and let them ask (TRACK).
 // Off until the owner turns "Tell customers about their orders" on. Sent in the chat the order belongs
@@ -135,7 +136,7 @@ export async function notifyOrder(env, businessId, order, key, given, extra = {}
     }
     // Kept in the chat so staff can see what the customer was told. The chat's own "last message" is left alone
     // so an automatic update never makes a quiet chat look like it is waiting.
-    await insertOne(env, "messages", { business_id: businessId, conversation_id: conv.id, sender: "assistant", text });
+    await insertReply(env, "order", { business_id: businessId, conversation_id: conv.id, sender: "assistant", text });
     if (key === "cod_ask") await query(env, "update orders set cod_asked_at = now() where id = $1::uuid and business_id = $2::uuid", [order.id, businessId]);
     await logNotify(env, businessId, order, key, true, `${NOTIFY_LABEL[key]} (${via})`);
     return { told: true, detail: `${NOTIFY_LABEL[key]} sent on ${via}` };

@@ -4,6 +4,7 @@ import { getChannel, channelOf, recipientFor } from "./channels/index.js";
 import { getAccessToken } from "./credentials.js";
 import { downloadAndStore } from "./inboundMedia.js";
 import { INBOUND_KINDS, KIND_WORDS, cleanFileName } from "./chatMedia.js";
+import { noteEvent } from "./events.js";
 
 // Owner relay: lets the owner answer human-handoff chats from their own
 // WhatsApp instead of the dashboard.
@@ -289,6 +290,7 @@ async function relayOwnerReply(env, account, message) {
   if (text && /^\/bot$/i.test(text)) {
     if (conversation.status === "human") {
       await updateOne(env, "conversations", { id: conversation.id, business_id: businessId }, { status: "assistant", awaiting_route: false });
+      await noteEvent(env, businessId, conversation.id, "returned", { reason: "staff", actor: "owner-phone" });
       await hintOwner(env, account, ownerNumber, "Done. This chat is back with the assistant.");
     } else {
       await hintOwner(env, account, ownerNumber, "That chat is already with the assistant.");

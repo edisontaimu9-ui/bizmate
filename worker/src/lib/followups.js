@@ -11,6 +11,7 @@ import { loadOrdering, startReorder } from "./orderEngine.js";
 import { reorderPlan } from "./purchases.js";
 import { COUNTED } from "./purchases.js";
 import { itemsSummary, cartNudgeText, reviewText, reorderText, isReorderWord } from "./followupText.js";
+import { insertReply } from "./events.js";
 
 // F8: a nudge for a cart left behind (F8a) and follow-ups after an order was delivered (F8b).
 // Everything here is off until the owner turns it on, runs from the 5 minute tick a couple at a time,
@@ -65,7 +66,7 @@ export async function deliverText(env, businessId, conv, customer, text, { templ
       await getChannel(channel).sendText(env, { businessId, to: recipientFor(conv, customer), text, from: null });
     }
     // Kept in the chat so staff can see what the customer was told. The chat's own "last message" is left alone.
-    await insertOne(env, "messages", { business_id: businessId, conversation_id: conv.id, sender: "assistant", text });
+    await insertReply(env, "automation", { business_id: businessId, conversation_id: conv.id, sender: "assistant", text });
     return { told: true, detail: via };
   } catch (err) {
     console.error("follow-up send failed", err instanceof Error ? err.message : String(err));

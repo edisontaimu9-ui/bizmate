@@ -10,6 +10,7 @@ import { customerLabel, handleLabel } from "./phoneMask.js";
 import { inboundSpec, KIND_WORDS, cleanFileName } from "./chatMedia.js";
 import { tgCall } from "./telegram.js";
 import { recordSource } from "./source.js";
+import { insertReply, noteEvent } from "./events.js";
 
 // E3: a photo, voice note, video or document sent to the bot. Same rules as WhatsApp media
 // (lib/inboundMedia.js): the assistant cannot understand files, so the message is saved, the chat
@@ -96,13 +97,14 @@ export async function handleTelegramMedia(env, bot, msg, { chatId, name, message
   const wasHuman = conversation.status === "human";
   const updates = { last_message_preview: text.slice(0, 200), last_message_at: now, status: "human" };
   await updateOne(env, "conversations", { id: conversation.id }, updates);
+  if (!wasHuman) await noteEvent(env, businessId, conversation.id, "handoff", { reason: "media" });
   if (!wasHuman || conversation.awaiting_route) await autoRoute(env, businessId, { ...conversation, ...updates }); // never throws
 
   if (!wasHuman) {
     const ack = `Thanks, I received your ${words.ack}. The owner will get back to you shortly.`;
     try {
       await getChannel("telegram").sendText(env, { businessId, to: chatId, text: ack });
-      await insertOne(env, "messages", { business_id: businessId, conversation_id: conversation.id, sender: "assistant", text: ack });
+      await insertReply(env, "system", { business_id: businessId, conversation_id: conversation.id, sender: "assistant", text: ack });
     } catch (err) {
       console.error("Telegram acknowledgement failed:", errMsg(err));
     }

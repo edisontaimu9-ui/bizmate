@@ -9,6 +9,7 @@ import { pushToBusiness } from "./webpush.js";
 import { autoRoute } from "./routing.js";
 import { customerLabel } from "./phoneMask.js";
 import { inboundSpec, INBOUND_KINDS, KIND_WORDS, cleanFileName } from "./chatMedia.js";
+import { insertReply, noteEvent } from "./events.js";
 
 // Inbound images, voice notes, video and documents. The bot cannot understand media, so
 // the message is saved, the chat is switched to human handoff, the customer
@@ -118,6 +119,7 @@ export async function handleInboundMedia(env, account, message, contacts) {
     status: "human",
   };
   await updateOne(env, "conversations", { id: conversation.id }, convUpdates);
+  if (!wasHuman) await noteEvent(env, businessId, conversation.id, "handoff", { reason: "media" });
   // Route only a chat that has just been handed to a person, or one already waiting for an agent.
   // A chat the owner took over by hand stays where it is. Never throws.
   const handed = { ...conversation, ...convUpdates };
@@ -132,7 +134,7 @@ export async function handleInboundMedia(env, account, message, contacts) {
         text: ack,
         from: account.phone_number_id,
       });
-      await insertOne(env, "messages", {
+      await insertReply(env, "system", {
         business_id: businessId,
         conversation_id: conversation.id,
         sender: "assistant",

@@ -24,6 +24,7 @@ import { assistantEnabled } from "./channelSettings.js";
 import { withPurchaseHistory } from "./buyingInsights.js";
 import { aiQuota, countAiReply, alertLimitReached, LIMIT_REPLY } from "./aiUsage.js";
 import { emitEvent } from "./webhooks.js";
+import { insertReply, noteEvent } from "./events.js";
 
 // I3: webhook events from the chat pipeline (never throw).
 const emitHandoff = (env, businessId, conversation, reason) => emitEvent(env, businessId, "handoff.requested", { conversation_id: conversation.id, customer_id: conversation.customer_id, channel: conversation.channel || "whatsapp", reason });
@@ -142,7 +143,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
       } else {
         await updateOne(env, "customers", { id: customer.id }, { opt_in_status: "opted_in", opt_in_at: nowIso, opt_in_source: "whatsapp_keyword" });
       }
-      const confirmation = await insertOne(env, "messages", {
+      const confirmation = await insertReply(env, "system", {
         business_id: businessId,
         conversation_id: conversation.id,
         sender: "assistant",
@@ -182,8 +183,9 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
   // Until orders are placed from chat (F3) this is how a cart is handled.
   if (handoff && handoff.reply) {
     await updateOne(env, "conversations", { id: conversation.id }, { status: "human" });
+    await noteEvent(env, businessId, conversation.id, "handoff", { reason: "cart" });
     await emitHandoff(env, businessId, conversation, "cart");
-    const ack = await insertOne(env, "messages", { business_id: businessId, conversation_id: conversation.id, sender: "assistant", text: handoff.reply });
+    const ack = await insertReply(env, "system", { business_id: businessId, conversation_id: conversation.id, sender: "assistant", text: handoff.reply });
     const ackUpdates = { last_message_preview: handoff.reply.slice(0, 200), last_message_at: new Date().toISOString() };
     await updateOne(env, "conversations", { id: conversation.id }, ackUpdates);
     const routed = await autoRoute(env, businessId, { ...conversation, ...ackUpdates, status: "human" }); // never throws
@@ -195,6 +197,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
   // they already do for a chat in human mode. A read problem counts as "on" (see channelSettings.js).
   if (!(await assistantEnabled(env, businessId, channel))) {
     await updateOne(env, "conversations", { id: conversation.id }, { status: "human" });
+    await noteEvent(env, businessId, conversation.id, "handoff", { reason: "assistant_off" });
     await emitHandoff(env, businessId, conversation, "assistant_off");
     const afterOff = await autoRoute(env, businessId, { ...conversation, status: "human" }); // never throws
     return { conversation: afterOff, customerMessage, assistantMessage: null, assistantOff: true };
@@ -229,7 +232,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
       console.error("booking failed", err instanceof Error ? err.message : String(err));
     }
     if (bookingResult) {
-      const assistantMessage = await insertOne(env, "messages", {
+      const assistantMessage = await insertReply(env, "booking", {
         business_id: businessId,
         conversation_id: conversation.id,
         sender: "assistant",
@@ -254,7 +257,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
       console.error("flow failed", err instanceof Error ? err.message : String(err));
     }
     if (flowResult) {
-      const assistantMessage = await insertOne(env, "messages", {
+      const assistantMessage = await insertReply(env, "flow", {
         business_id: businessId,
         conversation_id: conversation.id,
         sender: "assistant",
@@ -275,7 +278,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
       console.error("keyword lookup failed", err instanceof Error ? err.message : String(err));
     }
     if (rule) {
-      const assistantMessage = await insertOne(env, "messages", {
+      const assistantMessage = await insertReply(env, "keyword", {
         business_id: businessId,
         conversation_id: conversation.id,
         sender: "assistant",
@@ -289,7 +292,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
       await updateOne(env, "conversations", { id: conversation.id }, updates);
       await countKeywordHit(env, rule.id);
       let after = { ...conversation, ...updates };
-      if (rule.handoff) { await emitHandoff(env, businessId, conversation, "keyword_rule"); after = await autoRoute(env, businessId, after); } // never throws
+      if (rule.handoff) { await noteEvent(env, businessId, conversation.id, "handoff", { reason: "keyword_rule" }); await emitHandoff(env, businessId, conversation, "keyword_rule"); after = await autoRoute(env, businessId, after); } // never throws
       return { conversation: after, customerMessage, assistantMessage, keywordRuleId: rule.id };
     }
 
@@ -337,7 +340,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
       // The photo goes first, then the text with the numbers, so the numbers are the last thing on screen.
       const recommendedMedia = [];
       for (const m of browse.media || []) {
-        await insertOne(env, "messages", {
+        await insertReply(env, "order", {
           business_id: businessId,
           conversation_id: conversation.id,
           sender: "assistant",
@@ -347,7 +350,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
         });
         recommendedMedia.push({ url: m.url, caption: m.caption });
       }
-      const assistantMessage = await insertOne(env, "messages", {
+      const assistantMessage = await insertReply(env, "order", {
         business_id: businessId,
         conversation_id: conversation.id,
         sender: "assistant",
@@ -420,7 +423,8 @@ export async function answerWithAssistant(env, businessId, conversation, custome
   const baseReply = alertTeam ? withTeamAlert(result.reply) : result.reply;
   const replyText = lead ? `${lead}\n\n${baseReply}` : baseReply;
 
-  const assistantMessage = await insertOne(env, "messages", {
+  const replyKind = result.limited ? "system" : result.failed ? "fallback" : "ai";
+  const assistantMessage = await insertReply(env, replyKind, {
     business_id: businessId,
     conversation_id: conversation.id,
     sender: "assistant",
@@ -449,7 +453,7 @@ export async function answerWithAssistant(env, businessId, conversation, custome
       if (!sendable(p)) continue;
       const price = p.price ? ` - ${p.currency || ""} ${p.price}`.replace("  ", " ") : "";
       const caption = `${p.name}${price}`.slice(0, 200);
-      await insertOne(env, "messages", {
+      await insertReply(env, replyKind, {
         business_id: businessId,
         conversation_id: conversation.id,
         sender: "assistant",
@@ -470,6 +474,10 @@ export async function answerWithAssistant(env, businessId, conversation, custome
   if (result.needsHuman && !whileWaiting) conversationUpdates.status = "human";
   if (alertTeam) conversationUpdates.human_alerted = true;
   await updateOne(env, "conversations", { id: conversation.id }, conversationUpdates);
+  if (conversationUpdates.status === "human") {
+    const reason = result.limited ? "ai_limit" : result.failed ? "ai_failed" : result.intent === "complaint" ? "complaint" : "assistant";
+    await noteEvent(env, businessId, conversation.id, "handoff", { reason });
+  }
   if (alertTeam) await emitHandoff(env, businessId, conversation, "assistant"); // the first time only, like the customer notice
   let afterReply = { ...conversation, ...conversationUpdates };
   if (result.needsHuman && !whileWaiting) afterReply = await autoRoute(env, businessId, afterReply); // never throws
@@ -520,7 +528,7 @@ async function resumableDuplicate(env, businessId, seen) {
 
 // F3: stores one automatic reply (text, interactive buttons or list) and returns the usual result.
 async function saveReply(env, businessId, conversation, customerMessage, r, extra = {}) {
-  const assistantMessage = await insertOne(env, "messages", {
+  const assistantMessage = await insertReply(env, "order", {
     business_id: businessId,
     conversation_id: conversation.id,
     sender: "assistant",

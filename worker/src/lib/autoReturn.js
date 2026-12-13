@@ -1,4 +1,5 @@
 import { query } from "./db.js";
+import { noteEvent } from "./events.js";
 import { autoReturnMinutes, autoReturnDecision, HANDOFF_SLACK_MS } from "./humanState.js";
 
 // H4: a chat with a person where nothing has happened for a while (no message from anyone, no staff
@@ -20,7 +21,7 @@ export async function runAutoReturn(env, { max = MAX_PER_TICK } = {}) {
     const minutes = envMinutes || 30;
     const rows = await query(
       env,
-      "select c.id, c.intent, c.human_since from conversations c where c.status = 'human' and c.keep_human = false and c.human_since is not null " +
+      "select c.id, c.business_id, c.intent, c.human_since from conversations c where c.status = 'human' and c.keep_human = false and c.human_since is not null " +
         "and coalesce((select h.auto_return_enabled from handoff_settings h where h.business_id = c.business_id), $3::boolean) " +
         `and ${QUIET} ` +
         "and not exists (select 1 from channel_settings s where s.business_id = c.business_id and s.channel = coalesce(c.channel, 'whatsapp') and s.assistant_enabled = false) " +
@@ -44,6 +45,7 @@ export async function runAutoReturn(env, { max = MAX_PER_TICK } = {}) {
             "update conversations c set status = 'assistant', awaiting_route = false where c.id = $2::uuid and c.status = 'human' and c.keep_human = false and " + QUIET,
             [minutes, c.id]
           );
+          await noteEvent(env, c.business_id, c.id, "returned", { reason: "auto_return", actor: "system" });
         }
       } catch (err) {
         console.error("auto return failed", err instanceof Error ? err.message : String(err));
