@@ -116,9 +116,9 @@
         <h3>HubSpot</h3>
         <p class="set-hint" id="hs-sub">Checking...</p>
         <div id="hs-form" hidden>
-          <label for="hs-token">Private app access token</label>
+          <label for="hs-token">Service Key</label>
           <input type="password" id="hs-token" autocomplete="off" placeholder="pat-..." />
-          <p class="set-hint">In HubSpot: Settings, Integrations, Private Apps, create an app with the scopes crm.objects.contacts.read and crm.objects.contacts.write, then copy its access token. It is stored encrypted and never shown again.</p>
+          <p class="set-hint">In HubSpot: Development, Keys, Service keys (also under Settings, Integrations), create a service key with the scopes crm.objects.contacts.read and crm.objects.contacts.write, then open it and copy the key. It is stored encrypted and never shown again.</p>
           <button type="button" class="tool-btn" id="hs-connect">Connect</button>
         </div>
         <div id="hs-on" hidden>

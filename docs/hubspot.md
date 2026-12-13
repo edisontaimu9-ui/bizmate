@@ -3,11 +3,11 @@
 Settings, HubSpot card (owner only).
 
 ## Connect
-1. In HubSpot: Settings, Integrations, Private Apps, Create a private app.
+1. In HubSpot: Development, Keys, Service keys, Create service key (also found under Settings, Integrations, Service Keys). Needs a super admin or Developer Tools access. Older private app tokens still work.
 2. Scopes: `crm.objects.contacts.read` and `crm.objects.contacts.write`.
-3. Copy the access token, paste it in the HubSpot card in BizMate, tap Connect.
+3. Open the key, copy it, paste it in the HubSpot card in BizMate, tap Connect.
 
-The token is checked with HubSpot, then stored encrypted. BizMate never shows it again. Disconnect removes it. Contacts already in HubSpot stay.
+The key is checked with HubSpot, then stored encrypted. BizMate never shows it again. Disconnect removes it. Contacts already in HubSpot stay.
 
 ## What is sent
 - A new or changed BizMate customer with a phone number becomes a HubSpot contact: BizMate looks for a HubSpot contact with the same phone (written as `+265...`), links it, or creates one.

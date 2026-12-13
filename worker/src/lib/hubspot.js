@@ -3,7 +3,7 @@ import { HttpError } from "./http.js";
 import { encryptSecret, decryptSecret } from "./credentials.js";
 import { assertFree, linkIds } from "./externalIds.js";
 
-// I10d: HubSpot, one way (BizMate to HubSpot). The owner pastes a private app token (scopes
+// I10d: HubSpot, one way (BizMate to HubSpot). The owner pastes a HubSpot Service Key (a legacy private app token also works; scopes
 // crm.objects.contacts.read and crm.objects.contacts.write). It is stored AES-GCM encrypted, never returned.
 // Rules: only https://api.hubapi.com, redirects refused, 10 s timeout. A HubSpot contact BizMate finds or
 // creates is linked in customer_external_ids (system "hubspot"). HubSpot owns what it already holds: BizMate
@@ -54,7 +54,7 @@ export async function hubspotStatus(env, businessId) {
 
 export async function connectHubspot(env, businessId, tokenInput) {
   const token = String(tokenInput || "").trim();
-  if (!TOKEN_RE.test(token)) throw new HttpError("Paste the access token of your HubSpot private app", 422);
+  if (!TOKEN_RE.test(token)) throw new HttpError("Paste your HubSpot Service Key", 422);
   try {
     await hs(token, "GET", "/crm/v3/objects/contacts?limit=1");
   } catch (err) {
@@ -182,7 +182,7 @@ export async function runHubspotQueue(env, limit = BATCH) {
         await query(env, give
           ? "update hubspot_queue set status = 'failed', attempts = $2, last_error = $3 where id = $1"
           : `update hubspot_queue set attempts = $2, last_error = $3, next_attempt_at = now() + interval '${BACKOFF_MIN[tries - 1]} minutes' where id = $1`, [r.id, tries, m]).catch(() => {});
-        await query(env, "update hubspot_connections set last_error = $2 where business_id = $1::uuid", [r.business_id, bad ? "HubSpot refused the token. Connect again with a new token." : m]).catch(() => {});
+        await query(env, "update hubspot_connections set last_error = $2 where business_id = $1::uuid", [r.business_id, bad ? "HubSpot refused the key. Connect again with a new key." : m]).catch(() => {});
       }
     }
     if (Math.random() < 0.05) await query(env, "delete from hubspot_queue where status <> 'pending' and created_at < now() - interval '14 days'", []).catch(() => {});
