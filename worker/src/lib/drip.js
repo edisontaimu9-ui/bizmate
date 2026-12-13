@@ -225,7 +225,7 @@ async function processEnrollment(env, row, seqMap, steps, replied, cache) {
     }
     const r = await sendToCustomer(
       env,
-      { businessId: row.business_id, templateName: step.template_name, language: step.language, tpl, specs, accessToken, phoneNumberId, headerMedia },
+      { businessId: row.business_id, templateName: step.template_name, language: step.language, tpl, specs, accessToken, phoneNumberId, headerMedia, sequenceId: row.sequence_id, sequenceStep: pos },
       row.customer_id
     );
 

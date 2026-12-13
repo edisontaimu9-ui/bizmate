@@ -167,7 +167,7 @@ export async function sendOne(token, phoneNumberId, to, tpl, params, headerMedia
 // Sends one template to one contact with every safety check. Shared by the
 // manual send and the scheduler so they cannot drift apart.
 export async function sendToCustomer(env, opts, id) {
-  const { businessId, templateName, language, tpl, specs, accessToken, phoneNumberId, headerMedia } = opts;
+  const { businessId, templateName, language, tpl, specs, accessToken, phoneNumberId, headerMedia, batchId, sequenceId, sequenceStep } = opts;
   const result = { contactId: id, name: null, number: null, outcome: "skipped", detail: "" };
   try {
     const customer = await selectOne(env, "customers", { id, business_id: businessId });
@@ -214,12 +214,21 @@ export async function sendToCustomer(env, opts, id) {
     // Meta accepts, the row stays "pending" instead of the send vanishing.
     let row;
     try {
+      // J6: which scheduled batch or drip sequence step this send belongs to. The columns are only
+      // written when set, so a manual send does not need them.
+      const origin = {};
+      if (batchId) origin.batch_id = String(batchId);
+      if (sequenceId) {
+        origin.sequence_id = String(sequenceId);
+        if (Number.isFinite(Number(sequenceStep))) origin.sequence_step = Number(sequenceStep);
+      }
       row = await insertOne(env, "template_sends", {
         business_id: businessId,
         customer_id: id,
         template_name: templateName,
         language,
         status: "pending",
+        ...origin,
       });
     } catch (err) {
       console.error("template_sends insert failed", err instanceof Error ? err.message : String(err));

@@ -1129,3 +1129,11 @@ create or replace trigger conversations_log_events_trg after insert or update of
 
 -- J5: how a customer message arrived (tap on a button or list row, or typed). Null = not recorded.
 alter table messages add column if not exists input_kind text;
+
+-- J6: which scheduled batch or drip sequence step a template send belongs to. Empty = not assigned (manual sends,
+-- order messages, follow-ups, automation sends, and everything sent before J6).
+alter table template_sends add column if not exists batch_id text;
+alter table template_sends add column if not exists sequence_id text;
+alter table template_sends add column if not exists sequence_step integer;
+create index if not exists template_sends_batch_idx on template_sends (business_id, batch_id) where batch_id is not null;
+create index if not exists template_sends_sequence_idx on template_sends (business_id, sequence_id) where sequence_id is not null;

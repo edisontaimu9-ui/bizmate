@@ -65,7 +65,7 @@ async function processRow(env, row, cache) {
     }
     const r = await sendToCustomer(
       env,
-      { businessId: row.business_id, templateName: row.template_name, language: row.language, tpl, specs, accessToken, phoneNumberId, headerMedia },
+      { businessId: row.business_id, templateName: row.template_name, language: row.language, tpl, specs, accessToken, phoneNumberId, headerMedia, batchId: row.batch_id },
       row.customer_id
     );
     if (r.outcome === "accepted") return { status: "sent", detail: r.detail };
