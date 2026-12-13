@@ -121,6 +121,9 @@ export async function mergeCustomers(env, businessId, idA, idB, { actor, method 
       move("identities", "customer_identities"),
       move("appointments", "appointments"),
       move("template_sends", "template_sends"),
+      // I10: ids in other systems move too. The survivor's own id for a system wins, the other one stays on the merged profile.
+      "mv_external_ids as (update customer_external_ids x set customer_id = $1 where x.customer_id = $2 and x.business_id = $3 and " + live +
+        " and not exists (select 1 from customer_external_ids y where y.customer_id = $1 and y.system = x.system) returning x.id)",
       "shell as (update customers set whatsapp_number = null, tags = '{}', custom_fields = '{}'::jsonb, collected = '{}'::jsonb, " +
         "lead_score = null, lead_status = null, lead_flow = null, lead_at = null, merged_into = $1 " +
         "where id = $2 and business_id = $3 and merged_into is null and exists (select 1 from customers k where k.id = $1 and k.business_id = $3 and k.merged_into is null) returning id)",
@@ -129,7 +132,7 @@ export async function mergeCustomers(env, businessId, idA, idB, { actor, method 
     ].join(", ") +
     " insert into customer_merges (business_id, kept_id, merged_id, actor, method, snapshot) " +
     "select $3, $1, $2, $5, $6, $7::jsonb || jsonb_build_object('moved', jsonb_build_object(" +
-    `'conversations', ${agg("conversations")}, 'identities', ${agg("identities")}, 'appointments', ${agg("appointments")}, 'template_sends', ${agg("template_sends")})) ` +
+    `'conversations', ${agg("conversations")}, 'identities', ${agg("identities")}, 'appointments', ${agg("appointments")}, 'template_sends', ${agg("template_sends")}, 'external_ids', ${agg("external_ids")})) ` +
     "where exists (select 1 from shell) and exists (select 1 from kept) returning id, snapshot";
 
   const snapshot = { kept_before: before, kept_after: after, merged_before: drop };
@@ -174,7 +177,7 @@ export async function undoMerge(env, businessId, mergeId, { actor }) {
   const ids = (a) => `{${(a || []).join(",")}}`;
   const ok = "exists (select 1 from customer_merges m where m.id = $9 and m.undone_at is null) and exists (select 1 from customers z where z.id = $2 and z.business_id = $3 and z.merged_into = $1)";
   const back = (name, table) =>
-    `bk_${name} as (update ${table} set customer_id = $2 where business_id = $3 and customer_id = $1 and id = any($${{ conversations: 4, identities: 5, appointments: 10, template_sends: 11 }[name]}::uuid[]) and ${ok} returning id)`;
+    `bk_${name} as (update ${table} set customer_id = $2 where business_id = $3 and customer_id = $1 and id = any($${{ conversations: 4, identities: 5, appointments: 10, template_sends: 11, external_ids: 12 }[name]}::uuid[]) and ${ok} returning id)`;
   const shellKeys = FIELDS.filter((k) => has(shell, k)).concat(["whatsapp_number", "merged_into"]);
   const parts = [
     // Chats: the ones that moved, plus any chat started since on an address that moves back.
@@ -184,19 +187,20 @@ export async function undoMerge(env, businessId, mergeId, { actor }) {
     back("identities", "customer_identities"),
     back("appointments", "appointments"),
     back("template_sends", "template_sends"),
+    back("external_ids", "customer_external_ids"),
     `shell as (update customers k set ${sets(shellKeys, "r")} from jsonb_populate_record(null::customers, $6::jsonb) r where k.id = $2 and k.business_id = $3 and k.merged_into = $1 and ${ok} returning k.id)`,
   ];
   if (restoreKeys.length) {
     parts.push(`kept as (update customers k set ${sets(restoreKeys, "r")} from jsonb_populate_record(null::customers, $7::jsonb) r where k.id = $1 and k.business_id = $3 and ${ok} returning k.id)`);
   }
   parts.push("mark as (update customer_merges set undone_at = now(), undone_by = $8 where id = $9 and business_id = $3 and undone_at is null and exists (select 1 from shell) returning id)");
-  const text = `with ${parts.join(", ")} select (select count(*)::int from mark) as marked`;
+  const text = `with ${parts.join(", ")} select (select count(*)::int from mark) as marked, ($7::text is null) as _p7`; // $7 is typed here so Postgres accepts it when nothing needs restoring
 
   let out;
   try {
     out = await query(env, text, [
       log.kept_id, log.merged_id, businessId, ids(moved.conversations), ids(moved.identities),
-      JSON.stringify(snap.merged_before), JSON.stringify(restore), String(actor), log.id, ids(moved.appointments), ids(moved.template_sends),
+      JSON.stringify(snap.merged_before), JSON.stringify(restore), String(actor), log.id, ids(moved.appointments), ids(moved.template_sends), ids(moved.external_ids),
     ]);
   } catch (err) {
     throw dbErr(err) || err;
