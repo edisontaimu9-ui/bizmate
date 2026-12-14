@@ -29,6 +29,7 @@ import { leadReport } from "./routes/leadReport.js";
 import { paymentReport } from "./routes/paymentReport.js";
 import { acquisitionReport } from "./routes/acquisitionReport.js";
 import { automationReport } from "./routes/automationReport.js";
+import { getDashboardLayout, saveDashboardLayout, resetDashboardLayout, dashboardTile } from "./routes/dashboardLayout.js";
 import { salesReport, salesOrders } from "./routes/salesReport.js";
 import { buyingInsights } from "./routes/buyingInsights.js";
 import { getBilling, postCheckout, postCheckPayments, paychanguBillingWebhook, billingCallback, billingReturn } from "./routes/billing.js";
@@ -206,6 +207,10 @@ const routes = [
   ["GET", "/api/reports/payments", paymentReport],
   ["GET", "/api/reports/acquisition", acquisitionReport],
   ["GET", "/api/reports/automation", automationReport],
+  ["GET", "/api/dashboard/layout", getDashboardLayout],
+  ["POST", "/api/dashboard/layout", saveDashboardLayout],
+  ["POST", "/api/dashboard/layout/reset", resetDashboardLayout],
+  ["GET", "/api/dashboard/tile", dashboardTile],
   ["GET", "/api/reports/sales", salesReport],
   ["GET", "/api/reports/sales/orders", salesOrders],
   ["GET", "/api/reports/buying", buyingInsights],

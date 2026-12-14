@@ -1146,3 +1146,7 @@ alter table automation_daily enable row level security;
 create table if not exists keyword_hits_daily (rule_id uuid not null references keyword_rules(id) on delete cascade, business_id uuid not null references businesses(id) on delete cascade, day date not null, n integer not null default 0, primary key (rule_id, day));
 create index if not exists keyword_hits_daily_business_idx on keyword_hits_daily (business_id, day);
 alter table keyword_hits_daily enable row level security;
+
+-- J11 custom dashboard layouts (db/j11.sql)
+create table if not exists dashboard_layouts (business_id uuid not null references businesses(id) on delete cascade, uid text not null references users(id) on delete cascade, tiles jsonb not null default '[]'::jsonb, days integer not null default 30, updated_at timestamptz not null default now(), primary key (business_id, uid));
+alter table dashboard_layouts enable row level security;
