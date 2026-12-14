@@ -255,6 +255,18 @@
         <div class="tm-acts"><button type="button" class="small-btn" id="lf-csv" disabled>Download CSV</button></div>
         <div class="tm-note" id="lf-note"></div>
       </div>
+      <div class="form-card" id="payment-report-card">
+        <h3>Payments</h3>
+        <div class="tm-acts">
+          <select id="pm-range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
+          <button type="button" class="small-btn secondary-btn" id="pm-refresh">Refresh</button>
+        </div>
+        <div class="error-text" id="pm-error"></div>
+        <div class="ar-tiles" id="pm-tiles"></div>
+        <div id="pm-detail"><div class="tm-sub">Loading…</div></div>
+        <div class="tm-acts"><button type="button" class="small-btn" id="pm-csv" disabled>Download CSV</button></div>
+        <div class="tm-note" id="pm-note"></div>
+      </div>
       <div class="form-card" id="channel-report-card">
         <h3>Performance by channel</h3>
         <div class="tm-note">Chats started in the range, per channel and per source. "With a person" means staff replied or the chat is waiting for staff. Closed is the share of chats now closed. Response times follow the same rules as above. Leads are customers with a lead score. Times are Malawi time.</div>
@@ -300,6 +312,7 @@
   <script type="module" src="../js/interaction-report.js?v=1"></script>
   <script type="module" src="../js/campaign-report.js?v=1"></script>
   <script type="module" src="../js/lead-report.js?v=1"></script>
+  <script type="module" src="../js/payment-report.js?v=1"></script>
   <script src="../js/nav.js?v=6"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>
