@@ -95,6 +95,29 @@ function renderGaps(gaps) {
   }
 }
 
+// J12: every question the assistant could not answer, open or closed, as a CSV built by the server.
+const gapsCsvBtn = document.getElementById("gaps-csv");
+const gapsCsvNote = document.getElementById("gaps-csv-note");
+gapsCsvBtn.addEventListener("click", async () => {
+  gapsCsvBtn.disabled = true;
+  gapsCsvNote.textContent = "Preparing...";
+  try {
+    const d = await apiFetch("/api/knowledge/gaps/export");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", d.csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = d.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    gapsCsvNote.textContent = `Saved ${d.count} question(s)${d.truncated ? " (the first 5000 only, open questions first)" : ""}, including ones already answered or dismissed. Times are Malawi time.`;
+  } catch (err) {
+    gapsCsvNote.textContent = err && err.message ? err.message : String(err);
+  }
+  gapsCsvBtn.disabled = false;
+});
+
 async function gapAction(id, what, body, btn) {
   gapsError.textContent = "";
   btn.disabled = true;

@@ -15,6 +15,39 @@ const axisEl = document.getElementById("an-axis");
 const detailEl = document.getElementById("an-day-detail");
 const dayEl = document.getElementById("an-days");
 
+const csvTplBtn = document.getElementById("an-csv-templates");
+const csvDayBtn = document.getElementById("an-csv-days");
+let last = null;
+
+// J12: same CSV safety rules as F9 (a cell starting with = + - @ gets a leading '), BOM and CRLF.
+function cell(v) {
+  let s = v === null || v === undefined ? "" : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+const csv = (headers, rows) => [headers, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+const HEAD = ["Sent", "Delivered", "Delivered %", "Read", "Read %", "Replied", "Reply %", "Failed", "Failed %", "Attempts"];
+const nums = (x) => [x.sent, x.delivered, x.deliveredRate, x.read, x.readRate, x.replied, x.replyRate, x.failed, x.failedRate, x.total];
+export function templatesCsv(d) {
+  return csv(["Template", ...HEAD], d.byTemplate.map((x) => [x.templateName, ...nums(x)]));
+}
+export function daysCsv(d) {
+  return csv(["Day (Malawi time)", ...HEAD], d.byDay.map((x) => [x.day, ...nums(x)]));
+}
+function download(name, text) {
+  const url = URL.createObjectURL(new Blob(["\uFEFF", text], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+const csvName = (what) => `bizmate-template-${what}-${last.days}d-${new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Blantyre" })}.csv`;
+csvTplBtn.addEventListener("click", () => last && download(csvName("by-template"), templatesCsv(last)));
+csvDayBtn.addEventListener("click", () => last && download(csvName("by-day"), daysCsv(last)));
+
 const DETAIL_HINT = "Tap a bar to see that day.";
 let dayMap = new Map();
 
@@ -152,6 +185,9 @@ function renderDayList(rows) {
 }
 
 function clearViews() {
+  last = null;
+  csvTplBtn.disabled = true;
+  csvDayBtn.disabled = true;
   tilesEl.innerHTML = "";
   tplEl.innerHTML = "";
   chartEl.innerHTML = "";
@@ -173,6 +209,9 @@ async function loadAnalytics() {
       summaryEl.textContent = `No sends in the last ${data.days} days.`;
       return;
     }
+    last = { days: data.days, byTemplate, byDay };
+    csvTplBtn.disabled = false;
+    csvDayBtn.disabled = false;
     renderTiles(t);
     summaryEl.textContent =
       `Last ${data.days} days, ${t.total} send attempts. Template bars are scaled to that template's sent count. ` +

@@ -67,3 +67,27 @@ function render(rows) {
 function esc(str) {
   return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+
+// J12: every lead as a CSV (the list above shows the newest 200 and the filters). The server builds the file
+// with the same safety rules as the other exports (formula prefix, quotes, CRLF) and notes the download in Team activity.
+const csvBtn = document.getElementById("leads-csv");
+const csvNote = document.getElementById("leads-csv-note");
+csvBtn.addEventListener("click", async () => {
+  csvBtn.disabled = true;
+  csvNote.textContent = "Preparing...";
+  try {
+    const d = await apiFetch("/api/leads/export");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", d.csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = d.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    csvNote.textContent = `Saved ${d.count} lead(s)${d.truncated ? " (the first 5000 only, hot leads first)" : ""}. The filters above are not applied. Times are Malawi time.`;
+  } catch (err) {
+    csvNote.textContent = err && err.message ? err.message : String(err);
+  }
+  csvBtn.disabled = false;
+});

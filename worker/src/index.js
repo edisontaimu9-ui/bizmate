@@ -57,11 +57,11 @@ import { createProfile, getProfile, updateProfileName } from "./routes/auth.js";
 import { createBusiness, getBusiness, updateBusiness, updateBusinessSettings } from "./routes/business.js";
 import { listProducts, createProduct, updateProduct, deleteProduct } from "./routes/products.js";
 import { listKnowledge, createKnowledge, updateKnowledge, deleteKnowledge } from "./routes/knowledge.js";
-import { listGaps, gapToFaq, gapDismiss } from "./routes/knowledgeGaps.js";
+import { listGaps, gapToFaq, gapDismiss, exportGaps } from "./routes/knowledgeGaps.js";
 import { listKeywordRules, createKeywordRule, updateKeywordRule, deleteKeywordRule } from "./routes/keywordRules.js";
 import { listFlows, createFlow, updateFlow, deleteFlow } from "./routes/flows.js";
 import { getBookingSettings, updateBookingSettings, listAppointments, updateAppointment } from "./routes/appointments.js";
-import { listLeads } from "./routes/leads.js";
+import { listLeads, exportLeads } from "./routes/leads.js";
 import { getCommerceSettings, patchCommerceSettings, listOrdersRoute, getOrderRoute, createOrderRoute, patchOrderRoute, sendPayLinkRoute, searchOrderCustomers, waitingOrdersRoute, reorderRoute, exportOrdersRoute } from "./routes/orders.js";
 import { assist } from "./routes/assist.js";
 import { extractProducts } from "./routes/catalogue.js";
@@ -109,6 +109,7 @@ const routes = [
 
   ["GET", "/api/knowledge", listKnowledge],
   ["GET", "/api/knowledge/gaps", listGaps],
+  ["GET", "/api/knowledge/gaps/export", exportGaps],
   ["POST", "/api/knowledge/gaps/:id/faq", gapToFaq],
   ["POST", "/api/knowledge/gaps/:id/dismiss", gapDismiss],
   ["POST", "/api/knowledge", createKnowledge],
@@ -147,6 +148,7 @@ const routes = [
   ["PATCH", "/api/appointments/:id", updateAppointment],
 
   ["GET", "/api/leads", listLeads],
+  ["GET", "/api/leads/export", exportLeads],
 
   // F1: orders. Fixed paths first, then the :id ones.
   ["GET", "/api/commerce-settings", getCommerceSettings],

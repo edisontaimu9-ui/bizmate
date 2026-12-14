@@ -161,7 +161,19 @@ async function load(currency) {
 
 
 // F11: buying habits (owner and manager). A failure here never hides the sales report above it.
+let buying = null;
+export function buyingBestCsv(d) {
+  return csv(["Customer", "Orders", `Spent (${d.currency})`, "Last order"], d.bestCustomers.map((c) => [c.label, c.orders, c.spent, c.lastOrderAt ? String(c.lastOrderAt).slice(0, 10) : ""]));
+}
+export function buyingProductsCsv(d) {
+  return csv(["Product", "Units", "Customers", "Bought again"], d.topProducts.map((p) => [p.name, p.units, p.buyers, p.repeatBuyers]));
+}
+export function buyingPairsCsv(d) {
+  return csv(["Product A", "Product B", "Orders"], d.boughtTogether.map((p) => [p.a, p.b, p.orders]));
+}
 export function renderBuying(d) {
+  buying = d;
+  for (const id of ["by-csv-best", "by-csv-products", "by-csv-pairs"]) $(id).disabled = false;
   const cur = d.currency;
   const t = d.totals;
   const tiles = $("by-tiles");
@@ -194,6 +206,10 @@ async function loadBuying() {
   }
 }
 $("by-range").addEventListener("change", loadBuying);
+const buyingFile = (what) => `bizmate-buying-${what}-${buying.from}-to-${buying.to}-${buying.currency}.csv`;
+$("by-csv-best").addEventListener("click", () => buying && download(buyingFile("best-customers"), buyingBestCsv(buying)));
+$("by-csv-products").addEventListener("click", () => buying && download(buyingFile("products"), buyingProductsCsv(buying)));
+$("by-csv-pairs").addEventListener("click", () => buying && download(buyingFile("bought-together"), buyingPairsCsv(buying)));
 $("by-recs").addEventListener("change", async () => {
   const box = $("by-recs");
   const want = box.checked;

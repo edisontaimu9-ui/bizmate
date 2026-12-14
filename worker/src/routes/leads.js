@@ -2,6 +2,8 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { query } from "../lib/db.js";
 import { json } from "../lib/http.js";
+import { leadsCsv } from "../lib/leadExport.js";
+import { recordActivity } from "../lib/activity.js";
 
 // GET /api/leads: customers a scored flow has labelled, best first.
 export async function listLeads(request, env) {
@@ -22,4 +24,14 @@ export async function listLeads(request, env) {
     rows = await query(env, build(""), [businessId]);
   }
   return json(rows);
+}
+
+// GET /api/leads/export (J12): owner and manager only (requireBusiness), written to the activity log.
+export async function exportLeads(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid);
+  const out = await leadsCsv(env, businessId);
+  await recordActivity(env, businessId, uid, "leads_exported", { detail: { count: out.count } });
+  const day = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Blantyre" });
+  return json({ ...out, filename: `bizmate-leads-${day}.csv` }, 200, { "Cache-Control": "no-store" });
 }

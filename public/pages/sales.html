@@ -81,6 +81,8 @@
           <div class="sl-sub">Best customers (by money spent)</div><div class="sl-scroll"><table class="sl-table" id="by-best"></table></div>
           <div class="sl-sub" style="margin-top:10px">Most bought products</div><div class="sl-scroll"><table class="sl-table" id="by-top"></table></div>
           <div class="sl-sub" style="margin-top:10px">Often bought together (same order, at least 2 orders)</div><div class="sl-scroll"><table class="sl-table" id="by-pairs"></table></div>
+          <div class="sl-bar" style="margin-top:10px"><button type="button" class="small-btn secondary-btn" id="by-csv-best" disabled>Best customers (CSV)</button><button type="button" class="small-btn secondary-btn" id="by-csv-products" disabled>Products (CSV)</button><button type="button" class="small-btn secondary-btn" id="by-csv-pairs" disabled>Bought together (CSV)</button></div>
+          <div class="sl-sub">The files hold the same lists as shown above (the top 10 of each) for the range and currency picked here.</div>
           <div class="sl-sub" style="margin-top:10px"><label><input type="checkbox" id="by-recs" style="width:auto;margin:0 6px 0 0" />Let the assistant use each customer's own past purchases to suggest a reorder or an add-on</label></div>
           <div class="sl-sub">Only that customer's last orders are used, never another customer's data. No prices, totals or order numbers go to the assistant.</div>
         </div>
@@ -92,7 +94,7 @@
     </div>
   </div>
 
-  <script type="module" src="../js/sales.js?v=2"></script>
+  <script type="module" src="../js/sales.js?v=3"></script>
   <script src="../js/nav.js?v=6"></script>
   <script type="module" src="../js/bell.js?v=4"></script>
 </body>

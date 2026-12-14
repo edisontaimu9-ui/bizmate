@@ -2,6 +2,8 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { requireBusiness } from "../middleware/requireBusiness.js";
 import { json } from "../lib/http.js";
 import { listOpenGaps, answerGap, dismissGap } from "../lib/knowledgeGaps.js";
+import { gapsCsv } from "../lib/gapExport.js";
+import { recordActivity } from "../lib/activity.js";
 
 async function businessOf(request, env) {
   const { uid } = await requireAuth(request, env);
@@ -26,4 +28,14 @@ export async function gapToFaq(request, env, params) {
 export async function gapDismiss(request, env, params) {
   const businessId = await businessOf(request, env);
   return json(await dismissGap(env, businessId, params.id));
+}
+
+// GET /api/knowledge/gaps/export (J12): owner and manager only (requireBusiness), written to the activity log.
+export async function exportGaps(request, env) {
+  const { uid } = await requireAuth(request, env);
+  const businessId = await requireBusiness(env, uid);
+  const out = await gapsCsv(env, businessId);
+  await recordActivity(env, businessId, uid, "gaps_exported", { detail: { count: out.count } });
+  const day = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Blantyre" });
+  return json({ ...out, filename: `bizmate-unanswered-questions-${day}.csv` }, 200, { "Cache-Control": "no-store" });
 }
