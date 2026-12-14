@@ -10,6 +10,7 @@ import { autoRoute } from "./routing.js";
 import { customerLabel } from "./phoneMask.js";
 import { inboundSpec, INBOUND_KINDS, KIND_WORDS, cleanFileName } from "./chatMedia.js";
 import { insertReply, noteEvent } from "./events.js";
+import { recordSource, whatsappSource } from "./source.js";
 
 // Inbound images, voice notes, video and documents. The bot cannot understand media, so
 // the message is saved, the chat is switched to human handoff, the customer
@@ -108,6 +109,10 @@ export async function handleInboundMedia(env, account, message, contacts) {
     if (raced) return;
     throw err;
   }
+
+  // E4 / K1: a first message that is a photo, voice note, video or file carries the ad referral too.
+  // Never overwrites an earlier source and never throws.
+  await recordSource(env, businessId, { customer, conversation, channel: "whatsapp", source: whatsappSource(message) });
 
   const now = new Date().toISOString();
   await updateOne(env, "customers", { id: customer.id }, { last_message_at: now });

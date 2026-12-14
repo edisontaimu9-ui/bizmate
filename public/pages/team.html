@@ -279,6 +279,18 @@
         <div class="tm-acts"><button type="button" class="small-btn" id="aq-csv" disabled>Download CSV</button></div>
         <div class="tm-note" id="aq-note"></div>
       </div>
+      <div class="form-card" id="attribution-report-card">
+        <h3>Campaigns by source</h3>
+        <div class="tm-acts">
+          <select id="kc-range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
+          <button type="button" class="small-btn secondary-btn" id="kc-refresh">Refresh</button>
+        </div>
+        <div class="error-text" id="kc-error"></div>
+        <div class="ar-tiles" id="kc-tiles"></div>
+        <div id="kc-detail"><div class="tm-sub">Loading…</div></div>
+        <div class="tm-acts"><button type="button" class="small-btn" id="kc-csv" disabled>Download CSV</button></div>
+        <div class="tm-note" id="kc-note"></div>
+      </div>
       <div class="form-card" id="automation-report-card">
         <h3>Automation performance</h3>
         <div class="tm-acts">
@@ -338,6 +350,7 @@
   <script type="module" src="../js/lead-report.js?v=1"></script>
   <script type="module" src="../js/payment-report.js?v=1"></script>
   <script type="module" src="../js/acquisition-report.js?v=1"></script>
+  <script type="module" src="../js/attribution-report.js?v=1"></script>
   <script type="module" src="../js/automation-report.js?v=1"></script>
   <script src="../js/nav.js?v=6"></script>
   <script type="module" src="../js/bell.js?v=4"></script>

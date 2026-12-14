@@ -28,6 +28,7 @@ import { campaignReport } from "./routes/campaignReport.js";
 import { leadReport } from "./routes/leadReport.js";
 import { paymentReport } from "./routes/paymentReport.js";
 import { acquisitionReport } from "./routes/acquisitionReport.js";
+import { attributionReport } from "./routes/attributionReport.js";
 import { automationReport } from "./routes/automationReport.js";
 import { getDashboardLayout, saveDashboardLayout, resetDashboardLayout, dashboardTile } from "./routes/dashboardLayout.js";
 import { salesReport, salesOrders } from "./routes/salesReport.js";
@@ -208,6 +209,7 @@ const routes = [
   ["GET", "/api/reports/leads", leadReport],
   ["GET", "/api/reports/payments", paymentReport],
   ["GET", "/api/reports/acquisition", acquisitionReport],
+  ["GET", "/api/reports/attribution", attributionReport],
   ["GET", "/api/reports/automation", automationReport],
   ["GET", "/api/dashboard/layout", getDashboardLayout],
   ["POST", "/api/dashboard/layout", saveDashboardLayout],
