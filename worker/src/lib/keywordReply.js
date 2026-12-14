@@ -1,3 +1,4 @@
+import { KEYWORD_HIT_SQL } from "./automationStats.js";
 import { selectMany, query } from "./db.js";
 
 // Lowercase, drop punctuation, collapse spaces. Keeps letters and digits of any
@@ -38,7 +39,12 @@ export async function findKeywordRule(env, businessId, text) {
 
 export async function countKeywordHit(env, ruleId) {
   try {
-    await query(env, "UPDATE keyword_rules SET hits = hits + 1 WHERE id = $1", [ruleId]);
+    // J10: the lifetime count and the kept daily count in one statement; before db/j10.sql has run, the plain count.
+    try {
+      await query(env, KEYWORD_HIT_SQL, [ruleId]);
+    } catch {
+      await query(env, "UPDATE keyword_rules SET hits = hits + 1 WHERE id = $1", [ruleId]);
+    }
   } catch (err) {
     console.error("keyword hit count failed", err instanceof Error ? err.message : String(err));
   }

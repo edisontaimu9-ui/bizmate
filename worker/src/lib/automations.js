@@ -1,3 +1,4 @@
+import { classify, RUN_AND_COUNT_SQL } from "./automationStats.js";
 import { query } from "./db.js";
 import { HttpError } from "./http.js";
 import { isMember } from "./assignment.js";
@@ -114,7 +115,14 @@ async function applyRule(env, businessId, r, body, customerId) {
 
 async function logRun(env, businessId, ruleId, customerId, result) {
   try {
-    await query(env, "insert into automation_runs (business_id, rule_id, customer_id, result) values ($1::uuid, $2::uuid, $3::uuid, $4::text)", [businessId, ruleId, customerId, result]);
+    // J10: the log row and the kept daily count in one statement. Before db/j10.sql has run the table is missing,
+    // so it falls back to the plain log row and nothing else changes.
+    const { outcome, reason } = classify(result);
+    try {
+      await query(env, RUN_AND_COUNT_SQL, [businessId, ruleId, customerId, result, outcome, reason]);
+    } catch {
+      await query(env, "insert into automation_runs (business_id, rule_id, customer_id, result) values ($1::uuid, $2::uuid, $3::uuid, $4::text)", [businessId, ruleId, customerId, result]);
+    }
     await query(env, "delete from automation_runs where id in (select id from automation_runs where business_id = $1::uuid order by id desc offset 200)", [businessId]);
   } catch (err) {
     console.error("automation log failed", String(err?.message || err));

@@ -1137,3 +1137,12 @@ alter table template_sends add column if not exists sequence_id text;
 alter table template_sends add column if not exists sequence_step integer;
 create index if not exists template_sends_batch_idx on template_sends (business_id, batch_id) where batch_id is not null;
 create index if not exists template_sends_sequence_idx on template_sends (business_id, sequence_id) where sequence_id is not null;
+
+-- J10: kept daily counts for automation rules (outcome: done, no_change, skipped, failed; reason only for skipped
+-- and failed) and for keyword rule hits. Day = Malawi day. The run log keeps only the newest 200, these do not.
+create table if not exists automation_daily (rule_id uuid not null references automation_rules(id) on delete cascade, business_id uuid not null references businesses(id) on delete cascade, day date not null, outcome text not null, reason text not null default '', n integer not null default 0, primary key (rule_id, day, outcome, reason));
+create index if not exists automation_daily_business_idx on automation_daily (business_id, day);
+alter table automation_daily enable row level security;
+create table if not exists keyword_hits_daily (rule_id uuid not null references keyword_rules(id) on delete cascade, business_id uuid not null references businesses(id) on delete cascade, day date not null, n integer not null default 0, primary key (rule_id, day));
+create index if not exists keyword_hits_daily_business_idx on keyword_hits_daily (business_id, day);
+alter table keyword_hits_daily enable row level security;
