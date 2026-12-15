@@ -1,6 +1,7 @@
 import { emitEvent } from "./webhooks.js";
 import { selectMany, selectOne, insertOne, updateOne, query } from "./db.js";
 import { normalizeText, matchKeywordRule } from "./keywordReply.js";
+import { sourceCampaign } from "./source.js";
 
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_TAKEN = 50; // loop guard for branching
@@ -69,11 +70,30 @@ export function summarize(flowName, answers, lead) {
   return `${head}Completed "${flowName}"\n${lines.join("\n")}`.slice(0, 900);
 }
 
+// K2: an automation rule starts a flow. Makes the session at step 0 and returns the first question for the caller to send.
+// Never starts over a flow that is already running in the chat. Returns { question, sessionId } or { skip: "<why>" }.
+export async function startFlowSession(env, businessId, conversationId, flowId) {
+  const flow = await selectOne(env, "flows", { id: flowId, business_id: businessId });
+  if (!flow) return { skip: "flow was removed" };
+  if (!flow.enabled) return { skip: "flow is switched off" };
+  const steps = flow.steps || [];
+  if (!steps.length) return { skip: "flow has no steps" };
+  // A session nobody answered for a day is dead (handleFlow cancels it the same way). Clear it so it cannot hide the new one.
+  await query(env, "update flow_sessions set status = 'cancelled', updated_at = now() where business_id = $1::uuid and conversation_id = $2::uuid and status = 'active' and updated_at <= now() - interval '24 hours'", [businessId, conversationId]);
+  const [busy] = await query(env, "select 1 as x from flow_sessions where business_id = $1::uuid and conversation_id = $2::uuid and status = 'active' limit 1", [businessId, conversationId]);
+  if (busy) return { skip: "a flow is already running in this chat" };
+  const session = await insertOne(env, "flow_sessions", { business_id: businessId, conversation_id: conversationId, flow_id: flow.id, step_index: 0 });
+  return { question: renderQuestion(steps[0]), sessionId: session.id };
+}
+
 // Returns { reply, completed? } when the flow engine handled the message, else null.
-export async function handleFlow(env, businessId, conversation, text) {
+// opts.messageAt: when the customer message being handled was saved. A flow session made after that, while this very
+// message was being handled, was started by an automation rule (K2): the message is not an answer to it.
+export async function handleFlow(env, businessId, conversation, text, opts = {}) {
   // 1. A flow already in progress for this chat.
   const session = await selectOne(env, "flow_sessions", { conversation_id: conversation.id, status: "active" });
   if (session) {
+    if (opts.messageAt && new Date(session.created_at).getTime() >= new Date(opts.messageAt).getTime()) return null;
     const age = Date.now() - new Date(session.updated_at).getTime();
     const flow = await selectOne(env, "flows", { id: session.flow_id, business_id: businessId });
     if (age > SESSION_TTL_MS || !flow || !flow.enabled) {
@@ -143,7 +163,7 @@ async function continueFlow(env, businessId, conversation, flow, session, text) 
       ...(lead ? { lead_score: score, lead_status: status, lead_flow: flow.name, lead_at: now } : {}),
     });
     await query(env, "UPDATE flows SET completions = completions + 1 WHERE id = $1", [flow.id]);
-    if (lead) await emitEvent(env, businessId, "lead.captured", { customer_id: conversation.customer_id, conversation_id: conversation.id, flow: flow.name, score: lead.score, status: lead.status, answers }); // never throws
+    if (lead) await emitEvent(env, businessId, "lead.captured", { customer_id: conversation.customer_id, conversation_id: conversation.id, flow: flow.name, score: lead.score, status: lead.status, answers, first_source: customer?.first_source || null, campaign: sourceCampaign(customer?.first_source, customer?.first_source_details).label || null }); // never throws (K2: first_source and campaign)
   } catch (err) {
     console.error("flow save failed", err instanceof Error ? err.message : String(err));
   }

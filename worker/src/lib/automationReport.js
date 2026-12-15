@@ -49,7 +49,7 @@ const EVENT_LABELS = {
 };
 const ACTION_LABELS = {
   add_tag: "Add tag", remove_tag: "Remove tag", set_field: "Set field", assign: "Assign the chat", send_text: "Send a text message",
-  send_template: "Send a template", call_webhook: "Call a webhook",
+  send_template: "Send a template", call_webhook: "Call a webhook", start_flow: "Start a flow",
 };
 export const eventLabel = (e) => EVENT_LABELS[e] || String(e || "");
 export const actionLabel = (a) => ACTION_LABELS[a] || String(a || "");

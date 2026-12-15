@@ -1,4 +1,5 @@
 import { query } from "./db.js";
+import { justCreated } from "./newCustomer.js";
 
 // E4: where a customer first came from. Four kinds:
 //   whatsapp_ad    a click-to-WhatsApp ad or post (Meta sends a "referral" with the first message)
@@ -93,6 +94,28 @@ export function telegramSource(text) {
   return payload ? { type: "telegram_link", details: { payload } } : null;
 }
 
+// K2: the source as it is saved: an unknown or missing source is direct, empty details are null.
+export function effectiveSource(source) {
+  const eff = source && SOURCE_TYPES.includes(source.type) ? source : DIRECT;
+  return { type: eff.type, details: eff.details && Object.keys(eff.details).length ? eff.details : null };
+}
+
+// K2: the campaign of a source. label is one short name (the ad id, else its headline; the website utm_campaign; the
+// Telegram start code) for payloads. text is what a rule's "campaign contains" looks in, lower case: for an ad its id
+// and headline, for the website the three utm values, for Telegram the code. Same names as the K1 report.
+export function sourceCampaign(type, details) {
+  const d = details && typeof details === "object" ? details : {};
+  const s = (v) => (typeof v === "string" ? v.trim() : "");
+  const utm = d.utm && typeof d.utm === "object" ? d.utm : {};
+  let parts = [];
+  if (type === "whatsapp_ad") parts = [s(d.source_id), s(d.headline)];
+  else if (type === "website") parts = [s(utm.campaign), s(utm.source), s(utm.medium)];
+  else if (type === "telegram_link") parts = [s(d.payload)];
+  parts = parts.filter(Boolean);
+  const label = type === "website" ? s(utm.campaign) : parts[0] || "";
+  return { label: label.slice(0, 100), text: parts.join(" ").toLowerCase() };
+}
+
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 // Save the source of the message just received. Writes at most twice and usually not at all:
@@ -102,8 +125,8 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 // Never throws: a source note must not lose a message.
 export async function recordSource(env, businessId, { customer, conversation, channel, source }) {
   try {
-    const eff = source && SOURCE_TYPES.includes(source.type) ? source : DIRECT;
-    const details = eff.details && Object.keys(eff.details).length ? eff.details : null;
+    const eff = effectiveSource(source);
+    const details = eff.details;
 
     if (customer && has(customer, "first_channel") && !customer.first_channel) {
       await query(
@@ -125,5 +148,19 @@ export async function recordSource(env, businessId, { customer, conversation, ch
     }
   } catch (err) {
     console.error("record source failed:", err instanceof Error ? err.message : String(err));
+  }
+}
+
+// K2: a brand-new customer's first message has been read, so the source is known now. The "new customer" event fired
+// before the message, so the automation rules that look at the source run here instead (see runNewCustomerSourceRules
+// in lib/automations.js). Does nothing for a customer who already existed, and runs once. Never throws.
+export async function runFirstMessageRules(env, businessId, { customer, conversation, source, text }) {
+  try {
+    if (!customer || !justCreated.has(customer)) return;
+    justCreated.delete(customer);
+    const { runNewCustomerSourceRules } = await import("./automations.js");
+    await runNewCustomerSourceRules(env, businessId, { customer, conversation, source: effectiveSource(source), text });
+  } catch (err) {
+    console.error("first message rules failed:", err instanceof Error ? err.message : String(err));
   }
 }

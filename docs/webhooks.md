@@ -25,7 +25,7 @@ Headers: `BizMate-Event` (the type), `BizMate-Delivery` (id of this delivery, th
 | `customer.updated` | A customer's name, tags, custom fields or opt in changes (edited in Contacts, or through the API when something really changed). Not for bulk imports, chat activity or automation rules. | `id, phone, name, tags, custom_fields, opt_in_status, source` (`contacts`, `api`). Changes you make through the API also send this event to your own address (`source` is `api`): ignore those, or you will loop. |
 | `message.received` | A customer message arrives | `message_id, conversation_id, customer_id, channel, text` (first 1000 characters) |
 | `handoff.requested` | A chat goes to a person | `conversation_id, customer_id, channel, reason` (`assistant`, `keyword_rule`, `cart`, `assistant_off`) |
-| `lead.captured` | A lead flow finishes with a hot or warm score | `customer_id, conversation_id, flow, score, status, answers` |
+| `lead.captured` | A lead flow finishes with a hot or warm score | `customer_id, conversation_id, flow, score, status, answers, first_source, campaign` (`first_source`: `whatsapp_ad`, `website`, `telegram_link`, `direct` or null; `campaign`: ad id or headline, website utm_campaign, Telegram start code, or null) |
 | `order.created` | An order is placed (chat, catalogue or staff) | order fields below |
 | `order.status_changed` | An order moves to a new status | order fields and `previous_status` |
 | `order.paid` | An order is paid online or marked paid by staff | order fields, `paid_via` (`online`, `staff`), `reference` |

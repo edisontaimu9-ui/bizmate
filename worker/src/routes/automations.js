@@ -24,7 +24,9 @@ export async function getAutomations(request, env) {
   const { businessId: id, role } = await member(request, env);
   const hooks = (await listEndpoints(env, id).catch(() => [])).map((e) => ({ id: e.id, name: hookName(e) }));
   const people = (await listTeam(env, id)).members.map((m) => ({ uid: m.uid, name: personName(m.display_name, m.email) }));
-  return json({ allowed: await hasRules(env, id), rules: await listRules(env, id), runs: await listRuns(env, id), people, hooks, can_call: role === "owner" });
+  // K2: the flows a rule can start (name only).
+  const flows = await query(env, "select id, name, enabled from flows where business_id = $1::uuid order by created_at", [id]).catch(() => []);
+  return json({ allowed: await hasRules(env, id), rules: await listRules(env, id), runs: await listRuns(env, id), people, hooks, flows, can_call: role === "owner" });
 }
 export async function postAutomation(request, env) {
   const { businessId: id, role } = await member(request, env);

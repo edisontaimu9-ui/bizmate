@@ -2,6 +2,7 @@ import { emitEvent, customerData } from "./webhooks.js";
 import { query, selectOne, selectMany, insertOne, updateOne } from "./db.js";
 import { defaultNumberForBusiness } from "./numberLookup.js";
 import { normalizePhone } from "./phone.js";
+import { justCreated } from "./newCustomer.js";
 
 // Both helpers are race-safe: if two deliveries for the same new customer
 // arrive together, the unique constraint/index rejects the loser's insert,
@@ -14,6 +15,7 @@ export async function findOrCreateCustomer(env, businessId, whatsappNumber, name
 
   try {
     const made = await insertOne(env, "customers", { ...filters, name: name || null });
+    justCreated.add(made); // K2
     await emitEvent(env, businessId, "customer.created", customerData(made, "chat")); // never throws
     return made;
   } catch (err) {
@@ -39,6 +41,7 @@ export async function findOrCreateCustomerByIdentity(env, businessId, channel, e
       external_id: externalId,
       display_name: name || null,
     });
+    justCreated.add(customer); // K2
     await emitEvent(env, businessId, "customer.created", customerData(customer, "chat")); // never throws
     return customer;
   } catch (err) {

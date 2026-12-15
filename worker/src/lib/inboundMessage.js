@@ -19,7 +19,7 @@ import { autoRoute } from "./routing.js";
 import { withTeamAlert, botAssisting } from "./humanState.js";
 import { isKnowledgeGap, logKnowledgeGap } from "./knowledgeGaps.js";
 import { DEFAULT_CHANNEL, isKnownChannel } from "./channels/index.js";
-import { recordSource } from "./source.js";
+import { recordSource, runFirstMessageRules } from "./source.js";
 import { assistantEnabled } from "./channelSettings.js";
 import { withPurchaseHistory } from "./buyingInsights.js";
 import { aiQuota, countAiReply, alertLimitReached, LIMIT_REPLY } from "./aiUsage.js";
@@ -135,6 +135,8 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
 
     // E4: where this customer and this chat came from (see lib/source.js).
     await recordSource(env, businessId, { customer, conversation, channel, source });
+    // K2: a brand-new customer's rules that look at the source (the "new customer" event fired before the source was known). Never throws.
+    await runFirstMessageRules(env, businessId, { customer, conversation, source, text });
 
     const consent = parseConsentKeyword(text);
     if (consent) {
@@ -253,7 +255,7 @@ export async function processInboundMessage(env, businessId, { whatsappNumber, c
     // Information-collection flows take priority over single keyword replies.
     let flowResult = null;
     try {
-      if (!forceMenu && automations) flowResult = await handleFlow(env, businessId, conversation, text);
+      if (!forceMenu && automations) flowResult = await handleFlow(env, businessId, conversation, text, { messageAt: customerMessage?.created_at });
     } catch (err) {
       console.error("flow failed", err instanceof Error ? err.message : String(err));
     }

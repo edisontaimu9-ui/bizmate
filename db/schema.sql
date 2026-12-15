@@ -1150,3 +1150,8 @@ alter table keyword_hits_daily enable row level security;
 -- J11 custom dashboard layouts (db/j11.sql)
 create table if not exists dashboard_layouts (business_id uuid not null references businesses(id) on delete cascade, uid text not null references users(id) on delete cascade, tiles jsonb not null default '[]'::jsonb, days integer not null default 30, updated_at timestamptz not null default now(), primary key (business_id, uid));
 alter table dashboard_layouts enable row level security;
+
+-- K2 replies and flows for new ad leads (db/k2.sql)
+alter table automation_rules add column if not exists source_type text not null default '';
+alter table automation_rules drop constraint if exists automation_rules_action_check;
+alter table automation_rules add constraint automation_rules_action_check check (action in ('add_tag','remove_tag','set_field','assign','send_text','send_template','call_webhook','start_flow'));

@@ -10,7 +10,7 @@ import { autoRoute } from "./routing.js";
 import { customerLabel } from "./phoneMask.js";
 import { inboundSpec, INBOUND_KINDS, KIND_WORDS, cleanFileName } from "./chatMedia.js";
 import { insertReply, noteEvent } from "./events.js";
-import { recordSource, whatsappSource } from "./source.js";
+import { recordSource, whatsappSource, runFirstMessageRules } from "./source.js";
 
 // Inbound images, voice notes, video and documents. The bot cannot understand media, so
 // the message is saved, the chat is switched to human handoff, the customer
@@ -149,6 +149,9 @@ export async function handleInboundMedia(env, account, message, contacts) {
       console.error("Media acknowledgement failed:", errMsg(err));
     }
   }
+
+  // K2: the chat is with a person now, so a rule that starts a flow is skipped; text, template, tag and assign rules still run. Never throws.
+  await runFirstMessageRules(env, businessId, { customer, conversation: routed, source: whatsappSource(message), text });
 
   const what = kind === "image" ? "an image" : words.push;
   const note = media
